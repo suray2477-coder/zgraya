@@ -1,0 +1,143 @@
+/* Зграя 2 — базові стилі й теми. Модулі додають власні файли css/*.css і користуються цими змінними та класами. */
+:root{
+  --bg:#0a0e1a;--bg2:#121a2e;--panel:#151f38;--line:#26345a;--deep:#060912;
+  --ink:#f3f6ff;--mute:#9fb0d6;--accent:#c6ff3d;--accent2:#ff4fd8;--warn:#ffb547;
+  --ok:#3dffa2;--bad:#ff5470;--gold:#ffd23f;
+  --r:14px;--shadow:0 0 0 1px rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.35);
+  --display:"Russo One","Arial Black",Impact,sans-serif;--body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+body[data-theme=space]{--bg:#070b1f;--bg2:#0f1640;--panel:#121a45;--line:#2a3570;--accent:#7cf7ff;--accent2:#a77bff}
+body[data-theme=field]{--bg:#06180f;--bg2:#0b2618;--panel:#0f301f;--line:#1f5236;--accent:#ffe14d;--accent2:#ffffff}
+body[data-theme=kids]{--bg:#fff8ec;--bg2:#ffefd6;--panel:#ffffff;--line:#f0d9b5;--deep:#fff3e0;--ink:#2a2140;--mute:#6f6585;--accent:#ff7a1a;--accent2:#7b5cff;--ok:#12a150;--bad:#e5364f;--shadow:0 6px 0 #f0d9b5}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 80% -10%,var(--bg2),transparent 60%),var(--bg);color:var(--ink);
+  font:16px/1.5 var(--body);overflow-x:clip;-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:860px;margin:0 auto;padding:16px 16px 72px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;max-width:860px;margin:0 auto}
+.logo{font:400 22px var(--display);letter-spacing:.5px;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:8px}
+.logo i{display:inline-block;width:26px;height:26px;border-radius:8px;background:conic-gradient(from 200deg,var(--accent),var(--accent2),var(--accent))}
+h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:.3px;margin:0 0 10px;line-height:1.1}
+h1{font-size:clamp(30px,7vw,48px)}h2{font-size:clamp(22px,5vw,28px)}h3{font-size:19px}
+p{margin:0 0 10px}
+a{color:var(--accent)}
+.mute{color:var(--mute)}.ok{color:var(--ok)}.bad{color:var(--bad)}.gold{color:var(--gold)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:620px){.grid2,.grid3{grid-template-columns:1fr}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;background:var(--accent);color:#0a0e1a;
+  font:400 17px var(--display);letter-spacing:.3px;padding:12px 18px;min-height:48px;cursor:pointer;text-decoration:none;touch-action:manipulation;
+  box-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .08s}
+body[data-theme=kids] .btn:not(.ghost){color:#fff}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.alt{background:var(--accent2);color:#fff}
+.btn.wide{width:100%}.btn.sm{min-height:40px;padding:8px 12px;font-size:15px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.zg-share{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input,textarea,select{font:500 16px var(--body);padding:11px 13px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--deep);color:var(--ink);width:100%;-webkit-appearance:none;appearance:none}
+textarea{min-height:180px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{border:0;background:none;color:var(--ink);font:500 14px var(--body);padding:9px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#0a0e1a;font-weight:600}
+body[data-theme=kids] .seg button[aria-pressed=true]{color:#fff}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line);color:var(--mute)}
+.bar{height:10px;background:var(--deep);border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .3s}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+sub{font-size:.62em}
+#zg-toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;max-width:90vw;text-align:center}
+#zg-toast.bad{background:var(--bad);color:#fff}
+#zg-toast.go{animation:zgt 2.2s ease}
+@keyframes zgt{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#zg-banner{position:fixed;left:0;right:0;top:36%;z-index:40;text-align:center;pointer-events:none;opacity:0;padding:18px 12px;
+  background:linear-gradient(90deg,transparent,rgba(0,0,0,.8) 20%,rgba(0,0,0,.8) 80%,transparent)}
+#zg-banner b{display:block;font:400 clamp(30px,8vw,54px)/1 var(--display);color:var(--accent);text-shadow:0 0 24px var(--accent)}
+#zg-banner small{display:block;margin-top:6px;font:400 18px var(--display);color:#fff}
+#zg-banner.go{animation:zgb 2.2s ease}
+@keyframes zgb{0%{opacity:0;transform:scale(1.25)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#zg-banner.go,#zg-toast.go{animation:none;opacity:1}.bar>i{transition:none}}
+.noscript{padding:20px}
+.consent label.ck,.ck{display:flex;gap:12px;align-items:flex-start;margin:14px 0;font-size:15px;line-height:1.45;cursor:pointer}
+.ck input{flex:none;margin-top:2px}
+.legal ol{padding-left:20px}.legal li{margin:8px 0}
+.legal-foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.legal-foot a{color:var(--mute)}
+
+/* ===== Ігрові стилі (топ-10). Власні жанрові теми, без чужих брендів. ===== */
+body[data-theme=blocks]{--bg:#1b2a12;--bg2:#3b6b24;--panel:#2b2116;--line:#6b4a2b;--deep:#1a130c;--ink:#fffbe8;--mute:#cdbf9a;--accent:#7ed957;--accent2:#5fb3ff;--r:2px;
+  --shadow:4px 4px 0 #0d0905;background:repeating-linear-gradient(0deg,transparent 0 31px,rgba(0,0,0,.12) 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,rgba(0,0,0,.12) 31px 32px),linear-gradient(180deg,#5fb3ff 0,#8fd0ff 140px,#5c9e31 140px,#4a7f26 170px,#6b4a2b 170px,#3e2a17 100%)}
+body[data-theme=blocks] .btn{border-radius:2px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.35),inset 3px 3px 0 rgba(255,255,255,.35)}
+body[data-theme=royale]{--bg:#120a2e;--bg2:#3a1a7a;--panel:#1d1247;--line:#4a33a0;--deep:#0c0722;--accent:#ffd400;--accent2:#00e1ff;
+  background:radial-gradient(800px 500px at 50% 120%,rgba(160,80,255,.45),transparent 60%),radial-gradient(900px 500px at 80% -10%,#3a1a7a,transparent 60%),#120a2e}
+body[data-theme=brawl]{--bg:#0f2a6b;--bg2:#1e56d6;--panel:#ffffff;--line:#0b1a40;--deep:#eaf1ff;--ink:#0b1a40;--mute:#3a4d80;--accent:#ffcc00;--accent2:#ff3b6b;--r:18px;
+  --display:"Rubik Mono One","Russo One",Impact,sans-serif;--shadow:0 6px 0 #0b1a40;background:radial-gradient(circle at 20% 10%,#2f6bff 0,#0f2a6b 70%)}
+body[data-theme=brawl] .panel{border:3px solid #0b1a40}body[data-theme=brawl] .btn{color:#0b1a40;border:3px solid #0b1a40;box-shadow:0 5px 0 #0b1a40}
+body[data-theme=brawl] h1,body[data-theme=brawl] h2{color:#fff;-webkit-text-stroke:2px #0b1a40;paint-order:stroke fill}
+body[data-theme=brawl] .panel h1,body[data-theme=brawl] .panel h2{color:var(--ink);-webkit-text-stroke:0}
+body[data-theme=racing]{--bg:#111214;--bg2:#2a2c31;--panel:#1b1c20;--line:#3a3c42;--deep:#0b0b0d;--accent:#ff2d2d;--accent2:#ffffff;
+  background:linear-gradient(115deg,transparent 0 70%,rgba(255,45,45,.12) 70% 72%,transparent 72%),repeating-conic-gradient(#1b1c20 0 25%,#141518 0 50%) 0 0/24px 24px fixed,#111214}
+body[data-theme=racing] .btn{color:#fff;transform:skewX(-8deg)}body[data-theme=racing] h1,body[data-theme=racing] h2{font-style:italic}
+body[data-theme=pixel]{--bg:#000;--bg2:#0a1a0a;--panel:#050f05;--line:#1f7a1f;--deep:#000;--ink:#b6ffb6;--mute:#5fbf5f;--accent:#39ff14;--accent2:#ff3cac;--r:0;
+  --display:"Press Start 2P","Courier New",monospace;--shadow:0 0 0 2px #1f7a1f;background:repeating-linear-gradient(0deg,rgba(57,255,20,.05) 0 1px,transparent 1px 3px),#000}
+body[data-theme=pixel] h1{font-size:clamp(20px,5vw,30px);line-height:1.3}body[data-theme=pixel] h2{font-size:clamp(16px,4vw,20px);line-height:1.35}
+body[data-theme=pixel] .btn{border-radius:0;font-size:13px;box-shadow:4px 4px 0 #1f7a1f}
+body[data-theme=fantasy]{--bg:#14110b;--bg2:#2c2414;--panel:#f1e4c3;--line:#8a6a32;--deep:#fff7e0;--ink:#2a1d0c;--mute:#6b5532;--accent:#c8961e;--accent2:#2f6b4f;
+  --display:"Ruslan Display","Russo One",serif;--shadow:0 0 0 2px #8a6a32,0 8px 24px rgba(0,0,0,.5);background:radial-gradient(900px 500px at 50% -10%,#3b2f17,transparent 60%),#14110b}
+body[data-theme=fantasy] .btn{color:#2a1d0c;border:2px solid #6b4f1e}body[data-theme=fantasy] .topbar .logo{color:#f1e4c3}
+body[data-theme=anime]{--bg:#fff0f6;--bg2:#ffd6e8;--panel:#ffffff;--line:#ffc2dc;--deep:#fff7fb;--ink:#3a1f3d;--mute:#8a6a8f;--accent:#ff5fa2;--accent2:#35c9ff;--r:22px;
+  --display:"Comfortaa","Russo One",sans-serif;--shadow:0 8px 24px rgba(255,95,162,.18);background:radial-gradient(600px 400px at 10% 0,#ffe0ef,transparent 60%),radial-gradient(600px 400px at 100% 30%,#d9f5ff,transparent 60%),#fff0f6}
+body[data-theme=anime] .btn{color:#fff;border-radius:999px}
+body[data-theme=cyber]{--bg:#0b0b12;--bg2:#1a1a2e;--panel:#12121c;--line:#f3e600;--deep:#07070c;--ink:#e8f9ff;--mute:#8aa3b3;--accent:#f3e600;--accent2:#00f0ff;--r:0;
+  --display:"Oswald","Russo One",Impact,sans-serif;background:linear-gradient(90deg,rgba(0,240,255,.06) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(rgba(243,230,0,.05) 1px,transparent 1px) 0 0/40px 40px,#0b0b12}
+body[data-theme=cyber] .panel{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));border-color:#3a3a10}
+body[data-theme=cyber] .btn{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));text-transform:uppercase}
+body[data-theme=field] .panel{border-top:3px solid #fff}
+/* Вибір стилю (картки-превʼю) */
+.theme-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.theme-pick button{position:relative;border:2px solid var(--line);border-radius:12px;padding:0;overflow:hidden;cursor:pointer;background:none;color:var(--ink);text-align:left;min-height:96px}
+.theme-pick button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
+.theme-pick .sw{display:block;height:58px}
+.theme-pick b{display:block;padding:6px 10px;font:600 14px var(--body)}
+.theme-pick .lock{position:absolute;top:6px;right:6px;font-size:11px;background:#000;color:#fff;border-radius:6px;padding:2px 6px}
+.sw-arena{background:linear-gradient(135deg,#0a0e1a,#121a2e 60%,#c6ff3d 60% 64%,#ff4fd8 64% 68%,#0a0e1a 68%)}
+.sw-blocks{background:linear-gradient(180deg,#5fb3ff 0 40%,#5c9e31 40% 55%,#6b4a2b 55%)}
+.sw-royale{background:radial-gradient(circle at 50% 120%,#a050ff,#3a1a7a 50%,#120a2e);box-shadow:inset 0 -6px 0 #ffd400}
+.sw-brawl{background:radial-gradient(circle at 30% 30%,#2f6bff,#0f2a6b);box-shadow:inset 0 -10px 0 #ffcc00}
+.sw-racing{background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/14px 14px;box-shadow:inset 0 -12px 0 #ff2d2d}
+.sw-pixel{background:repeating-linear-gradient(0deg,#0a2a0a 0 2px,#000 2px 4px);box-shadow:inset 0 0 0 3px #39ff14}
+.sw-fantasy{background:radial-gradient(circle,#f1e4c3 0 30%,#8a6a32 31% 34%,#2c2414 35%)}
+.sw-anime{background:linear-gradient(135deg,#ffd6e8,#fff0f6 50%,#d9f5ff)}
+.sw-cyber{background:linear-gradient(135deg,#0b0b12 0 55%,#f3e600 55% 62%,#00f0ff 62% 66%,#0b0b12 66%)}
+.sw-field{background:repeating-linear-gradient(90deg,#1f7a43 0 18px,#238a4b 18px 36px);box-shadow:inset 0 0 0 3px #fff}
+.sw-space{background:radial-gradient(circle at 70% 30%,#3b2f8f,#070b1f 70%)}
+.sw-kids{background:linear-gradient(135deg,#ff7a1a,#ffd23f 50%,#7b5cff)}
+
+body[data-theme=field] .btn.alt{color:#06180f}
+body[data-theme=anime] .btn.ghost,body[data-theme=fantasy] .btn.ghost,body[data-theme=brawl] .btn.ghost{color:var(--ink)}
+
+/* ===== Мультяшні світи для малечі (власні теми) ===== */
+body[data-theme=forest],body[data-theme=ocean],body[data-theme=dino],body[data-theme=candy]{--deep:#ffffff;--r:22px;--display:"Comfortaa","Russo One",sans-serif;--shadow:0 6px 0 rgba(0,0,0,.12)}
+body[data-theme=forest]{--bg:#e9f7df;--bg2:#cdeeb8;--panel:#fffdf3;--line:#b9dca2;--ink:#2b3a1f;--mute:#5f7350;--accent:#3fa34d;--accent2:#ff8a3d;--ok:#2f8f3a;--bad:#d94a3a;
+  background:radial-gradient(80px 60px at 8% 92%,#7cc46a 98%,transparent),radial-gradient(120px 80px at 92% 96%,#69b85a 98%,transparent),radial-gradient(600px 300px at 50% -10%,#fff6c8,transparent 70%),#e9f7df}
+body[data-theme=ocean]{--bg:#d8f3ff;--bg2:#a9e3ff;--panel:#ffffff;--line:#9fd8f2;--ink:#123a52;--mute:#4b7189;--accent:#1fa3e0;--accent2:#ff6f91;--ok:#13a37a;--bad:#e0475a;
+  background:radial-gradient(circle at 12% 80%,rgba(255,255,255,.7) 0 6px,transparent 7px),radial-gradient(circle at 18% 70%,rgba(255,255,255,.6) 0 4px,transparent 5px),radial-gradient(circle at 85% 30%,rgba(255,255,255,.6) 0 5px,transparent 6px),linear-gradient(180deg,#d8f3ff,#9fdcf7 70%,#f6e2a8 100%) fixed}
+body[data-theme=dino]{--bg:#f3f0d9;--bg2:#e3ddb0;--panel:#fffdf2;--line:#d8cf96;--ink:#33301a;--mute:#6d6741;--accent:#7cb342;--accent2:#ff9f1c;--ok:#4c8f2a;--bad:#d1453b;
+  background:radial-gradient(160px 90px at 85% 100%,#a3c86a 98%,transparent),radial-gradient(220px 120px at 10% 105%,#93bd5a 98%,transparent),radial-gradient(500px 260px at 70% -10%,#ffe7a3,transparent 70%),#f3f0d9}
+body[data-theme=candy]{--bg:#fff0f7;--bg2:#ffd9ea;--panel:#ffffff;--line:#ffc3dd;--ink:#4a2040;--mute:#8d5f80;--accent:#ff5fa8;--accent2:#8f6bff;--ok:#1fa36b;--bad:#e0405d;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 12px,transparent 12px 24px),linear-gradient(180deg,#fff0f7,#ffe3f1)}
+body[data-theme=forest] .btn,body[data-theme=ocean] .btn,body[data-theme=dino] .btn,body[data-theme=candy] .btn{color:#fff;border-radius:999px}
+body[data-theme=forest] .btn.ghost,body[data-theme=ocean] .btn.ghost,body[data-theme=dino] .btn.ghost,body[data-theme=candy] .btn.ghost{color:var(--ink)}
+body[data-theme=forest] .seg button[aria-pressed=true],body[data-theme=ocean] .seg button[aria-pressed=true],body[data-theme=dino] .seg button[aria-pressed=true],body[data-theme=candy] .seg button[aria-pressed=true]{color:#fff}
+.sw-forest{background:radial-gradient(18px 14px at 30% 80%,#3fa34d 98%,transparent),radial-gradient(24px 18px at 70% 85%,#69b85a 98%,transparent),linear-gradient(#fff6c8,#e9f7df)}
+.sw-ocean{background:radial-gradient(circle at 30% 60%,#fff 0 4px,transparent 5px),radial-gradient(circle at 60% 40%,#fff 0 3px,transparent 4px),linear-gradient(#a9e3ff,#1fa3e0)}
+.sw-dino{background:radial-gradient(30px 18px at 70% 100%,#7cb342 98%,transparent),linear-gradient(#ffe7a3,#f3f0d9)}
+.sw-candy{background:repeating-linear-gradient(45deg,#ff5fa8 0 8px,#fff 8px 16px)}

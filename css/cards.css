@@ -1,0 +1,86 @@
+/* Зграя 2 — картки досягнень, сторінка батьків, тарифи, paywall. Лише змінні base.css. */
+
+/* ----- блок «Поділитися досягненням» ----- */
+.zc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:var(--shadow);color:var(--ink);text-align:center}
+.zc-teen{position:relative;border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(135deg,var(--accent),var(--accent2)) border-box}
+.zc-h{font-size:clamp(30px,9vw,46px);margin:2px 0 4px;color:var(--ink);text-transform:uppercase;letter-spacing:1px}
+.zc-teen .zc-h{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+body[data-theme=brawl] .zc .zc-h{-webkit-text-stroke:0}
+.zc-kid .zc-h{color:var(--accent2)}
+.zc-sub{margin-bottom:12px}
+.zc-prev{position:relative;margin:0 auto 12px;max-width:300px;border-radius:calc(var(--r) + 4px);overflow:hidden;background:var(--deep);border:1px solid var(--line);aspect-ratio:9/16}
+.zc-kid .zc-prev{aspect-ratio:4/5;max-width:340px;border:3px solid var(--accent)}
+.zc-prev img{display:block;width:100%;height:100%;object-fit:cover;-webkit-touch-callout:default;user-select:auto}
+.zc-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;padding:12px}
+.zc-btns{display:grid;gap:10px;margin:8px 0 6px}
+.zc-ck{justify-content:center;margin:6px 0 10px}
+.zc-small{justify-content:center;margin-top:8px}
+.zc-save{background:var(--deep);border:1px dashed var(--line);border-radius:12px;padding:12px;margin:8px 0;font-size:14px}
+.zc-save .row{justify-content:center}
+.zc-rep{text-align:left;margin-top:10px;font-size:14px}
+.zc-rep .zg-share{justify-content:center}
+
+/* ----- сторінка батьків ----- */
+.zc-parent{max-width:620px;margin:0 auto}
+.zc-parent .panel{border-radius:var(--r)}
+.zc-ph{text-align:center}
+.zc-ph h1{font-size:clamp(26px,7vw,38px);margin-top:10px}
+.zc-prev-p{max-width:260px;aspect-ratio:auto;min-height:200px;margin-top:12px}
+.zc-prev-p img{height:auto;object-fit:contain}
+.zc-facts{margin:8px 0 12px;padding-left:20px}
+.zc-facts li{margin:4px 0}
+.zc-note{font-size:13px;margin-top:10px}
+.zc-tip ul{padding-left:20px;margin:6px 0 14px}
+.zc-tip li{margin:6px 0}
+.zc-react{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.zc-react .btn{font-size:15px;padding:10px 8px}
+.zc-react .btn[aria-pressed=true]{outline:3px solid var(--accent2);outline-offset:2px}
+.zc-tip .btn.wide{margin-top:8px}
+.zc-pro{border:2px solid var(--accent)}
+.zc-price{margin:6px 0 2px}
+.zc-price b{font:400 clamp(28px,8vw,36px) var(--display);color:var(--ink)}
+.zc-free{font-weight:600;color:var(--ink);margin:4px 0 8px}
+.zc-perks{list-style:none;padding:0;margin:10px 0}
+.zc-perks li{position:relative;padding:5px 0 5px 28px}
+.zc-perks li::before{content:"";position:absolute;left:4px;top:12px;width:12px;height:7px;border-left:3px solid var(--accent);border-bottom:3px solid var(--accent);transform:rotate(-45deg)}
+body[data-theme=kids] .zc-perks li::before,body[data-theme=anime] .zc-perks li::before{border-color:var(--accent2)}
+.zc-paynote{margin-top:8px;font-size:14px}
+.zc-det{margin-top:12px}
+.zc-det summary,.zc-faq summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.zc-legal{font-size:13px;margin-top:12px}
+.zc-legal a{color:var(--ink)}
+.zc-coderow{display:flex;gap:8px}
+.zc-coderow input{flex:1;text-transform:uppercase;letter-spacing:1px}
+.zc-coderow .btn{flex:none;min-height:48px}
+
+/* ----- тарифи ----- */
+.zc-propage .zc-hero{text-align:center}
+.zc-propage .seg{margin:10px 0}
+.zc-status{margin-top:6px}
+.zc-status .btn{margin-top:4px}
+.zc-small{font-size:13px}
+.zc-plan{display:flex;flex-direction:column}
+.zc-plan .zc-pay{margin-top:auto}
+.zc-plan-main{border:2px solid var(--accent)}
+.zc-table td:nth-child(2),.zc-table td:nth-child(3),.zc-table th:nth-child(2),.zc-table th:nth-child(3){text-align:center;width:70px}
+.zc-y{color:var(--ok);font-weight:700;font-size:18px}
+.zc-n{color:var(--mute)}
+.zc-faq details{border-bottom:1px solid var(--line);padding:2px 0}
+.zc-faq details p{color:var(--mute);margin:0 0 12px}
+
+/* ----- paywall ----- */
+.zc-pw{background:var(--deep);border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:var(--r);padding:14px 16px;margin:10px 0;color:var(--ink);text-align:left}
+.zc-pw h3{margin:2px 0 6px}
+.zc-pw p{font-size:15px}
+.zc-pw-tag{display:inline-block;font:400 12px var(--display);letter-spacing:1px;background:var(--ink);color:var(--panel);border-radius:6px;padding:2px 8px;margin:0 0 6px}
+.zc-pw-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.zc-pw-btns .btn:first-child{flex:1 1 100%}
+.zc-pw-code{margin-top:6px}
+@media(min-width:620px){.zc-pw-btns .btn:first-child{flex:0 1 auto}.zc-prev{max-width:320px}}
+/* [hidden] має перемагати display з класів */
+.zc [hidden],.zc-parent [hidden],.zc-propage [hidden],.zc-pw [hidden]{display:none!important}
+/* У темі kids base.css робить текст усіх .btn білим — повертаємо читабельність прозорим кнопкам */
+body[data-theme] .zc .btn.ghost,body[data-theme] .zc-parent .btn.ghost,body[data-theme] .zc-propage .btn.ghost,body[data-theme] .zc-pw .btn.ghost{color:var(--ink)}
+.zc-plan .pill{align-self:flex-start}
+.zc-table th:nth-child(2),.zc-table th:nth-child(3){font-size:12px;padding:8px 4px}
+.zc-table td:nth-child(2),.zc-table td:nth-child(3),.zc-table th:nth-child(2),.zc-table th:nth-child(3){width:64px}

@@ -1,0 +1,36 @@
+/* Зграя 2 — налаштування звуку (ZG.sound.settingsUI). Лише змінні base.css — працює і на світлих панелях. */
+.snd{display:grid;gap:10px}
+.snd-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.snd-tg{min-width:132px}
+.snd-tg.off,.snd.muted .snd-tg{color:var(--mute);border-style:dashed}
+.snd-vol{flex:1 1 180px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.snd-vol span{flex:none}
+.snd.muted .snd-vol{opacity:.5}
+.snd input[type=range]{-webkit-appearance:none;appearance:none;flex:1;width:100%;height:44px;min-height:44px;padding:0;margin:0;border:0;border-radius:0;background:transparent;cursor:pointer;touch-action:pan-y}
+.snd input[type=range]:focus{outline:none}
+.snd input[type=range]:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.snd input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent) var(--v,60%),var(--line) var(--v,60%))}
+.snd input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--accent);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.snd input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:var(--line)}
+.snd input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--accent)}
+.snd input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--accent);border:3px solid var(--panel)}
+.snd-custom{border-top:1px solid var(--line);padding-top:8px}
+.snd-custom summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--ink)}
+.snd-note{font-size:13px;color:var(--mute);margin:6px 0}
+.snd-note.bad{color:var(--bad)}
+.snd-list{display:grid;gap:8px;margin:8px 0}
+.snd-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--deep)}
+.snd-name{display:grid;min-width:0;flex:1 1 140px}
+.snd-name b{font-size:15px;color:var(--ink)}
+.snd-name small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snd-btns{display:flex;flex-wrap:wrap;gap:6px}
+.snd-btns .btn{min-height:44px;font-size:14px}
+.snd-play{min-width:44px;padding:8px 10px}
+.snd-up{position:relative;overflow:hidden}
+.snd-up input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;padding:0;cursor:pointer}
+.snd-up.dis{opacity:.45;pointer-events:none}
+.snd-all{margin:4px 0 10px}
+.snd-ai{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:6px}
+.snd-ai .f{margin:6px 0 0}
+.snd-aibtn{justify-self:start}
+.snd-prompt{min-height:150px;font-size:13px}
