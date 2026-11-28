@@ -327,3 +327,11 @@ body.zg-kb .s-prompt{font-size:clamp(20px,6vw,30px);margin:8px 0 4px}
 body.zg-kb .s-ask{margin-bottom:8px}
 body.zg-kb .s-in{min-height:50px}
 body.zg-kb .s-actions{margin-top:10px}
+
+/* ===== емодзі-картинки (ігри для малечі) ===== */
+.emo{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:1.15em;line-height:1;font-weight:400;letter-spacing:0;vertical-align:-.06em}
+.s-prompt.emo-only{font-size:clamp(38px,11vw,64px);line-height:1.25;letter-spacing:.04em;text-align:center}
+.s-prompt.emo-only .emo{font-size:1em}
+.s-opt.s-opt-emo{font-size:52px;min-height:88px;line-height:1;padding:8px}
+.s-opt.s-opt-emo .emo{font-size:1em}
+body.zg-kb .s-prompt.emo-only{font-size:clamp(26px,8vw,40px)}
