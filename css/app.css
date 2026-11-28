@@ -1,0 +1,128 @@
+/* Зграя — офлайн-додаток: «Розробник додатку», стартовий екран, перенесення, вчительські вкладки, режим уроку. */
+.ap-logo{display:inline-flex!important;align-items:center;justify-content:center;font-style:normal;font-size:17px;line-height:1}
+
+/* вхід на головній */
+.ap-entry{display:flex;flex-direction:column;gap:8px}
+.ap-entryb{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:2px dashed var(--accent);background:var(--deep);color:var(--ink);border-radius:14px;padding:14px 16px;cursor:pointer;min-height:64px}
+.ap-entryb b{display:block;font:400 20px var(--display)}.ap-entryb small{color:var(--mute)}
+.ap-entryi{font-size:34px;line-height:1}
+.ap-backapp{align-self:flex-start}
+.linkbtn{background:none;border:0;color:var(--accent);font:500 15px var(--body);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
+
+/* кроки розробника */
+.ap-lead{font-size:17px}
+.ap-who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.ap-who{grid-template-columns:1fr}}
+.ap-whob{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 10px;border-radius:14px;border:2px solid var(--line);background:var(--deep);color:var(--ink);cursor:pointer;min-height:44px}
+.ap-whob span{font-size:44px;line-height:1.1}.ap-whob b{font:400 18px var(--display)}.ap-whob small{color:var(--mute)}
+.ap-whob[aria-pressed=true]{border-color:var(--accent)}
+.ap-dots{list-style:none;display:flex;gap:6px;padding:0;margin:0 0 12px;flex-wrap:wrap}
+.ap-dots li{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
+.ap-dots i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);font-weight:600}
+.ap-dots li.cur{color:var(--ink)}.ap-dots li.cur i{border-color:var(--accent);background:var(--accent);color:#0a0e1a}
+.ap-dots li.done i{border-color:var(--ok);color:var(--ok)}
+@media(max-width:520px){.ap-dots li:not(.cur) span{display:none}}
+.ap-step{position:relative}
+.ap-say{position:absolute;top:10px;right:10px;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--deep);font-size:22px;cursor:pointer}
+.ap-step h3{padding-right:56px;font-size:22px}
+.ap-step input{width:100%;font:400 22px var(--display);padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--deep);color:var(--ink)}
+.ap-cur{font:400 32px var(--display);text-align:center;padding:12px;border-radius:12px;background:var(--deep);border:2px solid var(--accent)}
+.ap-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ap-chip{border:1px solid var(--line);background:var(--deep);color:var(--ink);border-radius:999px;padding:10px 16px;min-height:44px;font:500 16px var(--body);cursor:pointer}
+.ap-chip:active{transform:scale(.97)}
+.ap-nav{display:flex;justify-content:space-between;gap:10px}
+.ap-nav .btn{min-width:130px;min-height:54px;font-size:19px}
+
+/* іконка + телефон */
+.ap-iconrow{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:start}
+@media(max-width:620px){.ap-iconrow{grid-template-columns:1fr}.ap-iconrow .ap-phone{margin:0 auto}}
+.ap-phone{width:190px;border-radius:30px;padding:10px;background:#111;box-shadow:0 0 0 2px #333,0 14px 30px rgba(0,0,0,.4)}
+.ap-phone.big{width:230px;margin:0 auto}
+.ap-scr{border-radius:22px;padding:16px 12px 22px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;background:linear-gradient(160deg,#4a5bd1,#d14a9a)}
+.ap-fake{aspect-ratio:1;border-radius:22%;opacity:.75}
+.ap-mine{grid-column:span 2;grid-row:span 2;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ap-mine img{width:100%;max-width:92px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35));animation:apPop .5s ease}
+.ap-mine b{color:#fff;font:600 12px var(--body);text-shadow:0 1px 2px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@keyframes apPop{0%{transform:scale(.7)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.ap-heroes{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin-bottom:12px}
+.ap-hero{font-size:30px;min-height:52px;border-radius:12px;border:2px solid transparent;background:var(--deep);cursor:pointer}
+.ap-hero[aria-pressed=true]{border-color:var(--accent);transform:scale(1.06)}
+.ap-bgs{display:flex;flex-wrap:wrap;gap:8px}
+.ap-bg{width:48px;height:48px;border-radius:14px;border:3px solid transparent;cursor:pointer}
+.ap-bg[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--accent)}
+
+/* ігри */
+.ap-glist{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.ap-gi{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--deep);padding:8px 10px}
+.ap-g{display:flex;align-items:center;gap:12px;flex:1 1 220px;cursor:pointer;min-height:44px}
+.ap-g input{width:26px;height:26px;accent-color:var(--accent);flex:none}
+.ap-g b{display:block}.ap-g small{display:block}
+.ap-gact{display:flex;gap:6px;flex-wrap:wrap}
+
+/* запуск */
+.ap-launch{text-align:center}
+.ap-bar{height:16px;border-radius:999px;background:var(--deep);border:1px solid var(--line);overflow:hidden;margin:18px auto 10px;max-width:360px}
+.ap-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .1s linear}
+.ap-stage{font:400 24px var(--display)}
+.ap-done{text-align:center;background:radial-gradient(400px 220px at 50% 0,color-mix(in srgb,var(--b) 35%,transparent),transparent),var(--panel)}
+.ap-bigicon{width:150px;height:150px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.35));animation:apPop .6s ease}
+.ap-badge{display:inline-block;font:400 22px var(--display);padding:8px 18px;border-radius:999px;background:var(--accent);color:#0a0e1a;margin:4px 0 12px}
+.ap-endrow{justify-content:center}
+.ap-big{min-height:60px;font-size:20px}
+.ap-okline{font-weight:600}
+.ap-ios{padding-left:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:8px}
+.ap-ios li{counter-increment:s;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:12px;background:var(--deep);border:1px solid var(--line);animation:apStep 6s infinite}
+.ap-ios li::before{content:counter(s);display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#0a0e1a;font-weight:700}
+.ap-ios li:nth-child(2){animation-delay:2s}.ap-ios li:nth-child(3){animation-delay:4s}
+@keyframes apStep{0%,30%{border-color:var(--accent);transform:scale(1.02)}34%,100%{border-color:var(--line);transform:none}}
+.ap-key{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-weight:700}
+.ap-svg{width:20px;height:20px;color:#0a84ff}
+.ap-note{background:var(--deep);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+
+/* стартовий екран додатка */
+.ap-head{display:flex;align-items:center;gap:16px;margin:4px 0 16px}
+.ap-head img{width:84px;height:84px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.ap-head h1{margin:0}
+.ap-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.ap-tile{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--ink);text-decoration:none;min-height:110px}
+.ap-tile b{font:400 20px var(--display);line-height:1.15}.ap-tile small{color:var(--mute)}
+.ap-tile .bar{margin-top:auto}
+.ap-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.ap-act{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:14px;border:1px solid var(--line);background:var(--deep);color:var(--ink);font:500 15px var(--body);cursor:pointer;min-height:84px}
+.ap-act span{font-size:28px}
+
+/* перенесення */
+.ap-tabs{margin:6px 0 14px}
+.ap-sum{font-weight:600}
+.ap-qr{display:flex;justify-content:center;background:#fff;border-radius:14px;padding:12px;max-width:340px;margin:0 auto}
+.ap-qr img{width:100%;max-width:320px;image-rendering:pixelated}
+.ap-qrn{text-align:center;color:var(--mute);min-height:1.5em;margin:6px 0 0}
+.ap-cam{position:relative;border-radius:14px;overflow:hidden;background:#000;min-height:60px;display:flex;align-items:center;justify-content:center}
+.ap-cam .btn{margin:10px}
+.ap-video{width:100%;max-height:60vh;object-fit:cover;display:block}
+.ap-aim{position:absolute;inset:18%;border:3px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
+#tx-in{width:100%;font:14px/1.4 ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--deep);color:var(--ink);margin-bottom:10px}
+
+/* вчитель */
+.ap-ttabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.ap-ttabs button{flex:none;border:1px solid var(--line);background:var(--deep);color:var(--ink);border-radius:12px;padding:10px 14px;min-height:46px;font:500 15px var(--body);cursor:pointer}
+.ap-ttabs button[aria-pressed=true]{background:var(--accent);color:#0a0e1a;border-color:var(--accent)}
+.ap-tmore{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.ap-tmore[hidden]{display:none}
+.ap-tbuild{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);border-style:dashed}
+.ap-cg{display:flex;flex-direction:column;gap:10px}.ap-cg b{font:400 19px var(--display);display:block}
+
+/* режим уроку */
+.ap-lesson{position:fixed;inset:0;z-index:9999;background:#0a0e1a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;text-align:center}
+.ap-lhead{position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font:400 20px var(--display)}
+.ap-lhead .btn{color:#fff;border-color:#3a4670}
+.ap-lesson h1{font-size:clamp(26px,5vw,56px);margin:30px 0 0;max-width:90vw}
+.ap-lqr{background:#fff;border-radius:18px;padding:14px;display:flex}
+.ap-lqr img{width:min(70vh,82vw);height:auto;image-rendering:pixelated}
+.ap-lqr p{color:#0a0e1a;max-width:420px;margin:20px}
+.ap-lsub{font-size:clamp(16px,2.5vw,26px);color:#c6d2f5}
+.ap-lnav{display:flex;align-items:center;gap:16px;font-size:20px}.ap-lnav .btn{color:#fff;border-color:#3a4670;min-width:64px}
+
+/* банер оновлення */
+#ap-upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.4);color:var(--ink);max-width:calc(100% - 24px)}
+.ap-updx{background:none;border:0;color:var(--mute);font-size:18px;width:40px;height:40px;cursor:pointer}
+body.ap-mode .legal-foot{opacity:.7}
