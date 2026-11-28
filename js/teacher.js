@@ -224,6 +224,7 @@
       got.r.forEach((x) => { if (!seenR.has(uid(x))) { seenR.add(uid(x)); cur.r.push(x); nr++; } });
       got.a.forEach((x) => { if (!seenA.has(uid(x))) { seenA.add(uid(x)); cur.a.push(x); na++; } });
       save(cur);
+      if (ZG.track && nr + na) ZG.track("teacher_import", { n: nr + na });
       ZG.haptic("success");
       const dup = got.r.length + got.a.length - nr - na;
       ZG.go("teacher");

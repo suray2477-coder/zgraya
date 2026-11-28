@@ -375,7 +375,9 @@
     const teen = ZG.isTeen(game.ag);
     let showGrade = false, blob = null, url = "", seq = 0;
     const id = "zc" + Math.random().toString(36).slice(2, 7);
-    const cardNow = () => { const c = buildCard(game, prog, ctx); if (teen && !showGrade) delete c.sim; return c; };
+    /* картка фіксується на момент показу, щоб посилання було однаковим і його можна було заздалегідь скоротити */
+    let cardMemo = null;
+    const cardNow = () => { if (!cardMemo) { const c = buildCard(game, prog, ctx); if (teen && !showGrade) delete c.sim; cardMemo = c; } return cardMemo; };
     const parentLink = () => ZG.link({ card: ZG.enc(cardNow()) });
     const hasSim = !!(ctx.sim || ((ctx.kind === "sim" || ctx.kind === "revenge") && lastSim(prog)));
     const last = (prog.sessions && prog.sessions[prog.sessions.length - 1]) || {};
@@ -413,29 +415,40 @@
     }
     draw();
 
-    const g = $k("grade"); if (g) g.onchange = () => { showGrade = g.checked; draw(); };
+    const g = $k("grade"); if (g) g.onchange = () => { showGrade = g.checked; cardMemo = null; draw(); warm(); };
 
     const dareLink = () => {
       const c = { n: prog.nick || T("Гравець"), right: num(ctx.right, last.right || 0), total: num(ctx.total, last.total || 0), ms: ctx.bestMs || last.ms || 0, rating: ZG.elo.rating(prog.theta) };
       return game.raw ? ZG.link({ g: game.raw, c: ZG.enc(c) }) : ZG.gameLink(game, { c: ZG.enc(c) });
     };
     const dareText = () => T("Мій результат у «{0}»: {1} з {2}. Побий мій рекорд!", game.t, num(ctx.right, last.right || 0), num(ctx.total, last.total || 0));
+    /** Текст для батьків: назва гри, результат сесії і прогрес колоди — посилання йде окремим рядком. */
+    const parentText = (kid) => {
+      const c = cardNow(), lines = [kid ? T("Мамо, тату, подивіться, що в мене вийшло в «{0}»!", game.t) : T("Подивіться мій результат у «{0}»", game.t)];
+      if (c.q) lines.push(T("Остання сесія: {0} правильних із {1}.", c.r || 0, c.q));
+      if (c.total) lines.push(T("Вивчено до рівня «Майстер»: {0} з {1} карток.", c.master || 0, c.total));
+      return lines.join("\n");
+    };
+    const withLink = (text, link) => text + "\n" + ZG.shortNow(link);
+    /* заздалегідь отримуємо короткі посилання, щоб у месенджер пішло охайне «zgraya.org/?s=…» */
+    function warm() { ZG.short(parentLink()); if (teen) ZG.short(dareLink()); }
+    warm();
 
     if (teen) {
       $k("img").onclick = () => {
         const f = blob && fileOf(blob);
         if (canShareFile(f)) ZG.share(dareText(), dareLink(), [f]);
-        else { ZG.$(".zc-save", root).hidden = false; ZG.copy(dareText() + "\n" + dareLink()); img.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        else { ZG.$(".zc-save", root).hidden = false; ZG.copy(withLink(dareText(), dareLink())); img.scrollIntoView({ behavior: "smooth", block: "center" }); }
       };
       $k("dare").onclick = () => ZG.share(dareText(), dareLink());
-      $k("par").onclick = () => ZG.share(T("Подивіться мій результат у «{0}»", game.t), parentLink());
+      $k("par").onclick = () => ZG.share(parentText(false), parentLink());
     } else {
       $k("kid").onclick = () => {
         const f = blob && fileOf(blob);
-        ZG.share(T("Мамо, тату, подивіться, що в мене вийшло в «{0}»!", game.t), parentLink(), canShareFile(f) ? [f] : undefined);
+        ZG.share(parentText(true), parentLink(), canShareFile(f) ? [f] : undefined);
       };
     }
-    const cp = $k("cp"); if (cp) cp.onclick = () => ZG.copy(dareText() + "\n" + dareLink());
+    const cp = $k("cp"); if (cp) cp.onclick = () => ZG.copy(withLink(dareText(), dareLink()));
     $k("rep").onclick = () => {
       const box = ZG.$(".zc-rep", root), txt = reportText(game, prog), sid = id + "-rep";
       box.hidden = false;
@@ -596,6 +609,7 @@
 
     let react = "";
     const tryUrl = card.gl ? ZG.link({ g: card.gl }) : "";
+    if (tryUrl) ZG.short(tryUrl);
     const msg = (k) => ({
       respect: T("Респект! Бачу твій результат у «{0}». Круто!", t),
       proud: ZG.gt("Пишаюся тобою! Видно, що ти добре попрацював над «{0}».", "Пишаюся тобою! Видно, що ти добре попрацювала над «{0}».", "Пишаюся тобою! Видно, як добре ти попрацював(-ла) над «{0}».", t),

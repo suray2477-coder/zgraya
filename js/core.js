@@ -89,6 +89,49 @@
   ZG.params = new URLSearchParams(location.search);
   ZG.base = location.origin + location.pathname;
   ZG.link = (params) => ZG.base + "?" + Object.entries(params).filter(([, v]) => v != null && v !== "").map(([k, v]) => k + "=" + v).join("&");
+  /* ---------- сервер (статистика й короткі посилання) ----------
+     ZG.API — адреса сервера (Cloudflare Worker), без «/» у кінці. Порожньо = сервер вимкнено:
+     статистика не надсилається, ділимося довгими посиланнями. */
+  ZG.API = "";
+  /* ---------- короткі посилання (?s=ID) ----------
+     Довге посилання гри/картки зберігається на сервері, а в месенджер іде коротке. Якщо сервер недоступний — ділимося довгим. */
+  const shortCache = {}, shortPending = {};
+  ZG.shortMap = {}; // коротке → довге (для статистики)
+  ZG.shortable = (url) => typeof url === "string" && url.indexOf(ZG.base + "?") === 0 && url.length > 160 && /[?&](g|card)=/.test(url) && !/[?&](s|teacher|pro)=/.test(url);
+  /** Promise<string>: коротке посилання або те саме довге, якщо скоротити не вдалося. */
+  ZG.short = (url) => {
+    if (!ZG.API || !ZG.shortable(url)) return Promise.resolve(url);
+    if (shortCache[url]) return Promise.resolve(shortCache[url]);
+    if (shortPending[url]) return shortPending[url];
+    const q = url.slice(ZG.base.length + 1);
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const to = setTimeout(() => ctl && ctl.abort(), 6000);
+    const p = fetch(ZG.API + "/api/s", { method: "POST", body: JSON.stringify({ q }), headers: { "content-type": "application/json" }, signal: ctl ? ctl.signal : undefined })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.id) { const s = ZG.base + "?s=" + d.id; shortCache[url] = s; ZG.shortMap[s] = url; return s; } return url; })
+      .catch(() => url)
+      .finally(() => { clearTimeout(to); shortPending[url] = null; });
+    shortPending[url] = p;
+    return p;
+  };
+  /** Синхронно: коротке, якщо вже готове, інакше довге (для кнопок, де не можна чекати мережу). */
+  ZG.shortNow = (url) => shortCache[url] || url;
+  /** Розгортає ?s=ID у звичайні параметри. Promise<boolean> — чи вдалося. */
+  ZG.expandShort = () => {
+    const id = ZG.params.get("s");
+    if (!id) return Promise.resolve(true);
+    if (!ZG.API) return Promise.resolve(false);
+    return fetch(ZG.API + "/api/s/" + encodeURIComponent(id)).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d || typeof d.q !== "string") return false;
+      const extra = new URLSearchParams(location.search); extra.delete("s");
+      const rest = extra.toString(), q = d.q + (rest ? "&" + rest : "");
+      try { history.replaceState(null, "", ZG.base + "?" + q + location.hash); } catch (e) {}
+      ZG.params = new URLSearchParams(q);
+      ZG.shortMap[ZG.base + "?s=" + id] = ZG.base + "?" + d.q;
+      return true;
+    }).catch(() => false);
+  };
+
 
   /* ---------- країни, вік, оцінки ---------- */
   ZG.COUNTRIES = {
@@ -328,6 +371,7 @@
   };
   /** Поділитися: Telegram Mini App → нативне меню телефону → копіювання. files — масив File (картинка), необов'язково. */
   ZG.share = async (text, url, files) => {
+    url = ZG.shortNow(url);
     if (ZG.tg && !files) { try { ZG.tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url || ZG.base) + "&text=" + encodeURIComponent(text)); return; } catch (e) {} }
     if (navigator.share) {
       const data = { text, url };
@@ -348,8 +392,20 @@
   };
   ZG.bindShare = (id, text, url) => {
     const b = document.getElementById(id); if (!b) return;
-    b.querySelector("[data-sh=any]").onclick = () => ZG.share(text, url);
-    b.querySelector("[data-sh=copy]").onclick = () => ZG.copy(text + (url ? "\n" + url : ""));
+    let u = ZG.shortNow(url);
+    const hrefs = () => {
+      const full = text + (u ? "\n" + u : "");
+      ZG.$$("a.btn", b).forEach((a) => {
+        const h = a.getAttribute("href") || "";
+        if (h.indexOf("https://wa.me/") === 0) a.href = "https://wa.me/?text=" + encodeURIComponent(full);
+        else if (h.indexOf("https://t.me/share/") === 0) a.href = "https://t.me/share/url?url=" + encodeURIComponent(u || ZG.base) + "&text=" + encodeURIComponent(text);
+        else if (h.indexOf("viber://") === 0) a.href = "viber://forward?text=" + encodeURIComponent(full);
+      });
+    };
+    hrefs();
+    if (ZG.shortable(url) && u === url) ZG.short(url).then((s) => { if (s !== u && document.body.contains(b)) { u = s; hrefs(); } });
+    b.querySelector("[data-sh=any]").onclick = () => ZG.share(text, u);
+    b.querySelector("[data-sh=copy]").onclick = () => ZG.copy(text + (u ? "\n" + u : ""));
   };
   ZG.qr = (url, cell) => { try { const q = qrcode(0, "L"); q.addData(url); q.make(); return q.createDataURL(cell || 4, 2); } catch (e) { return ""; } };
 
@@ -439,6 +495,15 @@
   ZG.route = (name, fn) => { ZG.routes[name] = fn; };
   ZG.go = (name, arg) => { const fn = ZG.routes[name]; if (fn) { window.scrollTo(0, 0); fn(arg); } else ZG.$("#app").innerHTML = `<div class="panel">${ZG.esc(ZG.t("Розділ «{0}» ще не готовий.", name))}</div>`; };
   ZG.start = () => {
+    if (ZG.params.get("s")) {
+      if (!ZG.API) { location.replace("https://dulcet-biscochitos-5dec8d.netlify.app/" + location.search + location.hash); return; }
+      ZG.$("#app").innerHTML = `<div class="panel"><p class="mute">${ZG.esc(ZG.t("Відкриваю посилання…"))}</p></div>`;
+      ZG.expandShort().then((ok) => {
+        if (ok) return ZG.start();
+        ZG.$("#app").innerHTML = `<div class="panel"><h2>${ZG.esc(ZG.t("Посилання не відкрилося"))}</h2><p class="mute">${ZG.esc(ZG.t("Перевір інтернет і онови сторінку або попроси надіслати посилання ще раз."))}</p><a class="btn" href="./">${ZG.esc(ZG.t("На головну"))}</a></div>`;
+      });
+      return;
+    }
     const P = ZG.params;
     if (P.get("pro")) {
       const code = P.get("pro"), used = (ZG.pro.state().codes || []).includes(String(code).toUpperCase());

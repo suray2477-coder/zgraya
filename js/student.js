@@ -35,6 +35,35 @@
     onEnter();
   });
 
+  /* ---------- екранна клавіатура ----------
+     На телефоні клавіатура закриває нижню частину екрана. Коли поле відповіді в грі у фокусі, вмикаємо компактний режим
+     (body.zg-kb) і прокручуємо так, щоб були видні поле і кнопка «Перевірити». */
+  const VV = window.visualViewport;
+  let baseH = window.innerHeight, kbTimers = [];
+  const gameField = (el) => !!(el && el.tagName === "INPUT" && !el.readOnly && el.closest && el.closest(".s-play"));
+  function keepVisible() {
+    const el = document.activeElement;
+    const open = gameField(el) && (!VV || baseH - VV.height > 120 || ZG.coarse);
+    document.body.classList.toggle("zg-kb", !!open);
+    if (!gameField(el)) return;
+    const card = el.closest(".s-card"), act = card && ZG.$(".s-actions", card);
+    const top = VV ? VV.offsetTop : 0, h = VV ? VV.height : window.innerHeight;
+    const r = el.getBoundingClientRect(), bottom = (act || el).getBoundingClientRect().bottom;
+    let dy = 0;
+    if (bottom > top + h - 8) dy = bottom - (top + h - 8);         // кнопки під клавіатурою — піднімаємо
+    if (r.top - dy < top + 8) dy = r.top - (top + 8);               // але саме поле не має сховатися зверху
+    if (Math.abs(dy) > 2) window.scrollBy(0, dy);
+  }
+  function scheduleKeep() { kbTimers.forEach(clearTimeout); kbTimers = [0, 120, 350, 700].map((t) => setTimeout(keepVisible, t)); }
+  ZG.coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+  document.addEventListener("focusin", (e) => { if (gameField(e.target)) scheduleKeep(); });
+  document.addEventListener("focusout", () => setTimeout(() => { if (!gameField(document.activeElement)) document.body.classList.remove("zg-kb"); }, 60));
+  if (VV) VV.addEventListener("resize", () => { if (!gameField(document.activeElement)) baseH = Math.max(baseH, window.innerHeight); scheduleKeep(); });
+  window.addEventListener("orientationchange", () => { baseH = 0; setTimeout(() => { baseH = window.innerHeight; scheduleKeep(); }, 400); });
+  try { if (window.Telegram && Telegram.WebApp && Telegram.WebApp.onEvent) Telegram.WebApp.onEvent("viewportChanged", scheduleKeep); } catch (e) {}
+  /** Кнопка не забирає фокус у поля — клавіатура не закривається між питаннями. */
+  const keepFocusOn = (btn) => { if (btn) ["pointerdown", "mousedown"].forEach((t) => btn.addEventListener(t, (e) => { if (gameField(document.activeElement)) e.preventDefault(); })); };
+
   /* ---------- допоміжне ---------- */
   const save = () => ZG.progress.save(G.id, P);
   const st = (k) => P.cards[k];
@@ -652,9 +681,9 @@
         <div class="s-from"><span>${E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
         <div class="s-prompt">${ZG.fmt(v.prompt)}</div>
         ${kid && ZG.canSpeak() ? `<button class="btn ghost sm s-say" id="s-say">${E(ZG.t("Послухати"))}</button>` : ""}
-        <div class="s-ask">${E(choice ? ZG.t("Обери: {0}", v.label) : ZG.t("Напиши: {0}", v.label))}</div>
+        ${choice ? `<div class="s-ask">${E(ZG.t("Обери: {0}", v.label))}</div>` : `<label class="s-ask" for="s-in">${E(ZG.t("Напиши: {0}", v.label))}</label>`}
         ${choice ? `<div class="s-opts${kid ? " s-kid" : ""}">${opts.map((o, i) => `<div class="s-optw"><button class="s-opt" data-i="${i}">${ZG.fmt(o)}</button>${kid && ZG.canSpeak() ? `<button class="s-hear" data-h="${i}" aria-label="${E(ZG.t("Послухати"))}"></button>` : ""}</div>`).join("")}</div>`
-          : `<input id="s-in" class="s-in" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="${E(v.label)}">`}
+          : `<input id="s-in" class="s-in" type="text"${numericAns(v.alts) ? ' inputmode="numeric"' : ""} autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="${E(ZG.t("Натисни тут і введи відповідь"))}" aria-label="${E(v.label)}">`}
         <div class="s-fb" id="s-fb" aria-live="polite"></div>
         <div class="s-actions" id="s-act">
           ${choice ? "" : `<button class="btn" id="s-check">${E(ZG.t("Перевірити"))}</button>`}
@@ -668,7 +697,10 @@
     } else {
       const inp = ZG.$("#s-in");
       ZG.$("#s-check").onclick = () => submit(S, inp.value, false);
+      keepFocusOn(ZG.$("#s-check"));
       onEnter = () => submit(S, inp.value, false);
+      /* дотик будь-де по картці (крім кнопок) ставить курсор у поле */
+      ZG.$("#s-card").addEventListener("click", (e) => { if (!e.target.closest("button,a,input") && !inp.readOnly) inp.focus(); });
       if (ZG.touched) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }
     }
     ZG.$("#s-idk").onclick = () => submit(S, null, choice);
@@ -681,6 +713,9 @@
     S.qStart = ZG.now(); S.paused = false;
     startTick(S);
   }
+
+  /** Усі варіанти відповіді — цілі числа (роки, номери): показуємо цифрову клавіатуру. */
+  function numericAns(alts) { const a = (alts || []).map((x) => String(x).trim()); return a.length > 0 && a.every((x) => /^\d{1,6}$/.test(x)); }
 
   function modeTitle(m) {
     return { train: ZG.t("Тренування"), runaways: ZG.t("Втікачі"), boss: ZG.t("Бос теми"), speed: ZG.t("Спідран"), iron: ZG.t("Залізний режим"),
@@ -853,6 +888,7 @@
       const pct = acc, pred = ZG.pctToGrade(pct, G.cc);
       const rec = { ts: ZG.now(), ex: S.cfg.ex, pred, predPct: Math.round(pct * 1000) / 1000, total: S.total, right: S.right, wrong: uniq(S.wrong) };
       P.sims.push(rec);
+      if (ZG.track) ZG.track("sim_done", { gid: G.id });
       if (P.sims.length > 50) P.sims.splice(0, P.sims.length - 50);
       simCtx = { pred, real: null, ex: S.cfg.ex };
       kind = "sim";
@@ -867,6 +903,7 @@
     }
 
     P.sessions.push({ ts: ZG.now(), mode: S.mode, right: S.right, total: S.total, ms: Math.round(ms), dRating: r1 - S.r0 });
+    if (ZG.track) ZG.track("round_end", { gid: G.id, n: S.total });
     if (P.sessions.length > 200) P.sessions.splice(0, P.sessions.length - 200);
     save();
 
@@ -1037,6 +1074,7 @@
     if (total && ZG.progress.award(P, "first")) nb.push("first");
     const ms = ZG.now() - Q.t0;
     P.sessions.push({ ts: ZG.now(), mode: "eq", right: Q.right, total, ms, dRating: 0 });
+    if (ZG.track) ZG.track("round_end", { gid: G.id, n: total });
     save();
     renderEnd({
       mode: "eq", kicker: ZG.t("Рівняння"), title: Q.right === total && total ? ZG.t("Усі рівняння зрівняно!") : ZG.t("Рівняння пройдено"),

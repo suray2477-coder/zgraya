@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const ZG = window.ZG;
-  const VERSION = "2026-11-25";
+  const VERSION = ZG && ZG.API ? "2026-11-29" : "2026-11-25";
   const OWNER = { name: "[Назва власника сервісу / ФОП]", email: "[email]", country: "[країна]" };
   ZG.LEGAL = { VERSION, OWNER };
   ZG.consent = {
@@ -27,16 +27,18 @@
         ["Зміни", "Умови можуть оновлюватися; про суттєві зміни ми попросимо погодитися знову."],
       ],
       priv: [
-        ["Ми не маємо сервера з вашими даними", "Зміст гри зберігається в самому посиланні. Прогрес, нік, рейтинг і введені оцінки зберігаються лише в браузері на вашому пристрої. Ми їх не отримуємо й не бачимо."],
+        ["Ваші дані залишаються на пристрої", "Зміст гри зберігається в самому посиланні. Прогрес, нік, рейтинг і введені оцінки зберігаються лише в браузері на вашому пристрої. Ми їх не отримуємо й не бачимо."],
+        ["Короткі посилання", "Коли ви ділитеся грою або карткою результату, ми зберігаємо на сервері вміст цього посилання (той самий, що й так пішов би в месенджер: матеріал гри, нік і результат на картці), щоб надіслати коротку адресу на кшталт zgraya.org/?s=…. Більше нічого з пристрою не передається. Якщо сервер недоступний, надсилається звичайне довге посилання.", "srv"],
+        ["Анонімна статистика", "Щоб покращувати сервіс, ми рахуємо анонімні події: створено гру (назва, кількість карток, вік гравців, країна школи, тип роботи — без питань і відповідей), відкрито гру, завершено раунд, натиснуто «Поділитися» (що саме і через який месенджер), відкрито картку результату. Ми не збираємо ніки, оцінки, відповіді, IP-адреси чи ідентифікатори пристрою; країну визначаємо за запитом і зберігаємо лише її код. Статистику можна вимкнути перемикачем нижче; ми також не надсилаємо її, якщо браузер передає сигнал «Не відстежувати» (DNT або GPC).", "srv"],
         ["Що ви передаєте самі", "Коли ви натискаєте «Поділитися», «Звіт вчителю» чи «Показати батькам», дані йдуть через обраний вами месенджер лише тим, кому ви їх надіслали. На месенджери поширюються їхні власні правила."],
         ["Мінімум даних", "Імені, прізвища, школи, телефону чи фото ми не просимо. Використовуйте нік і не вписуйте персональні дані в ігри та звіти."],
-        ["Без відстеження", "Рекламних трекерів немає, дані не продаються. Сторінка може завантажувати шрифти Google Fonts і скрипт Telegram — ці сервіси бачать технічні дані запиту (IP-адресу)."],
+        ["Без рекламного відстеження", "Рекламних трекерів і сторонньої аналітики немає, дані не продаються. Сторінка може завантажувати шрифти Google Fonts і скрипт Telegram — ці сервіси бачать технічні дані запиту (IP-адресу)."],
         ["Діти", "Для молодших 16 років потрібна згода батьків. Профілі дітей приватні; публічних рейтингів з іменами немає."],
         ["Оплата", "Платіжні дані обробляє платіжний провайдер; ми їх не зберігаємо."],
         ["Ваші права", `Ви можете будь-коли видалити всі дані з цього пристрою кнопкою нижче. З питань щодо даних: ${O.email}.`],
       ],
-      wipe: "Видалити всі дані з цього пристрою", wipeQ: "Усі ігри, прогрес і налаштування на цьому пристрої буде видалено. Продовжити?", yes: "Так, видалити", no: "Скасувати", wiped: "Дані видалено", agreed: "Ви погодилися", home: "На головну",
-      welcome: "Ласкаво просимо до «Зграї»", intro: "Коротко: прогрес зберігається лише на цьому пристрої, реклами немає, імені й телефону ми не просимо.",
+      wipe: "Видалити всі дані з цього пристрою", wipeQ: "Усі ігри, прогрес і налаштування на цьому пристрої буде видалено. Продовжити?", yes: "Так, видалити", no: "Скасувати", wiped: "Дані видалено", agreed: "Ви погодилися", home: "На головну", statsOpt: "Надсилати анонімну статистику використання", statsDnt: "Ваш браузер передає сигнал «Не відстежувати», тому статистика не надсилається.",
+      welcome: "Ласкаво просимо до «Зграї»", intro: "Коротко: прогрес зберігається лише на цьому пристрої, реклами немає, імені й телефону ми не просимо.", introSrv: " Ми рахуємо лише анонімну статистику використання — її можна вимкнути.",
       ck1a: "Я ознайомлений(-а) з", ck1b: "Умовами користування", ck1c: "та", ck1d: "Політикою конфіденційності", ck1e: "і погоджуюсь",
       ck2: "Мені виповнилося 16 років <b>або</b> мої батьки знають і погоджуються", go: "Погоджуюсь і продовжую", back: "Повернутися до згоди", foot: "Умови та конфіденційність", pricing: "Тарифи",
     },
@@ -53,16 +55,18 @@
         ["Changes", "These terms may be updated; for material changes we will ask you to agree again."],
       ],
       priv: [
-        ["We have no server with your data", "Game content lives in the link itself. Progress, nickname, rating and entered grades are stored only in the browser on your device. We do not receive or see them."],
+        ["Your data stays on your device", "Game content lives in the link itself. Progress, nickname, rating and entered grades are stored only in the browser on your device. We do not receive or see them."],
+        ["Short links", "When you share a game or a result card, we store the contents of that link on our server (the same thing that would otherwise go into the messenger: the game material, the nickname and the result on the card) so that a short address like zgraya.org/?s=… can be sent instead. Nothing else from the device is sent. If the server is unavailable, the regular long link is shared.", "srv"],
+        ["Anonymous statistics", "To improve the service we count anonymous events: a game was created (title, number of cards, players' age group, school country, type of test — without questions or answers), a game was opened, a round was finished, Share was tapped (what was shared and through which messenger), a result card was opened. We do not collect nicknames, grades, answers, IP addresses or device identifiers; the country is derived from the request and only its code is stored. You can turn statistics off with the switch below; we also send nothing if your browser sends a Do Not Track or GPC signal.", "srv"],
         ["What you share yourself", "When you tap Share, Report to teacher or Show parents, data travels through the messenger you choose, only to the people you send it to. Those messengers apply their own rules."],
         ["Minimal data", "We never ask for your name, school, phone or photo. Use a nickname and keep personal data out of games and reports."],
-        ["No tracking", "No advertising trackers, no selling of data. The page may load Google Fonts and the Telegram script; these services see technical request data (IP address)."],
+        ["No advertising tracking", "No advertising trackers or third-party analytics, no selling of data. The page may load Google Fonts and the Telegram script; these services see technical request data (IP address)."],
         ["Children", "Users under 16 need parental consent. Children's profiles are private; there are no public rankings with names."],
         ["Payments", "Payment data is processed by the payment provider; we do not store it."],
         ["Your rights", `You can delete all data from this device at any time with the button below. Data questions: ${O.email}.`],
       ],
-      wipe: "Delete all data from this device", wipeQ: "All games, progress and settings on this device will be deleted. Continue?", yes: "Yes, delete", no: "Cancel", wiped: "Data deleted", agreed: "You agreed on", home: "Home",
-      welcome: "Welcome to Zgraya", intro: "In short: progress stays on this device, there are no ads, and we never ask for your name or phone.",
+      wipe: "Delete all data from this device", wipeQ: "All games, progress and settings on this device will be deleted. Continue?", yes: "Yes, delete", no: "Cancel", wiped: "Data deleted", agreed: "You agreed on", home: "Home", statsOpt: "Send anonymous usage statistics", statsDnt: "Your browser sends a Do Not Track signal, so no statistics are sent.",
+      welcome: "Welcome to Zgraya", intro: "In short: progress stays on this device, there are no ads, and we never ask for your name or phone.", introSrv: " We only count anonymous usage statistics, and you can turn them off.",
       ck1a: "I have read the", ck1b: "Terms of Use", ck1c: "and the", ck1d: "Privacy Policy", ck1e: "and I agree",
       ck2: "I am 16 or older <b>or</b> my parents know and agree", go: "Agree and continue", back: "Back to consent", foot: "Terms & privacy", pricing: "Pricing",
     },
@@ -79,33 +83,38 @@
         ["Изменения", "Условия могут обновляться; о существенных изменениях мы попросим согласиться снова."],
       ],
       priv: [
-        ["У нас нет сервера с вашими данными", "Содержимое игры хранится в самой ссылке. Прогресс, ник, рейтинг и введённые оценки хранятся только в браузере на вашем устройстве. Мы их не получаем и не видим."],
+        ["Ваши данные остаются на устройстве", "Содержимое игры хранится в самой ссылке. Прогресс, ник, рейтинг и введённые оценки хранятся только в браузере на вашем устройстве. Мы их не получаем и не видим."],
+        ["Короткие ссылки", "Когда вы делитесь игрой или карточкой результата, мы сохраняем на сервере содержимое этой ссылки (то же, что и так ушло бы в мессенджер: материал игры, ник и результат на карточке), чтобы отправить короткий адрес вида zgraya.org/?s=…. Больше ничего с устройства не передаётся. Если сервер недоступен, отправляется обычная длинная ссылка.", "srv"],
+        ["Анонимная статистика", "Чтобы улучшать сервис, мы считаем анонимные события: создана игра (название, количество карточек, возраст игроков, страна школы, тип работы — без вопросов и ответов), открыта игра, завершён раунд, нажато «Поделиться» (что именно и через какой мессенджер), открыта карточка результата. Мы не собираем ники, оценки, ответы, IP-адреса или идентификаторы устройства; страну определяем по запросу и храним только её код. Статистику можно отключить переключателем ниже; мы также не отправляем её, если браузер передаёт сигнал «Не отслеживать» (DNT или GPC).", "srv"],
         ["Что вы передаёте сами", "Когда вы нажимаете «Поделиться», «Отчёт учителю» или «Показать родителям», данные идут через выбранный вами мессенджер только тем, кому вы их отправили. На мессенджеры распространяются их собственные правила."],
         ["Минимум данных", "Мы не просим имя, школу, телефон или фото. Используйте ник и не вписывайте персональные данные в игры и отчёты."],
-        ["Без отслеживания", "Рекламных трекеров нет, данные не продаются. Страница может загружать шрифты Google Fonts и скрипт Telegram — эти сервисы видят технические данные запроса (IP-адрес)."],
+        ["Без рекламного отслеживания", "Рекламных трекеров и сторонней аналитики нет, данные не продаются. Страница может загружать шрифты Google Fonts и скрипт Telegram — эти сервисы видят технические данные запроса (IP-адрес)."],
         ["Дети", "Для младше 16 лет нужно согласие родителей. Профили детей приватны; публичных рейтингов с именами нет."],
         ["Оплата", "Платёжные данные обрабатывает платёжный провайдер; мы их не храним."],
         ["Ваши права", `Вы можете в любой момент удалить все данные с этого устройства кнопкой ниже. Вопросы о данных: ${O.email}.`],
       ],
-      wipe: "Удалить все данные с этого устройства", wipeQ: "Все игры, прогресс и настройки на этом устройстве будут удалены. Продолжить?", yes: "Да, удалить", no: "Отмена", wiped: "Данные удалены", agreed: "Вы согласились", home: "На главную",
-      welcome: "Добро пожаловать в «Зграю»", intro: "Коротко: прогресс хранится только на этом устройстве, рекламы нет, имя и телефон мы не просим.",
+      wipe: "Удалить все данные с этого устройства", wipeQ: "Все игры, прогресс и настройки на этом устройстве будут удалены. Продолжить?", yes: "Да, удалить", no: "Отмена", wiped: "Данные удалены", agreed: "Вы согласились", home: "На главную", statsOpt: "Отправлять анонимную статистику использования", statsDnt: "Ваш браузер передаёт сигнал «Не отслеживать», поэтому статистика не отправляется.",
+      welcome: "Добро пожаловать в «Зграю»", intro: "Коротко: прогресс хранится только на этом устройстве, рекламы нет, имя и телефон мы не просим.", introSrv: " Мы считаем только анонимную статистику использования — её можно отключить.",
       ck1a: "Я ознакомлен(-а) с", ck1b: "Условиями использования", ck1c: "и", ck1d: "Политикой конфиденциальности", ck1e: "и соглашаюсь",
       ck2: "Мне исполнилось 16 лет <b>или</b> мои родители знают и согласны", go: "Соглашаюсь и продолжаю", back: "Вернуться к согласию", foot: "Условия и конфиденциальность", pricing: "Тарифы",
     },
   };
   const T = () => L[ZG.lang] || L.en;
-  const list = (items) => "<ol>" + items.map(([h, b]) => `<li><b>${ZG.esc(h)}.</b> ${ZG.esc(b)}</li>`).join("") + "</ol>";
+  const list = (items) => "<ol>" + items.filter((x) => x[2] !== "srv" || ZG.API).map(([h, b]) => `<li><b>${ZG.esc(h)}.</b> ${ZG.esc(b)}</li>`).join("") + "</ol>";
 
   ZG.route("legal", () => {
     ZG.setTheme("arena");
     const t = T(), c = ZG.consent.get();
     ZG.$("#app").innerHTML = `<div class="panel legal"><h2>${t.termsH}</h2><p class="mute">${t.ver} ${VERSION}</p>${list(t.terms)}</div>
       <div class="panel legal"><h2>${t.privH}</h2><p class="mute">${t.ver} ${VERSION}</p>${list(t.priv)}
+      ${ZG.stats && ZG.API ? `<label class="ck" style="margin-top:12px"><input type="checkbox" id="lg-stats"${ZG.stats.enabled() ? " checked" : ""}${ZG.stats.browserOptOut() ? " disabled" : ""}> <span>${t.statsOpt}</span></label>${ZG.stats.browserOptOut() ? `<p class="mute small">${t.statsDnt}</p>` : ""}` : ""}
       <div class="row" style="margin-top:12px"><button class="btn ghost" id="lg-wipe">${t.wipe}</button></div><div id="lg-wipe-c"></div></div>
       <p class="mute">${c ? t.agreed + " " + new Date(c.ts).toLocaleDateString() + "." : ""} <a href="./">${t.home}</a></p>`;
+    const st = ZG.$("#lg-stats");
+    if (st) st.onchange = () => ZG.stats.setEnabled(st.checked);
     ZG.$("#lg-wipe").onclick = () => {
       ZG.$("#lg-wipe-c").innerHTML = `<p>${t.wipeQ}</p><div class="row"><button class="btn alt" id="lg-y">${t.yes}</button><button class="btn ghost" id="lg-n">${t.no}</button></div>`;
-      ZG.$("#lg-y").onclick = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("zg2:")).forEach((k) => localStorage.removeItem(k)); } catch (e) {} ZG.sound && ZG.sound.play("data_wiped"); ZG.toast(t.wiped); setTimeout(() => (location.href = ZG.base), 800); };
+      ZG.$("#lg-y").onclick = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("zg2:") && k !== "zg2:nostats").forEach((k) => localStorage.removeItem(k)); } catch (e) {} ZG.sound && ZG.sound.play("data_wiped"); ZG.toast(t.wiped); setTimeout(() => (location.href = ZG.base), 800); };
       ZG.$("#lg-n").onclick = () => (ZG.$("#lg-wipe-c").innerHTML = "");
     };
   });
@@ -115,7 +124,7 @@
     const t = T();
     ZG.$("#app").innerHTML = `<div class="panel consent">
       <div class="seg" id="cs-lang" style="margin-bottom:12px">${["uk", "en", "ru"].map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l}">${ZG.LANGS[l]}</button>`).join("")}</div>
-      <h2>${t.welcome}</h2><p>${t.intro}</p>
+      <h2>${t.welcome}</h2><p>${t.intro}${ZG.API ? t.introSrv : ""}</p>
       <label class="ck"><input type="checkbox" id="cs-1"> <span>${t.ck1a} <a href="#legal" class="cs-l">${t.ck1b}</a> ${t.ck1c} <a href="#legal" class="cs-l">${t.ck1d}</a> ${t.ck1e}</span></label>
       <label class="ck"><input type="checkbox" id="cs-2"> <span>${t.ck2}</span></label>
       <button class="btn wide" id="cs-go" disabled>${t.go}</button></div>`;

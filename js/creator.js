@@ -798,6 +798,7 @@
   function saveGame(game) {
     const raw = ZG.enc(game), id = ZG.hash(raw);
     ZG.library.add(Object.assign({}, game, { id, raw }));
+    if (ZG.track) { const sid = ZG.statsGid(raw); ZG.statsMarkSeen(sid); ZG.track("game_create", { gid: sid, game: ZG.statsMeta(game) }); }
     return { raw, id, link: ZG.link({ g: raw }) };
   }
 
@@ -881,7 +882,7 @@
       sb.html += `<div class="cr-qr">${qr ? `<button class="qr-box" id="cr-qrbtn" aria-label="${E(ZG.t("Показати QR на весь екран"))}"><img src="${qr}" alt="${E(ZG.t("QR-код гри"))}"></button><p class="mute small">${E(ZG.t("QR для дошки або проєктора. Натисніть, щоб збільшити."))}</p>`
         : `<p class="mute small">${E(ZG.t("Посилання задовге для QR-коду. Розбийте матеріал на менші колоди."))}</p>`}</div>`;
       extra = `<section class="panel cr-parents"><h3>${E(ZG.t("Повідомлення батькам"))}</h3><p class="mute small">${E(ZG.t("Готовий ввічливий текст для батьківського чату."))}</p>
-        <pre class="cr-msg">${E(ptxt + "\n" + link)}</pre>${ZG.shareButtons("sh-par", ptxt, link, { main: ZG.t("Надіслати батькам") })}</section>
+        <pre class="cr-msg" id="cr-pmsg">${E(ptxt + "\n" + link)}</pre>${ZG.shareButtons("sh-par", ptxt, link, { main: ZG.t("Надіслати батькам") })}</section>
         <section class="panel cr-cab"><p><b>${E(ZG.t("Кабінет класу"))}</b> — ${E(ZG.t("вставте отримані звіти учнів і побачите таблицю прогресу."))}</p><button class="btn ghost" id="cr-cab">${E(ZG.t("Відкрити кабінет"))}</button></section>`;
       sb.sh.push(["sh-par", ptxt]);
     }
@@ -896,10 +897,21 @@
           <button class="btn sm" id="cr-split">${E(ZG.t("Розбити на частини"))}</button><div id="cr-parts"></div></div>` : ""}
         <a class="btn wide cr-play" id="cr-play" href="${E(link)}">${E(ZG.t("Грати зараз"))}</a>
         <div class="cr-share">${sb.html}</div>
-        <details class="cr-raw"><summary>${E(ZG.t("Посилання ({0} символів)", link.length))}</summary><textarea readonly rows="3" id="cr-link">${E(link)}</textarea><button class="btn ghost sm" id="cr-copylink">${E(ZG.t("Копіювати посилання"))}</button></details>
+        <details class="cr-raw"><summary id="cr-linkh">${E(ZG.t("Посилання ({0} символів)", link.length))}</summary><textarea readonly rows="3" id="cr-link">${E(link)}</textarea><button class="btn ghost sm" id="cr-copylink">${E(ZG.t("Копіювати посилання"))}</button></details>
       </section>${extra}`;
     sb.sh.forEach(([id, txt]) => { ZG.bindShare(id, txt, link); localizeShare(id); });
-    $("#cr-copylink").onclick = () => ZG.copy(link);
+    /* коротке посилання для копіювання, повідомлення батькам і QR */
+    let shareLink = link;
+    $("#cr-copylink").onclick = () => ZG.copy(shareLink);
+    ZG.short(link).then((sl) => {
+      if (sl === link || !document.body.contains(box) || !$("#cr-link")) return;
+      shareLink = sl;
+      $("#cr-link").value = sl;
+      $("#cr-linkh").textContent = ZG.t("Коротке посилання");
+      const pm = $("#cr-pmsg"); if (pm) pm.textContent = parentsMsg(game) + "\n" + sl;
+      const qi = $("#cr-qrbtn img"), q = ZG.qr(sl, 4); if (qi && q) qi.src = q;
+      const warn = box.querySelector(".cr-warn > b"); if (warn) warn.parentNode.hidden = true;
+    });
     if ($("#cr-cab")) $("#cr-cab").onclick = () => nav("teacher");
     if ($("#cr-pronote")) $("#cr-pronote").onclick = (e) => { e.preventDefault(); nav("pro"); };
     if ($("#cr-split")) $("#cr-split").onclick = () => {
@@ -910,14 +922,15 @@
         return `<div class="part-row"><b>${E(g.t)}</b><span class="mute small">${E(nCards(g.p.length + g.e.length))}</span>
           <a class="btn sm" href="${E(r.link)}">${E(ZG.t("Грати"))}</a><button class="btn ghost sm" data-cp="${i}">${E(ZG.t("Копіювати"))}</button></div>`;
       }).join("");
-      ZG.$$("[data-cp]", $("#cr-parts")).forEach((b) => (b.onclick = () => { const g = games[+b.dataset.cp]; ZG.copy(g.t + "\n" + ZG.gameLink(g)); }));
+      ZG.$$("[data-cp]", $("#cr-parts")).forEach((b) => (b.onclick = () => { const g = games[+b.dataset.cp]; ZG.copy(g.t + "\n" + ZG.shortNow(ZG.gameLink(g))); }));
+      games.forEach((g) => ZG.short(ZG.gameLink(g)));
       ZG.toast(ZG.t("Частини збережено в «Мої ігри»"));
     };
     const qb = $("#cr-qrbtn");
     if (qb) qb.onclick = () => {
       const ov = document.createElement("div");
       ov.className = "qr-full"; ov.setAttribute("role", "dialog");
-      ov.innerHTML = `<img src="${ZG.qr(link, 8)}" alt="${E(ZG.t("QR-код гри"))}"><p>${E(t)}</p><button class="btn">${E(ZG.t("Закрити"))}</button>`;
+      ov.innerHTML = `<img src="${ZG.qr(shareLink, 8)}" alt="${E(ZG.t("QR-код гри"))}"><p>${E(t)}</p><button class="btn">${E(ZG.t("Закрити"))}</button>`;
       ov.onclick = () => ov.remove();
       document.body.appendChild(ov);
     };
