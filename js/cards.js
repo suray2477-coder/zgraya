@@ -458,13 +458,54 @@
     };
     return { html, bind };
   }
-  function payButton(cc, label) { return `<button class="btn wide zc-pay" data-cc="${E(regionOf(cc))}">${E(label)}</button><p class="zc-paynote mute" hidden>${E(T("Оплата відкриється найближчим часом. Якщо маєш код активації — введи його нижче."))}</p>`; }
+  /* Способи оплати. Поки оплату не підключено (ZG.PAY_LINKS порожні), кнопки — заглушка:
+     показують «Оплата після завершення пробного періоду». */
+  const PAY_METHODS = { UA: ["gpay", "apple", "liqpay", "card", "paypal"], EU: ["gpay", "apple", "card", "paypal", "liqpay"] };
+  function payMethods(cc) {
+    const list = PAY_METHODS[regionOf(cc)] || PAY_METHODS.EU;
+    const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || "");
+    return apple ? ["apple"].concat(list.filter((m) => m !== "apple")) : list;
+  }
+  function payLabel(m) { return { gpay: "Google Pay", apple: "Apple Pay", liqpay: "LiqPay", card: T("Карткою"), paypal: "PayPal" }[m] || m; }
+  function payButton(cc, label) {
+    const reg = regionOf(cc);
+    return `<div class="zc-paybox" data-cc="${E(reg)}">
+      <button class="btn wide zc-pay" data-cc="${E(reg)}">${E(label)}</button>
+      <div class="zc-methods" role="group" aria-label="${E(T("Спосіб оплати"))}" hidden>
+        <p class="zc-paylbl mute">${E(T("Спосіб оплати"))}</p>
+        <div class="zc-mgrid">${payMethods(reg).map((m) => `<button class="btn ghost sm zc-m zc-m-${m}" data-m="${m}">${E(payLabel(m))}</button>`).join("")}</div>
+      </div>
+      <div class="zc-paynote" hidden></div>
+    </div>`;
+  }
+  function payNote(box) {
+    const n = ZG.$(".zc-paynote", box), st = proStatus(), l = ZG.pro.trialLeft();
+    let sub = "", trialBtn = false;
+    if (st.on && st.trial) sub = T("Зараз Pro уже працює. Залишилось днів пробного періоду: {0}.", l);
+    else if (st.on) sub = st.text;
+    else if (st.used) sub = T("Підключаємо оплату. Якщо маєш код активації — введи його нижче.");
+    else { sub = T("Спершу спробуй Pro 14 днів безкоштовно — без картки й без списань."); trialBtn = true; }
+    n.innerHTML = `<p class="zc-paynote-h">${E(T("Оплата після завершення пробного періоду"))}</p><p class="mute">${E(sub)}</p>` +
+      (trialBtn ? `<button class="btn alt sm zc-paytrial">${E(T("Почати пробний період"))}</button>` : "");
+    n.hidden = false;
+    const tb = ZG.$(".zc-paytrial", n);
+    if (tb) tb.onclick = () => { ZG.pro.startTrial(); ZG.haptic("success"); ZG.toast(T("Пробний період почався: 14 днів Pro")); payNote(box); };
+  }
   function bindPay(root) {
-    ZG.$$(".zc-pay", root).forEach((b) => (b.onclick = () => {
-      const link = ZG.pro.payLink(b.dataset.cc);
-      if (link) window.open(link, "_blank", "noopener");
-      else { const n = b.nextElementSibling; if (n) n.hidden = false; }
-    }));
+    ZG.$$(".zc-paybox", root).forEach((box) => {
+      const main = ZG.$(".zc-pay", box), methods = ZG.$(".zc-methods", box);
+      main.onclick = () => {
+        const link = ZG.pro.payLink(box.dataset.cc);
+        if (link) { window.open(link, "_blank", "noopener"); return; }
+        methods.hidden = !methods.hidden;
+        if (methods.hidden) ZG.$(".zc-paynote", box).hidden = true;
+      };
+      ZG.$$(".zc-m", box).forEach((b) => (b.onclick = () => {
+        ZG.$$(".zc-m", box).forEach((x) => x.setAttribute("aria-pressed", x === b));
+        ZG.store.set("zg2:paym", b.dataset.m);
+        payNote(box);
+      }));
+    });
   }
   function proStatus() {
     const s = ZG.pro.state();

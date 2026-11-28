@@ -6,3 +6,8 @@ var orig=JSON.parse(JSON.stringify(Z.PLANS));
 function loc(o){if(typeof o==="string")return Z.t(o);if(Array.isArray(o))return o.map(loc);if(o&&typeof o==="object"){var r={};for(var k in o)r[k]=loc(o[k]);return r}return o}
 Z.localizePlans=function(){var l=loc(orig);for(var k in l)Z.PLANS[k]=l[k]};
 Z.localizePlans();var sl=Z.setLang;Z.setLang=function(x){sl(x);Z.localizePlans()};})();
+
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;
+var en={"Карткою":"By card","Спосіб оплати":"Payment method","Оплата після завершення пробного періоду":"Payment opens after the free trial ends","Зараз Pro уже працює. Залишилось днів пробного періоду: {0}.":"Pro is already on. Trial days left: {0}.","Підключаємо оплату. Якщо маєш код активації — введи його нижче.":"We're connecting payments. If you have an activation code, enter it below.","Спершу спробуй Pro 14 днів безкоштовно — без картки й без списань.":"Try Pro free for 14 days first — no card, no charges.","Почати пробний період":"Start free trial"};
+var ru={"Карткою":"Картой","Спосіб оплати":"Способ оплаты","Оплата після завершення пробного періоду":"Оплата после окончания пробного периода","Зараз Pro уже працює. Залишилось днів пробного періоду: {0}.":"Pro уже работает. Осталось дней пробного периода: {0}.","Підключаємо оплату. Якщо маєш код активації — введи його нижче.":"Подключаем оплату. Если есть код активации — введи его ниже.","Спершу спробуй Pro 14 днів безкоштовно — без картки й без списань.":"Сначала попробуй Pro 14 дней бесплатно — без карты и без списаний.","Почати пробний період":"Начать пробный период"};
+for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
