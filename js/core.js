@@ -376,6 +376,10 @@
   };
   /** Поділитися: Telegram Mini App → нативне меню телефону → копіювання. files — масив File (картинка), необов'язково. */
   ZG.share = async (text, url, files) => {
+    /* коротке посилання ще не готове (натиснули одразу) — чекаємо до 0,8 с (щоб не втратити дозвіл браузера на «Поділитися»), інакше ділимося довгим */
+    if (url && ZG.shortable(url) && ZG.shortNow(url) === url) {
+      try { url = await Promise.race([ZG.short(url), new Promise((r) => setTimeout(() => r(url), 800))]); } catch (e) {}
+    }
     url = ZG.shortNow(url);
     if (ZG.tg && !files) { try { ZG.tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(url || ZG.base) + "&text=" + encodeURIComponent(text)); return; } catch (e) {} }
     if (navigator.share) {
@@ -410,7 +414,10 @@
     hrefs();
     if (ZG.shortable(url) && u === url) ZG.short(url).then((s) => { if (s !== u && document.body.contains(b)) { u = s; hrefs(); } });
     b.querySelector("[data-sh=any]").onclick = () => ZG.share(text, u);
-    b.querySelector("[data-sh=copy]").onclick = () => ZG.copy(text + (u ? "\n" + u : ""));
+    b.querySelector("[data-sh=copy]").onclick = async () => {
+      if (u && ZG.shortable(u)) { try { u = await Promise.race([ZG.short(u), new Promise((r) => setTimeout(() => r(u), 800))]); hrefs(); } catch (e) {} }
+      ZG.copy(text + (u ? "\n" + u : ""));
+    };
   };
   ZG.qr = (url, cell) => { try { const q = qrcode(0, "L"); q.addData(url); q.make(); return q.createDataURL(cell || 4, 2); } catch (e) { return ""; } };
 

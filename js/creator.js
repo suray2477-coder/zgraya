@@ -829,6 +829,7 @@
     return { html, sh };
   }
 
+  ZG.creator.parentsMsg = (game) => parentsMsg(game);
   function parentsMsg(game) {
     const t = game.t, ex = game.ex ? ZG.t(game.ex) : "", au = game.au;
     return [

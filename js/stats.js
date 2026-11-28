@@ -14,16 +14,26 @@
   };
   const allowed = () => !!ZG.API && ZG.stats.enabled() && (!ZG.consent || ZG.consent.ok());
 
-  /* ---------- черга й відправка ---------- */
+  /* ---------- черга й відправка ----------
+     Без мережі події чекають у localStorage ("zg2:stats:q") і йдуть, коли з'явиться інтернет.
+     Повторно ставимо в чергу лише те, що не пішло через збій мережі, — тож дублів немає. */
+  const QKEY = "zg2:stats:q";
   let queue = [], timer = 0;
-  function flush() {
+  const isOnline = () => navigator.onLine !== false;
+  const park = (list) => { if (list.length) ZG.store.set(QKEY, ZG.store.get(QKEY, []).concat(list).slice(-300)); };
+  function flush(hiding) {
     clearTimeout(timer);
-    while (queue.length) {
-      const body = JSON.stringify({ ev: queue.splice(0, 30), lang: ZG.lang, tg: !!ZG.tg });
+    const pending = ZG.store.get(QKEY, []).concat(queue);
+    queue = [];
+    if (!pending.length) return;
+    ZG.store.del(QKEY);
+    if (!isOnline() || !allowed()) { if (allowed()) park(pending); return; }
+    for (let i = 0; i < pending.length; i += 30) {
+      const batch = pending.slice(i, i + 30), body = JSON.stringify({ ev: batch, lang: ZG.lang, tg: !!ZG.tg });
       try {
-        const sent = navigator.sendBeacon && navigator.sendBeacon(ENDPOINT(), new Blob([body], { type: "text/plain" }));
-        if (!sent) fetch(ENDPOINT(), { method: "POST", body, headers: { "content-type": "text/plain" }, keepalive: true, mode: "cors" }).catch(() => {});
-      } catch (e) {}
+        if (hiding === true && navigator.sendBeacon && navigator.sendBeacon(ENDPOINT(), new Blob([body], { type: "text/plain" }))) continue;
+        fetch(ENDPOINT(), { method: "POST", body, headers: { "content-type": "text/plain" }, keepalive: true, mode: "no-cors" }).catch(() => park(batch));
+      } catch (e) { park(batch); }
     }
   }
   ZG.track = (t, props) => {
@@ -34,8 +44,10 @@
       timer = setTimeout(flush, 1200);
     } catch (e) {}
   };
-  window.addEventListener("pagehide", flush);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+  window.addEventListener("pagehide", () => flush(true));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(true); });
+  window.addEventListener("online", () => setTimeout(flush, 800));
+  setTimeout(() => { if (ZG.store.get(QKEY, []).length) flush(); }, 4000);
 
   /* ---------- допоміжне ---------- */
   /** Ідентифікатор гри так, як його бачить гравець (URLSearchParams перетворює «+» на пробіл). */
