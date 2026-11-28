@@ -111,7 +111,11 @@
         ${tile(c("card_open"), "Відкрито карток результату")}
         ${tile(T.teacher_import ? T.teacher_import.n : 0, "Звітів додано в кабінет учителя")}
         ${tile(c("pro_trial"), "Почали пробний Pro", c("pro_activate") ? fmt(c("pro_activate")) + " активували код" : "")}
+        ${tile(c("app_build_done"), "Зібрано додатків", c("app_build_start") ? fmt(c("app_build_start")) + " почали збирати" : "")}
+        ${tile(c("app_install"), "Встановлень додатка", c("app_open_offline") ? fmt(c("app_open_offline")) + " відкриттів без інтернету" : "")}
+        ${tile(c("app_transfer"), "Перенесень на інший пристрій")}
       </div>
+      ${(data.app || []).length ? `<section class="panel"><h2>Офлайн-додаток</h2><p class="sub">Хто збирає (kid — учень/батьки, teacher — вчитель), де встановлюють, як переносять</p>${hbars((data.app || []).map((r) => ({ k: r.type.replace("app_", "") + (r.kind ? " · " + r.kind : ""), c: r.c })), {})}</section>` : ""}
 
       <div class="grid g2">
         <section class="panel"><h2>Відвідування</h2><p class="sub">Скільки разів відкривали сайт, по днях (UTC)</p><div class="daily" data-type="visit"></div></section>
