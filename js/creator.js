@@ -68,104 +68,56 @@
 
   ZG.creator = { nav, proChip, ago, plural, fmtDate, localizeShare, locale };
 
-  /* ================= ПРИКЛАДИ (у «Мої ігри», один раз на пристрій) =================
+  /* ================= ПРИКЛАДИ =================
+     По 3 приклади на вікову групу (гуманітарний, точні науки, творчість) з js/samples.js.
+     Українська й російська — за програмою української школи, інші мови — європейські приклади.
+     Набір підбирається за віком профілю й мовою; приклади іншого набору без прогресу прибираються.
      Зміст колод — навчальний матеріал, тому не перекладається. */
-  const SAMPLES = {
-    chem: {
-      s: { t: "Symbolentaal", ag: "m", cc: "NL", ex: "SO", q: "Naam", a: "Symbool", cs: 1 },
-      text: [
-        "Natrium ; Na ; Натрій, лат. Natrium. Не плутай з N (азот)",
-        "Kalium ; K ; Калій, лат. Kalium. Символ — одна велика літера K",
-        "IJzer ; Fe ; Залізо, лат. Ferrum",
-        "Koper ; Cu ; Мідь, лат. Cuprum",
-        "Zilver ; Ag ; Срібло, лат. Argentum",
-        "Goud ; Au ; Золото, лат. Aurum",
-        "Kwik ; Hg ; Ртуть, лат. Hydrargyrum — «рідке срібло»",
-        "Lood ; Pb ; Свинець, лат. Plumbum",
-        "Tin ; Sn ; Олово, лат. Stannum",
-        "Kobalt ; Co ; Кобальт. Co — метал, а CO — чадний газ: регістр важливий",
-        "Mangaan ; Mn ; Марганець. Не Mg (магній)",
-        "Zuurstof ; O ; Кисень, лат. Oxygenium",
-        "Stikstof ; N ; Азот, лат. Nitrogenium",
-        "Koolstof ; C ; Вуглець, лат. Carboneum",
-        "Zwavel ; S ; Сірка, лат. Sulfur",
-        "Water ; H2O ; Вода: 2 атоми водню і 1 атом кисню",
-        "Koolstofdioxide ; CO2 ; Вуглекислий газ: 1 атом вуглецю і 2 атоми кисню (di = два)",
-        "Ammoniak ; NH3 ; Аміак: 1 атом азоту і 3 атоми водню",
-        "Methaan ; CH4 ; Метан: 1 атом вуглецю і 4 атоми водню",
-        "Glucose ; C6H12O6 ; Глюкоза: 6 атомів вуглецю, 12 водню, 6 кисню",
-        "H2 + O2 -> H2O",
-        "CH4 + O2 -> CO2 + H2O",
-        "N2 + H2 -> NH3",
-        "Fe + O2 -> Fe2O3",
-      ].join("\n"),
-    },
-    hist: {
-      s: { t: "Історія України: ключові дати", ag: "m", cc: "UA", ex: "Тематична", q: "Подія", a: "Рік", cs: 0 },
-      text: [
-        "Хрещення Русі ; 988 ; Князь Володимир Великий запровадив християнство як державну релігію",
-        "Переяславська рада ; 1654 ; Богдан Хмельницький уклав союз із Московським царством",
-        "Битва під Конотопом ; 1659 ; Військо гетьмана Івана Виговського розбило московське військо",
-        "Конституція Пилипа Орлика ; 1710 ; Одна з перших конституцій у Європі, ухвалена в Бендерах",
-        "III Універсал (проголошення УНР) ; 1917 ; Центральна Рада проголосила Українську Народну Республіку в листопаді 1917 року",
-        "IV Універсал ; 1918 ; Центральна Рада проголосила УНР незалежною державою в січні 1918 року",
-        "Акт Злуки ; 1919 ; Об'єднання УНР і ЗУНР 22 січня 1919 року",
-        "Чорнобильська катастрофа ; 1986 ; Аварія на ЧАЕС 26 квітня 1986 року",
-        "Акт проголошення незалежності України ; 1991 ; Ухвалений Верховною Радою 24 серпня 1991 року",
-        "Конституція України ; 1996 ; Ухвалена Верховною Радою 28 червня 1996 року",
-        "Помаранчева революція ; 2004 ; Масові протести проти фальсифікації виборів президента",
-        "Революція Гідності ; 2014 ; Почалася в листопаді 2013 року, вирішальні події — у лютому 2014 року",
-      ].join("\n"),
-    },
-    eng: {
-      s: { t: "Irregular verbs: Past Simple", ag: "p", cc: "XX", ex: "Тест", q: "Infinitive", a: "Past Simple", cs: 0 },
-      text: [
-        "go ; went ; йти. Третя форма: gone",
-        "see ; saw ; бачити. Третя форма: seen",
-        "eat ; ate ; їсти. Третя форма: eaten",
-        "write ; wrote ; писати. Третя форма: written",
-        "take ; took ; брати. Третя форма: taken",
-        "make ; made ; робити. Третя форма така сама: made",
-        "buy ; bought ; купувати. Третя форма така сама: bought",
-        "think ; thought ; думати. Третя форма така сама: thought",
-        "swim ; swam ; плавати. Третя форма: swum",
-        "drink ; drank ; пити. Третя форма: drunk",
-        "run ; ran ; бігти. Третя форма: run",
-        "give ; gave ; давати. Третя форма: given",
-      ].join("\n"),
-    },
-  };
-  SAMPLES.kids = {
-    s: { t: "Тварини (4–6 років)", ag: "k", cc: "UA", ex: "", q: "Хто це?", a: "Тварина", cs: 0 },
-    text: ["🐶 ; Собака ; Каже «гав-гав»", "🐱 ; Кіт ; Каже «няв»", "🐮 ; Корова ; Каже «му-у» і дає молоко", "🐷 ; Свинка ; Каже «рох-рох»",
-      "🐴 ; Кінь ; Каже «іго-го»", "🐔 ; Курка ; Несе яйця", "🐸 ; Жабка ; Каже «ква-ква»", "🦁 ; Лев ; Цар звірів",
-      "🐘 ; Слон ; Має довгий хобот", "🐻 ; Ведмідь ; Любить мед", "🐰 ; Зайчик ; Має довгі вуха", "🦆 ; Качка ; Каже «кря-кря»"].join("\n"),
-  };
-  const SAMPLE_ORDER = ["kids", "chem", "hist", "eng"];
-  const SAMPLE_FLAG = "zg2:samples:v1";
+  const LEGACY_SAMPLE_IDS = ["vjht42", "5ju2ck", "1o0n1ld", "1dn9qc4"];
+  const sampleRegion = () => (ZG.lang === "uk" || ZG.lang === "ru" ? "ua" : "eu");
+  const sampleAge = () => { const a = ZG.profile.get().age; return ZG.AGES[a] ? a : "p"; };
   /** Стабільний об'єкт гри-прикладу (той самий raw → той самий id на кожному пристрої). */
-  function sampleGame(k) {
-    const s = SAMPLES[k].s, pr = ZG.parseMaterial(SAMPLES[k].text);
-    const g = { v: 2, t: s.t, au: "", r: "student", ag: s.ag, cc: s.cc, ex: s.ex, q: s.q, a: s.a, cs: s.cs, p: pr.pairs, e: pr.eqs };
+  function sampleGame(s, ag) {
+    const pr = ZG.parseMaterial(s.text);
+    const g = { v: 2, t: s.t, au: "", r: "student", ag, cc: s.cc || "XX", ex: s.ex || "", q: s.q, a: s.a, cs: s.cs ? 1 : 0, p: pr.pairs, e: pr.eqs };
     const raw = ZG.enc(g);
-    return Object.assign(g, { raw, id: ZG.hash(raw) });
+    return Object.assign(g, { raw, id: ZG.hash(raw), dir: s.d });
   }
-  let sampleCache = null;
-  const samples = () => sampleCache || (sampleCache = SAMPLE_ORDER.map(sampleGame));
+  const sampleCache = {};
+  function sampleSet(reg, ag) {
+    const k = reg + ":" + ag;
+    if (!sampleCache[k]) sampleCache[k] = ((ZG.SAMPLE_SETS && ZG.SAMPLE_SETS[reg] && ZG.SAMPLE_SETS[reg][ag]) || []).map((s) => sampleGame(s, ag));
+    return sampleCache[k];
+  }
+  const samples = () => sampleSet(sampleRegion(), sampleAge());
   const sampleIds = () => samples().map((g) => g.id);
-  /** Додає відсутні приклади (у зворотному порядку, щоб першим був перший). */
-  function addSamples(onlyMissing) {
-    const have = ZG.library.list().map((x) => x.id);
-    samples().slice().reverse().forEach((g) => { if (!onlyMissing || have.indexOf(g.id) < 0) ZG.library.add(g); });
+  let allIdsCache = null;
+  /** Усі id прикладів (усі набори + старі), щоб упізнати приклад у «Моїх іграх». */
+  function allSampleIds() {
+    if (allIdsCache) return allIdsCache;
+    const ids = LEGACY_SAMPLE_IDS.slice();
+    Object.keys(ZG.SAMPLE_SETS || {}).forEach((reg) => Object.keys(ZG.SAMPLE_SETS[reg]).forEach((ag) => sampleSet(reg, ag).forEach((g) => ids.push(g.id))));
+    return (allIdsCache = ids);
   }
+  /** Напрям прикладу за id (для позначки в списку). */
+  function sampleDir(id) {
+    for (const k in sampleCache) { const g = sampleCache[k].find((x) => x.id === id); if (g) return g.dir; }
+    return "";
+  }
+  /** Додає відсутні приклади поточного набору в кінець «Моїх ігор» (власні ігри лишаються вгорі). */
+  function addSamples() {
+    const lib = ZG.library.list(), have = lib.map((x) => x.id);
+    const add = samples().filter((g) => have.indexOf(g.id) < 0).map((g) => ({ id: g.id, raw: g.raw, t: g.t, ts: ZG.now() }));
+    if (add.length) ZG.store.set("zg2:lib", lib.concat(add).slice(0, 43));
+  }
+  /** Набір прикладів змінився (вік або мова): прибрати чужі приклади без прогресу й додати свої. */
   function seedSamples() {
-    if (ZG.store.get(SAMPLE_FLAG, null)) {
-      if (!ZG.store.get("zg2:samples:v2", null)) { const kg = sampleGame("kids"); if (!ZG.library.list().some((x) => x.id === kg.id)) ZG.library.add(kg); ZG.store.set("zg2:samples:v2", { ts: ZG.now() }); }
-      return;
-    }
-    ZG.store.set("zg2:samples:v2", { ts: ZG.now() });
-    addSamples(true);
-    ZG.store.set(SAMPLE_FLAG, { ts: ZG.now() });
+    const key = sampleRegion() + ":" + sampleAge();
+    if (ZG.store.get("zg2:samples:key", "") === key) return;
+    const keep = sampleIds(), all = allSampleIds();
+    ZG.store.set("zg2:lib", ZG.library.list().filter((x) => all.indexOf(x.id) < 0 || keep.indexOf(x.id) >= 0 || ZG.store.get(ZG.progress.key(x.id), null)));
+    addSamples();
+    ZG.store.set("zg2:samples:key", key);
   }
   function removeGame(id) {
     ZG.store.set("zg2:lib", ZG.library.list().filter((x) => x.id !== id));
@@ -196,9 +148,9 @@
     } else {
       stats = `<span class="lib-new">${E(ZG.gt("Ще не грав", "Ще не грала", "Ще без гри"))}</span>`;
     }
-    const isSample = sids.indexOf(x.id) >= 0;
+    const isSample = sids.indexOf(x.id) >= 0, dir = isSample ? sampleDir(x.id) : "";
     return `<div class="lib-item" data-id="${E(x.id)}"><a class="lib-row" href="${E(href)}">
-      <span class="lib-main"><b>${E(g.t || x.t || "")}</b><small class="mute">${isSample ? `<i class="lib-chip">${E(ZG.t("приклад"))}</i>` : ""}${E(nCards(n))}${g.au ? " · " + E(g.au) : ""} · ${E(ago(x.ts))}</small></span>
+      <span class="lib-main"><b>${E(g.t || x.t || "")}</b><small class="mute">${isSample ? `<i class="lib-chip">${E(ZG.t("приклад"))}${dir && ZG.SAMPLE_DIRS ? " · " + E(ZG.t(ZG.SAMPLE_DIRS[dir])) : ""}</i>` : ""}${E(nCards(n))}${g.au ? " · " + E(g.au) : ""} · ${E(ago(x.ts))}</small></span>
       <span class="lib-stats">${stats}</span><span class="lib-go" aria-hidden="true"></span></a>
       <div class="lib-act"><button type="button" class="lib-del" data-del="${E(x.id)}">${E(ZG.t("Видалити"))}</button></div></div>`;
   }
@@ -505,9 +457,9 @@
 
   /* ---------- «Мої ігри» ---------- */
   function libHTML() {
-    const lib = ZG.library.list(), sids = sampleIds();
+    const lib = ZG.library.list(), sids = allSampleIds(), cur = sampleIds();
     const rows = lib.map((x) => libRow(x, sids)).filter(Boolean).join("");
-    const have = lib.map((x) => x.id), missing = sids.some((id) => have.indexOf(id) < 0);
+    const have = lib.map((x) => x.id), missing = cur.some((id) => have.indexOf(id) < 0);
     const restore = missing ? `<p class="lib-restore"><button type="button" class="linkbtn" id="h-restore">${E(ZG.t("Повернути приклади"))}</button></p>` : "";
     return `<section class="panel home-lib" id="h-lib">
       <div class="sec-h"><h2>${E(ZG.t("Мої ігри"))}</h2>${rows ? `<span class="pill">${lib.length}</span>` : ""}</div>
@@ -527,7 +479,7 @@
       $(".lib-no", act).onclick = () => renderLib();
       $(".lib-yes", act).onclick = () => { removeGame(id); renderLib(); ZG.toast(ZG.t("Гру видалено")); };
     }));
-    if ($("#h-restore")) $("#h-restore").onclick = () => { addSamples(true); renderLib(); ZG.toast(ZG.t("Приклади повернуто")); };
+    if ($("#h-restore")) $("#h-restore").onclick = () => { addSamples(); renderLib(); ZG.toast(ZG.t("Приклади повернуто")); };
     if ($("#h-first")) $("#h-first").onclick = () => { const m = $("#h-make"); if (m) { try { m.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} m.classList.add("pulse"); setTimeout(() => m.classList.remove("pulse"), 1200); } };
   }
   function renderLib() { const s = $("#h-lib"); if (!s) return; s.outerHTML = libHTML(); bindLib(); }
@@ -571,11 +523,14 @@
   }[k]);
 
   /* ---------- промпт для AI ---------- */
-  const PC = ["few", "std", "many"], PD = ["easy", "norm", "hard"], PT = ["full", "short", "min"];
+  const PC = ["few", "std", "many"], PD = ["easy", "norm", "hard"], PT = ["full", "short", "min"], PI = ["txt", "emo"];
+  /** Картинки-емодзі в AI-промпті: за замовчуванням для 4–11 років. */
+  const piOf = (st) => (PI.indexOf(st.pi) >= 0 ? st.pi : st.ag === "k" || st.ag === "p" ? "emo" : "txt");
   const swLabels = () => ({
     pc: [[ZG.t("Мало"), "8–10"], [ZG.t("Стандарт"), "15–20"], [ZG.t("Багато"), "25–30"]],
     pd: [[ZG.t("Легше"), ""], [ZG.t("Як у темі"), ""], [ZG.t("Складніше"), ZG.t("з пастками")]],
     pt: [[ZG.t("Без скорочень"), ""], [ZG.t("Коротко й по суті"), ""], [ZG.t("Мінімум тексту"), ""]],
+    pi: [[ZG.t("Лише текст"), ""], [ZG.t("Емодзі-картинки"), ZG.t("для малечі")]],
   });
   /** Мова завдань за замовчуванням — мова школи. */
   const defTaskLang = (cc) => ({ NL: ZG.t("нідерландська"), DE: ZG.t("німецька"), PL: ZG.t("польська"), CZ: ZG.t("чеська"), UA: ZG.t("українська") }[cc] || ZG.t("та сама, що в матеріалі"));
@@ -599,9 +554,20 @@
       ZG.t("питання ; відповідь ; пояснення"),
       "- " + ZG.t("Розділювач — крапка з комою (;). Усередині питання чи відповіді крапки з комою не став."),
       "- " + ZG.t("Якщо правильних відповідей кілька, розділи їх косою рискою: варіант1 / варіант2."),
-      "- " + ZG.t("Хімічні рівняння пиши окремими рядками зі стрілкою -> і без коефіцієнтів, наприклад: H2 + O2 -> H2O"),
+      o.pi === "emo" ? "" : "- " + ZG.t("Хімічні рівняння пиши окремими рядками зі стрілкою -> і без коефіцієнтів, наприклад: H2 + O2 -> H2O"),
       "- " + ZG.t("Пояснення: одне коротке речення, чому саме так, і лайфхак, як запам'ятати. Простими словами для віку {0}.", o.age),
       "- " + ZG.t("Бери лише те, що є в матеріалі, нічого не вигадуй."),
+      ...(o.pi === "emo" ? ["", ZG.t("КАРТИНКИ-ЕМОДЗІ (гравці ще малі й краще сприймають картинки, ніж текст):"),
+        "- " + ZG.t("Малюнки з аркуша заміни кольоровими емодзі, найближчими за змістом: 🐶 🍎 🚗 ☀️ 🏠."),
+        "- " + ZG.t("Питання — емодзі або ряд емодзі через пробіл. Відповідь — одне емодзі або 1–2 прості слова."),
+        "- " + ZG.t("Типи завдань:"),
+        "  " + ZG.t("«Що далі?» — ряд із 5–6 емодзі з закономірністю і знаком ? у кінці: 🚌 🚗 🚌 🚗 🚌 ? ; 🚗"),
+        "  " + ZG.t("пари «хто де живе», «хто що їсть»: 🐰 ; 🥕"),
+        "  " + ZG.t("«порахуй»: 🍎 🍎 🍎 ; 3"),
+        "  " + ZG.t("«якого кольору»: 🍋 ; 🟨"),
+        "- " + ZG.t("Пояснення — коротке речення, яке можна прочитати дитині вголос."),
+        "- " + ZG.t("Не став стрілок у картках."),
+      ] : []),
       "- " + ZG.t("Без нумерації, заголовків і будь-якого іншого тексту — тільки рядки карток."),
       "",
       ZG.t("Матеріал:"),
@@ -630,7 +596,9 @@
     if (PD.indexOf(st.pd) < 0) st.pd = DEF.pd;
     if (PT.indexOf(st.pt) < 0) st.pt = DEF.pt;
     /* після створення гри поле «Матеріал» і назва наступного разу порожні — не треба виділяти й стирати старе */
-    if (st.made || !ZG.store.get("zg2:creator:v2", 0)) { st.text = ""; st.t = ""; delete st.made; ZG.store.set("zg2:creator:v2", 1); }
+    /* після створення гри (і один раз після оновлення) поле «Матеріал», назва, підписи колонок і тип роботи
+       знову порожні — щоб у нову гру не потрапили тексти з попередньої чи з прикладу */
+    if (st.made || !ZG.store.get("zg2:creator:v3", 0)) { st.text = ""; st.t = ""; st.q = ""; st.a = ""; st.ex = ""; delete st.made; ZG.store.set("zg2:creator:v3", 1); }
     if (["uk", "en", "ru"].indexOf(st.ul) < 0) st.ul = ["uk", "en", "ru"].indexOf(ZG.lang) >= 0 ? ZG.lang : "uk";
     const save = () => ZG.store.set("zg2:creator", st);
 
@@ -640,13 +608,13 @@
     const ulOpts = ["uk", "en", "ru"].map((l) => `<option value="${l}">${E(ZG.LANGS[l])}</option>`).join("");
     const L = swLabels();
     const sw = (key, vals, title) => `<div class="sw-row"><span class="sw-l">${E(title)}</span><div class="seg cr-sw" role="group" aria-label="${E(title)}" data-sw="${key}">${vals.map((v, i) =>
-      `<button type="button" data-v="${v}" aria-pressed="${st[key] === v}">${E(L[key][i][0])}${L[key][i][1] ? `<small>${E(L[key][i][1])}</small>` : ""}</button>`).join("")}</div></div>`;
+      `<button type="button" data-v="${v}" aria-pressed="${(key === "pi" ? piOf(st) : st[key]) === v}">${E(L[key][i][0])}${L[key][i][1] ? `<small>${E(L[key][i][1])}</small>` : ""}</button>`).join("")}</div></div>`;
 
     $("#app").innerHTML = `<div class="zg-create" data-route="create">
       <div class="cr-top"><button class="btn ghost sm" id="cr-home">← ${E(ZG.t("Головна"))}</button></div>
       <section class="panel cr-title">
         <label class="f cr-tl" for="cr-t">${E(ZG.t("Назва гри"))}</label>
-        <input id="cr-t" maxlength="60" placeholder="${E(ZG.t("Напр.: Symbolentaal, розділ 2"))}">
+        <input id="cr-t" maxlength="60" placeholder="${E(ZG.t("Напр.: Тема 5, контрольна в п'ятницю"))}">
       </section>
 
       <section class="panel cr-aibox">
@@ -655,6 +623,7 @@
         ${sw("pc", PC, ZG.t("Кількість питань"))}
         ${sw("pd", PD, ZG.t("Складність"))}
         ${sw("pt", PT, ZG.t("Скорочення тексту"))}
+        ${sw("pi", PI, ZG.t("Картинки"))}
         <div class="sw-row"><label class="sw-l" for="cr-tlang">${E(ZG.t("Мова завдань"))}</label>
           <input id="cr-tlang" maxlength="30" autocomplete="off"></div>
         <button type="button" class="btn alt wide" id="cr-ai">${E(ZG.t("Згенерувати промпт для AI"))}</button>
@@ -756,7 +725,7 @@
     const makePrompt = () => buildMaterialPrompt({
       age: ZG.t(ZG.AGES[st.ag] || ZG.AGES.m), taskLang: (st.tl || "").trim() || defTaskLang(st.cc),
       explLang: ZG.lang === "custom" ? ZG.customPack().name || ZG.LANGS.uk : ZG.LANGS[ZG.lang] || ZG.LANGS.uk,
-      pc: st.pc, pd: st.pd, pt: st.pt, material: "",
+      pc: st.pc, pd: st.pd, pt: st.pt, pi: piOf(st), material: "",
     });
     const refreshPrompt = () => { if (!$("#cr-aiout").hidden) $("#cr-prompt").value = makePrompt(); };
 
@@ -766,7 +735,7 @@
     ta.oninput = () => { st.text = ta.value; clearTimeout(tmr); tmr = setTimeout(() => { save(); renderParse(); }, 150); };
     const bindField = (id, key, after) => { const el = $(id); el.oninput = el.onchange = () => { st[key] = el.value; save(); if (after) after(); }; };
     bindField("#cr-t", "t"); bindField("#cr-au", "au"); bindField("#cr-q", "q"); bindField("#cr-a", "a"); bindField("#cr-ex", "ex"); bindField("#cr-th", "th"); bindField("#cr-ul", "ul");
-    bindField("#cr-ag", "ag", refreshPrompt);
+    bindField("#cr-ag", "ag", () => { ZG.$$('[data-sw="pi"] button').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === piOf(st)))); refreshPrompt(); });
     bindField("#cr-cc", "cc", () => { fillEx(); fillTL(); refreshPrompt(); });
     bindField("#cr-tlang", "tl", refreshPrompt);
     $("#cr-cs").onchange = () => { st.cs = $("#cr-cs").checked ? 1 : 0; save(); };

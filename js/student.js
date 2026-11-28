@@ -679,10 +679,10 @@
       <div class="s-flashbox">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}</div>
       <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
         <div class="s-from"><span>${E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
-        <div class="s-prompt">${ZG.fmt(v.prompt)}</div>
+        <div class="s-prompt${ZG.emojiOnly(v.prompt) ? " emo-only" : ""}">${ZG.fmt(v.prompt)}</div>
         ${kid && ZG.canSpeak() ? `<button class="btn ghost sm s-say" id="s-say">${E(ZG.t("Послухати"))}</button>` : ""}
         ${choice ? `<div class="s-ask">${E(ZG.t("Обери: {0}", v.label))}</div>` : `<label class="s-ask" for="s-in">${E(ZG.t("Напиши: {0}", v.label))}</label>`}
-        ${choice ? `<div class="s-opts${kid ? " s-kid" : ""}">${opts.map((o, i) => `<div class="s-optw"><button class="s-opt" data-i="${i}">${ZG.fmt(o)}</button>${kid && ZG.canSpeak() ? `<button class="s-hear" data-h="${i}" aria-label="${E(ZG.t("Послухати"))}"></button>` : ""}</div>`).join("")}</div>`
+        ${choice ? `<div class="s-opts${kid ? " s-kid" : ""}">${opts.map((o, i) => `<div class="s-optw"><button class="s-opt${ZG.emojiOnly(o) ? " s-opt-emo" : ""}" data-i="${i}">${ZG.fmt(o)}</button>${kid && ZG.canSpeak() && !ZG.emojiOnly(o) ? `<button class="s-hear" data-h="${i}" aria-label="${E(ZG.t("Послухати"))}"></button>` : ""}</div>`).join("")}</div>`
           : `<input id="s-in" class="s-in" type="text"${numericAns(v.alts) ? ' inputmode="numeric"' : ""} autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="${E(ZG.t("Натисни тут і введи відповідь"))}" aria-label="${E(v.label)}">`}
         <div class="s-fb" id="s-fb" aria-live="polite"></div>
         <div class="s-actions" id="s-act">
@@ -705,7 +705,8 @@
     }
     ZG.$("#s-idk").onclick = () => submit(S, null, choice);
     if (kid) {
-      const say = () => ZG.speak(v.prompt, { cc: G.cc });
+      /* картинку без слів не прочитати — тоді гра читає саме завдання */
+      const say = () => ZG.speak(ZG.emojiOnly(v.prompt) ? ZG.t("Обери: {0}", v.label) : v.prompt, { cc: G.cc });
       const sb = ZG.$("#s-say"); if (sb) sb.onclick = say;
       ZG.$$(".s-hear").forEach((h) => (h.onclick = () => ZG.speak(opts[+h.dataset.h], { cc: G.cc })));
       if (ZG.touched) setTimeout(say, 250);

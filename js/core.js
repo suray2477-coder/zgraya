@@ -19,7 +19,12 @@
   ZG.isChem = (s) => /^(\d*\s*)?([A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*)+$/.test(String(s).trim());
   ZG.isFormula = (s) => ZG.isChem(s) && /\d/.test(s);
   /** HTML-рядок; хімічні формули отримують нижні індекси. Безпечно (екранує). */
-  ZG.fmt = (s) => (ZG.isFormula(s) ? ZG.esc(s).replace(/(\d+)/g, (m, d, o) => (o === 0 ? m : "<sub>" + m + "</sub>")) : ZG.esc(s));
+  ZG.fmt = (s) => (ZG.isFormula(s) ? ZG.esc(s).replace(/(\d+)/g, (m, d, o) => (o === 0 ? m : "<sub>" + m + "</sub>")) : ZG.emoWrap(ZG.esc(s)));
+  /* ---------- емодзі-картинки ----------
+     Емодзі в тексті картки збільшуються (span.emo); картка лише з емодзі (і «?») — це «картинка». */
+  const EMO = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
+  ZG.emoWrap = (html) => String(html).replace(EMO, (m) => '<span class="emo">' + m + "</span>");
+  ZG.emojiOnly = (s) => { s = String(s == null ? "" : s); return s.search(EMO) >= 0 && !s.replace(EMO, "").replace(/[\s?❓.,…]/g, ""); };
 
   /* ---------- сховище (localStorage з захистом) ---------- */
   ZG.store = {
