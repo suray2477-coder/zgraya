@@ -44,7 +44,15 @@ body[data-theme=brawl] .zc .zc-h{-webkit-text-stroke:0}
 .zc-perks li{position:relative;padding:5px 0 5px 28px}
 .zc-perks li::before{content:"";position:absolute;left:4px;top:12px;width:12px;height:7px;border-left:3px solid var(--accent);border-bottom:3px solid var(--accent);transform:rotate(-45deg)}
 body[data-theme=kids] .zc-perks li::before,body[data-theme=anime] .zc-perks li::before{border-color:var(--accent2)}
-.zc-paynote{margin-top:8px;font-size:14px}
+.zc-paynote{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:12px;border:1px dashed var(--line)}
+.zc-paynote p{margin:0 0 6px}
+.zc-paynote-h{font-weight:700;color:var(--ink)}
+.zc-paybox{margin-top:auto}
+.zc-methods{margin-top:10px}
+.zc-paylbl{font-size:13px;margin:0 0 6px}
+.zc-mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.zc-mgrid .btn{min-height:44px}
+.zc-mgrid .btn[aria-pressed=true]{border-color:var(--accent);outline:2px solid var(--accent)}
 .zc-det{margin-top:12px}
 .zc-det summary,.zc-faq summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .zc-legal{font-size:13px;margin-top:12px}
@@ -60,7 +68,7 @@ body[data-theme=kids] .zc-perks li::before,body[data-theme=anime] .zc-perks li::
 .zc-status .btn{margin-top:4px}
 .zc-small{font-size:13px}
 .zc-plan{display:flex;flex-direction:column}
-.zc-plan .zc-pay{margin-top:auto}
+.zc-plan .zc-paybox{margin-top:auto}
 .zc-plan-main{border:2px solid var(--accent)}
 .zc-table td:nth-child(2),.zc-table td:nth-child(3),.zc-table th:nth-child(2),.zc-table th:nth-child(3){text-align:center;width:70px}
 .zc-y{color:var(--ok);font-weight:700;font-size:18px}
