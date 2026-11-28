@@ -97,7 +97,7 @@
   /* ---------- сервер (статистика й короткі посилання) ----------
      ZG.API — адреса сервера (Cloudflare Worker), без «/» у кінці. Порожньо = сервер вимкнено:
      статистика не надсилається, ділимося довгими посиланнями. */
-  ZG.API = "";
+  ZG.API = "https://zgraya-api.suray2477.workers.dev";
   /* ---------- короткі посилання (?s=ID) ----------
      Довге посилання гри/картки зберігається на сервері, а в месенджер іде коротке. Якщо сервер недоступний — ділимося довгим. */
   const shortCache = {}, shortPending = {};
@@ -505,6 +505,8 @@
       ZG.$("#app").innerHTML = `<div class="panel"><p class="mute">${ZG.esc(ZG.t("Відкриваю посилання…"))}</p></div>`;
       ZG.expandShort().then((ok) => {
         if (ok) return ZG.start();
+        /* посилання, створені до 28.11.2026, зберігаються на старому сервері Netlify */
+        if (!/(^|\.)netlify\.app$/.test(location.hostname)) { location.replace("https://dulcet-biscochitos-5dec8d.netlify.app/" + location.search + location.hash); return; }
         ZG.$("#app").innerHTML = `<div class="panel"><h2>${ZG.esc(ZG.t("Посилання не відкрилося"))}</h2><p class="mute">${ZG.esc(ZG.t("Перевір інтернет і онови сторінку або попроси надіслати посилання ще раз."))}</p><a class="btn" href="./">${ZG.esc(ZG.t("На головну"))}</a></div>`;
       });
       return;
