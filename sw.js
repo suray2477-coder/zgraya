@@ -1,0 +1,118 @@
+/* Зграя — Service Worker: офлайн-робота сайту й додатка.
+   Оболонка (index.html, js, css, lib, іконки) — «спершу кеш, у фоні оновлення».
+   Гра живе в самому посиланні (?g=), тож будь-яке посилання гри відкривається з кешу без мережі.
+   Не чіпаємо: сервер ZG.API, скрипт Telegram, сторінку /stats/, інші сайти (крім Google Fonts).
+   Особистий додаток («Розробник додатку»): сторінка кладе маніфест і іконки в кеш "zg-app",
+   а тут вони віддаються замість стандартних (/manifest.webmanifest, /icons/app-*.png).
+   ВЕРСІЯ: міняти VERSION, коли змінюється список SHELL; звичайні правки файлів підхоплюються й так. */
+const VERSION = "zg-v1";
+const APP_CACHE = "zg-app";
+const FONT_CACHE = "zg-fonts";
+const SHELL = [
+  "./", "index.html", "manifest.webmanifest",
+  "css/base.css", "css/student.css", "css/cards.css", "css/creator.css", "css/sound.css", "css/app.css",
+  "lib/lz-string.min.js", "lib/qrcode.min.js", "lib/jsqr.min.js",
+  "js/core.js", "js/i18n.js", "js/sound.js", "js/student.js", "js/cards.js", "js/samples.js", "js/creator.js", "js/teacher.js", "js/legal.js", "js/app.js", "js/stats.js",
+  "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-192.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
+  "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png",
+];
+const BASE = new URL("./", self.location).href;
+const abs = (p) => new URL(p, BASE).href;
+const SHELL_URLS = new Set(SHELL.map(abs));
+const INDEX = abs("index.html");
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(abs(u), { cache: "reload" })))));
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => /^zg-v\d+/.test(k) && k !== VERSION).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "skip") self.skipWaiting();
+});
+
+/* Повідомити сторінки, що в кеші з'явилася нова версія файлів (один раз за життя воркера). */
+let told = false;
+async function tellUpdated() {
+  if (told) return;
+  told = true;
+  const list = await self.clients.matchAll({ type: "window" });
+  list.forEach((c) => c.postMessage({ type: "zg-updated" }));
+}
+
+/* Фонове оновлення файлу оболонки; якщо вміст змінився — повідомляємо сторінку. */
+async function refresh(key, cached) {
+  try {
+    const res = await fetch(key, { cache: "no-cache" });
+    if (!res || !res.ok || res.type !== "basic") return;
+    const c = await caches.open(VERSION);
+    if (cached) {
+      const [a, b] = await Promise.all([cached.clone().text(), res.clone().text()]);
+      if (a === b) return;
+      await c.put(key, res);
+      if (/\.(html|js|css)$/.test(new URL(key).pathname) || key === abs("./")) tellUpdated();
+    } else await c.put(key, res);
+  } catch (err) { /* офлайн — лишаємо кеш */ }
+}
+
+async function fromShell(key, event) {
+  const cached = await caches.match(key, { cacheName: VERSION });
+  const update = refresh(key, cached);
+  if (cached) { event.waitUntil(update); return cached; }
+  await update;
+  const again = await caches.match(key, { cacheName: VERSION });
+  return again || fetch(key);
+}
+
+/* Особистий маніфест / іконка додатка, якщо дитина чи вчитель зібрали свій додаток. */
+async function personal(path, req) {
+  const c = await caches.open(APP_CACHE);
+  const hit = await c.match(abs("__app/" + path));
+  if (hit) return hit;
+  return fromShellOrNet(req);
+}
+async function fromShellOrNet(req) {
+  const key = abs(new URL(req.url).pathname.replace(/^\//, ""));
+  const cached = await caches.match(key, { cacheName: VERSION });
+  if (cached) return cached;
+  try { return await fetch(req); } catch (e) { return new Response("", { status: 504 }); }
+}
+
+async function fonts(req, event) {
+  const c = await caches.open(FONT_CACHE);
+  const cached = await c.match(req);
+  const net = fetch(req).then((res) => { if (res && (res.ok || res.type === "opaque")) c.put(req, res.clone()); return res; }).catch(() => null);
+  if (cached) { event.waitUntil(net); return cached; }
+  return (await net) || new Response("", { status: 504 });
+}
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  if (url.origin !== self.location.origin) {
+    if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") event.respondWith(fonts(req, event));
+    return; /* ZG.API, Telegram, CDN — без перехоплення */
+  }
+  const path = url.pathname.slice(new URL(BASE).pathname.length - 1);
+  if (path.startsWith("/stats")) return;                       /* сторінка власника — лише з мережі */
+  if (path === "/sw.js") return;
+
+  if (path === "/manifest.webmanifest") { event.respondWith(personal("manifest.json", req)); return; }
+  const icon = path.match(/^\/icons\/(app-192|app-512|app-maskable-512)\.png$/);
+  if (icon) { event.respondWith(personal(icon[1] + ".png", req)); return; }
+
+  if (req.mode === "navigate") { event.respondWith(fromShell(INDEX, event)); return; }
+
+  const key = url.origin + url.pathname;
+  if (SHELL_URLS.has(key)) { event.respondWith(fromShell(key, event)); return; }
+  /* решта файлів сайту: мережа, без мережі — кеш, якщо є */
+  event.respondWith(fetch(req).catch(() => caches.match(req).then((r) => r || new Response("", { status: 504 }))));
+});
