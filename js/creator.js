@@ -629,6 +629,8 @@
     if (PC.indexOf(st.pc) < 0) st.pc = DEF.pc;
     if (PD.indexOf(st.pd) < 0) st.pd = DEF.pd;
     if (PT.indexOf(st.pt) < 0) st.pt = DEF.pt;
+    /* після створення гри поле «Матеріал» і назва наступного разу порожні — не треба виділяти й стирати старе */
+    if (st.made || !ZG.store.get("zg2:creator:v2", 0)) { st.text = ""; st.t = ""; delete st.made; ZG.store.set("zg2:creator:v2", 1); }
     if (["uk", "en", "ru"].indexOf(st.ul) < 0) st.ul = ["uk", "en", "ru"].indexOf(ZG.lang) >= 0 ? ZG.lang : "uk";
     const save = () => ZG.store.set("zg2:creator", st);
 
@@ -671,7 +673,7 @@
       <section class="panel">
         <label class="f cr-tl" for="cr-text">${E(ZG.t("Матеріал"))}</label>
         <p class="mute small cr-fmt">${E(ZG.t("По одному на рядок:"))} <code>${E(ZG.t("питання ; відповідь ; пояснення"))}</code></p>
-        <textarea id="cr-text" rows="10" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${E(ZG.t("питання ; відповідь ; пояснення"))}&#10;Zuurstof ; O ; …&#10;H2 + O2 -> H2O"></textarea>
+        <textarea id="cr-text" rows="10" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${E(ZG.t("Вставити текст відповіді AI"))}"></textarea>
         <details class="cr-help"><summary>${E(ZG.t("Формат рядків"))}</summary>
           <ul>
             <li><code>${E(ZG.t("питання ; відповідь ; пояснення"))}</code> — ${E(ZG.t("пояснення необов'язкове, але дуже допомагає: його показуємо після помилки."))}</li>
@@ -813,6 +815,7 @@
     const game = buildGame(st, parsed, cs);
     const link = ZG.gameLink(game);
     const res = saveGame(game);
+    st.made = 1; ZG.store.set("zg2:creator", st);
     ZG.haptic("success");
     renderResult(game, res.link || link, st, parsed, cs);
   }
