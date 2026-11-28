@@ -1,0 +1,145 @@
+/* Зграя 2 — базова юридична основа: Умови користування, Політика конфіденційності,
+   згода «Ознайомлений(-а) і погоджуюсь» при першому вході. Тексти: uk / en / ru (custom → en).
+   ШАБЛОН: перед платним запуском перевірити з юристом і заповнити реквізити власника (OWNER). */
+(function () {
+  "use strict";
+  const ZG = window.ZG;
+  const VERSION = "2026-11-25";
+  const OWNER = { name: "[Назва власника сервісу / ФОП]", email: "[email]", country: "[країна]" };
+  ZG.LEGAL = { VERSION, OWNER };
+  ZG.consent = {
+    get: () => ZG.store.get("zg2:consent", null),
+    ok() { const c = ZG.consent.get(); return !!(c && c.v === VERSION); },
+    set(age16) { ZG.store.set("zg2:consent", { v: VERSION, ts: ZG.now(), age16: !!age16, lang: ZG.lang }); },
+  };
+  const O = OWNER;
+  const L = {
+    uk: {
+      termsH: "Умови користування", privH: "Політика конфіденційності", ver: "Версія від",
+      terms: [
+        ["Що це", `«Зграя» — інструмент, який перетворює навчальний матеріал на гру-тренажер. Сервіс надає ${O.name} (${O.country}). Звернення: ${O.email}.`],
+        ["Хто може користуватися", "Дорослі — самостійно. Діти й підлітки молодші 16 років — зі згоди батьків або інших законних представників; батьки відповідають за користування дитиною. Для дітей молодших 13 років гру створює й надсилає дорослий."],
+        ["Ваш матеріал", "Додавайте лише матеріал, на який маєте право (власні нотатки, аркуші вчителя для навчання). Не додавайте персональні дані інших людей. Ви відповідаєте за зміст створених ігор."],
+        ["Без гарантій результату", "Прогноз оцінки в симуляторі — орієнтир, а не обіцянка. Відповіді в іграх створюють користувачі або AI-сервіси й можуть містити помилки — перевіряйте важливе з підручником."],
+        ["Поведінка", "Заборонено використовувати сервіс для образ, переслідування, реклами, збору чужих даних чи шкідливого вмісту."],
+        ["Платні функції", "Базові функції безкоштовні. Підписка Pro оплачується через платіжного провайдера на умовах, показаних перед оплатою; пробний період — 14 днів без оплати. Скасувати можна будь-коли — доступ діє до кінця оплаченого періоду. Права споживача за законом вашої країни (зокрема право на відмову від договору в ЄС) зберігаються."],
+        ["Без реклами й лутбоксів", "У сервісі немає реклами, випадкових платних нагород і віртуальної валюти за гроші."],
+        ["Зміни", "Умови можуть оновлюватися; про суттєві зміни ми попросимо погодитися знову."],
+      ],
+      priv: [
+        ["Ми не маємо сервера з вашими даними", "Зміст гри зберігається в самому посиланні. Прогрес, нік, рейтинг і введені оцінки зберігаються лише в браузері на вашому пристрої. Ми їх не отримуємо й не бачимо."],
+        ["Що ви передаєте самі", "Коли ви натискаєте «Поділитися», «Звіт вчителю» чи «Показати батькам», дані йдуть через обраний вами месенджер лише тим, кому ви їх надіслали. На месенджери поширюються їхні власні правила."],
+        ["Мінімум даних", "Імені, прізвища, школи, телефону чи фото ми не просимо. Використовуйте нік і не вписуйте персональні дані в ігри та звіти."],
+        ["Без відстеження", "Рекламних трекерів немає, дані не продаються. Сторінка може завантажувати шрифти Google Fonts і скрипт Telegram — ці сервіси бачать технічні дані запиту (IP-адресу)."],
+        ["Діти", "Для молодших 16 років потрібна згода батьків. Профілі дітей приватні; публічних рейтингів з іменами немає."],
+        ["Оплата", "Платіжні дані обробляє платіжний провайдер; ми їх не зберігаємо."],
+        ["Ваші права", `Ви можете будь-коли видалити всі дані з цього пристрою кнопкою нижче. З питань щодо даних: ${O.email}.`],
+      ],
+      wipe: "Видалити всі дані з цього пристрою", wipeQ: "Усі ігри, прогрес і налаштування на цьому пристрої буде видалено. Продовжити?", yes: "Так, видалити", no: "Скасувати", wiped: "Дані видалено", agreed: "Ви погодилися", home: "На головну",
+      welcome: "Ласкаво просимо до «Зграї»", intro: "Коротко: прогрес зберігається лише на цьому пристрої, реклами немає, імені й телефону ми не просимо.",
+      ck1a: "Я ознайомлений(-а) з", ck1b: "Умовами користування", ck1c: "та", ck1d: "Політикою конфіденційності", ck1e: "і погоджуюсь",
+      ck2: "Мені виповнилося 16 років <b>або</b> мої батьки знають і погоджуються", go: "Погоджуюсь і продовжую", back: "Повернутися до згоди", foot: "Умови та конфіденційність", pricing: "Тарифи",
+    },
+    en: {
+      termsH: "Terms of Use", privH: "Privacy Policy", ver: "Version of",
+      terms: [
+        ["What this is", `Zgraya turns study material into a practice game. The service is provided by ${O.name} (${O.country}). Contact: ${O.email}.`],
+        ["Who may use it", "Adults on their own. Children and teens under 16 only with the consent of a parent or legal guardian, who is responsible for the child's use. For children under 13, an adult creates and sends the game."],
+        ["Your material", "Only add material you have the right to use (your own notes, a teacher's worksheet for learning). Do not add other people's personal data. You are responsible for the content of games you create."],
+        ["No guaranteed results", "The simulator's grade forecast is a guide, not a promise. Answers in games are created by users or AI services and may contain mistakes — check important facts with your textbook."],
+        ["Conduct", "Do not use the service for insults, harassment, advertising, collecting others' data or harmful content."],
+        ["Paid features", "Basic features are free. Pro is paid through a payment provider on the terms shown before payment; the 14-day trial is free. You can cancel anytime — access lasts until the end of the paid period. Your statutory consumer rights (including the EU right of withdrawal) remain unaffected."],
+        ["No ads or loot boxes", "There are no ads, no random paid rewards and no virtual currency sold for money."],
+        ["Changes", "These terms may be updated; for material changes we will ask you to agree again."],
+      ],
+      priv: [
+        ["We have no server with your data", "Game content lives in the link itself. Progress, nickname, rating and entered grades are stored only in the browser on your device. We do not receive or see them."],
+        ["What you share yourself", "When you tap Share, Report to teacher or Show parents, data travels through the messenger you choose, only to the people you send it to. Those messengers apply their own rules."],
+        ["Minimal data", "We never ask for your name, school, phone or photo. Use a nickname and keep personal data out of games and reports."],
+        ["No tracking", "No advertising trackers, no selling of data. The page may load Google Fonts and the Telegram script; these services see technical request data (IP address)."],
+        ["Children", "Users under 16 need parental consent. Children's profiles are private; there are no public rankings with names."],
+        ["Payments", "Payment data is processed by the payment provider; we do not store it."],
+        ["Your rights", `You can delete all data from this device at any time with the button below. Data questions: ${O.email}.`],
+      ],
+      wipe: "Delete all data from this device", wipeQ: "All games, progress and settings on this device will be deleted. Continue?", yes: "Yes, delete", no: "Cancel", wiped: "Data deleted", agreed: "You agreed on", home: "Home",
+      welcome: "Welcome to Zgraya", intro: "In short: progress stays on this device, there are no ads, and we never ask for your name or phone.",
+      ck1a: "I have read the", ck1b: "Terms of Use", ck1c: "and the", ck1d: "Privacy Policy", ck1e: "and I agree",
+      ck2: "I am 16 or older <b>or</b> my parents know and agree", go: "Agree and continue", back: "Back to consent", foot: "Terms & privacy", pricing: "Pricing",
+    },
+    ru: {
+      termsH: "Условия использования", privH: "Политика конфиденциальности", ver: "Версия от",
+      terms: [
+        ["Что это", `«Зграя» превращает учебный материал в игру-тренажёр. Сервис предоставляет ${O.name} (${O.country}). Обращения: ${O.email}.`],
+        ["Кто может пользоваться", "Взрослые — самостоятельно. Дети и подростки младше 16 лет — с согласия родителей или законных представителей, которые отвечают за использование ребёнком. Для детей младше 13 лет игру создаёт и отправляет взрослый."],
+        ["Ваш материал", "Добавляйте только материал, на который у вас есть право (свои заметки, листы учителя для учёбы). Не добавляйте персональные данные других людей. Вы отвечаете за содержание созданных игр."],
+        ["Без гарантии результата", "Прогноз оценки в симуляторе — ориентир, а не обещание. Ответы в играх создают пользователи или AI-сервисы, они могут содержать ошибки — проверяйте важное по учебнику."],
+        ["Поведение", "Запрещено использовать сервис для оскорблений, преследования, рекламы, сбора чужих данных или вредного контента."],
+        ["Платные функции", "Базовые функции бесплатны. Подписка Pro оплачивается через платёжного провайдера на условиях, показанных перед оплатой; пробный период 14 дней бесплатно. Отменить можно в любой момент — доступ действует до конца оплаченного периода. Права потребителя по закону вашей страны (в т. ч. право отказа от договора в ЕС) сохраняются."],
+        ["Без рекламы и лутбоксов", "В сервисе нет рекламы, случайных платных наград и виртуальной валюты за деньги."],
+        ["Изменения", "Условия могут обновляться; о существенных изменениях мы попросим согласиться снова."],
+      ],
+      priv: [
+        ["У нас нет сервера с вашими данными", "Содержимое игры хранится в самой ссылке. Прогресс, ник, рейтинг и введённые оценки хранятся только в браузере на вашем устройстве. Мы их не получаем и не видим."],
+        ["Что вы передаёте сами", "Когда вы нажимаете «Поделиться», «Отчёт учителю» или «Показать родителям», данные идут через выбранный вами мессенджер только тем, кому вы их отправили. На мессенджеры распространяются их собственные правила."],
+        ["Минимум данных", "Мы не просим имя, школу, телефон или фото. Используйте ник и не вписывайте персональные данные в игры и отчёты."],
+        ["Без отслеживания", "Рекламных трекеров нет, данные не продаются. Страница может загружать шрифты Google Fonts и скрипт Telegram — эти сервисы видят технические данные запроса (IP-адрес)."],
+        ["Дети", "Для младше 16 лет нужно согласие родителей. Профили детей приватны; публичных рейтингов с именами нет."],
+        ["Оплата", "Платёжные данные обрабатывает платёжный провайдер; мы их не храним."],
+        ["Ваши права", `Вы можете в любой момент удалить все данные с этого устройства кнопкой ниже. Вопросы о данных: ${O.email}.`],
+      ],
+      wipe: "Удалить все данные с этого устройства", wipeQ: "Все игры, прогресс и настройки на этом устройстве будут удалены. Продолжить?", yes: "Да, удалить", no: "Отмена", wiped: "Данные удалены", agreed: "Вы согласились", home: "На главную",
+      welcome: "Добро пожаловать в «Зграю»", intro: "Коротко: прогресс хранится только на этом устройстве, рекламы нет, имя и телефон мы не просим.",
+      ck1a: "Я ознакомлен(-а) с", ck1b: "Условиями использования", ck1c: "и", ck1d: "Политикой конфиденциальности", ck1e: "и соглашаюсь",
+      ck2: "Мне исполнилось 16 лет <b>или</b> мои родители знают и согласны", go: "Соглашаюсь и продолжаю", back: "Вернуться к согласию", foot: "Условия и конфиденциальность", pricing: "Тарифы",
+    },
+  };
+  const T = () => L[ZG.lang] || L.en;
+  const list = (items) => "<ol>" + items.map(([h, b]) => `<li><b>${ZG.esc(h)}.</b> ${ZG.esc(b)}</li>`).join("") + "</ol>";
+
+  ZG.route("legal", () => {
+    ZG.setTheme("arena");
+    const t = T(), c = ZG.consent.get();
+    ZG.$("#app").innerHTML = `<div class="panel legal"><h2>${t.termsH}</h2><p class="mute">${t.ver} ${VERSION}</p>${list(t.terms)}</div>
+      <div class="panel legal"><h2>${t.privH}</h2><p class="mute">${t.ver} ${VERSION}</p>${list(t.priv)}
+      <div class="row" style="margin-top:12px"><button class="btn ghost" id="lg-wipe">${t.wipe}</button></div><div id="lg-wipe-c"></div></div>
+      <p class="mute">${c ? t.agreed + " " + new Date(c.ts).toLocaleDateString() + "." : ""} <a href="./">${t.home}</a></p>`;
+    ZG.$("#lg-wipe").onclick = () => {
+      ZG.$("#lg-wipe-c").innerHTML = `<p>${t.wipeQ}</p><div class="row"><button class="btn alt" id="lg-y">${t.yes}</button><button class="btn ghost" id="lg-n">${t.no}</button></div>`;
+      ZG.$("#lg-y").onclick = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("zg2:")).forEach((k) => localStorage.removeItem(k)); } catch (e) {} ZG.sound && ZG.sound.play("data_wiped"); ZG.toast(t.wiped); setTimeout(() => (location.href = ZG.base), 800); };
+      ZG.$("#lg-n").onclick = () => (ZG.$("#lg-wipe-c").innerHTML = "");
+    };
+  });
+
+  function gate(next) {
+    ZG.setTheme("arena");
+    const t = T();
+    ZG.$("#app").innerHTML = `<div class="panel consent">
+      <div class="seg" id="cs-lang" style="margin-bottom:12px">${["uk", "en", "ru"].map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l}">${ZG.LANGS[l]}</button>`).join("")}</div>
+      <h2>${t.welcome}</h2><p>${t.intro}</p>
+      <label class="ck"><input type="checkbox" id="cs-1"> <span>${t.ck1a} <a href="#legal" class="cs-l">${t.ck1b}</a> ${t.ck1c} <a href="#legal" class="cs-l">${t.ck1d}</a> ${t.ck1e}</span></label>
+      <label class="ck"><input type="checkbox" id="cs-2"> <span>${t.ck2}</span></label>
+      <button class="btn wide" id="cs-go" disabled>${t.go}</button></div>`;
+    ZG.$$("#cs-lang [data-l]").forEach((b) => (b.onclick = () => { ZG.setLang(b.dataset.l); renderFoot(); gate(next); }));
+    const a = ZG.$("#cs-1"), b = ZG.$("#cs-2"), go = ZG.$("#cs-go");
+    const upd = () => (go.disabled = !(a.checked && b.checked));
+    a.onchange = upd; b.onchange = upd;
+    ZG.$$(".cs-l").forEach((el) => (el.onclick = (e) => { e.preventDefault(); ZG.go("legal"); const back = document.createElement("div"); back.className = "panel"; back.innerHTML = `<button class="btn wide" id="cs-back">${t.back}</button>`; ZG.$("#app").prepend(back); ZG.$("#cs-back").onclick = () => gate(next); }));
+    go.onclick = () => { ZG.consent.set(true); renderFoot(); next(); };
+  }
+  function renderFoot() {
+    let f = ZG.$(".legal-foot");
+    if (!f) { f = document.createElement("footer"); f.className = "legal-foot"; document.body.appendChild(f); }
+    const t = T();
+    f.innerHTML = `<a href="#legal" id="lf-l">${t.foot}</a> · <a href="#pro">${t.pricing}</a>`;
+    ZG.$("#lf-l").onclick = (e) => { e.preventDefault(); ZG.go("legal"); };
+  }
+  ZG.renderFoot = renderFoot;
+  const start = ZG.start;
+  ZG.start = () => {
+    renderFoot();
+    if (location.hash === "#legal") return ZG.go("legal");
+    if (!ZG.consent.ok()) return gate(start);
+    start();
+  };
+  window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h === "legal") return ZG.go("legal"); if (["pro", "teacher", "create"].includes(h) && ZG.consent.ok()) ZG.go(h); });
+})();

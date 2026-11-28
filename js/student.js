@@ -1,0 +1,1049 @@
+/* Зграя 2 — модуль учня: маршрут "play" (хаб гри, режими, екран питання, підсумок).
+   Залежить лише від window.ZG (core.js). Необов'язкові модулі: ZG.cards, ZG.paywall. */
+(function () {
+  "use strict";
+  const ZG = window.ZG;
+  if (!ZG) return;
+  const E = (s) => ZG.esc(s);
+  if (!ZG.gt) ZG.gt = function (m, f, n) { const a = [n || m].concat([].slice.call(arguments, 3)); return ZG.t.apply(null, a); };
+  const app = () => ZG.$("#app");
+
+  /* ---------- стан модуля ---------- */
+  let G = null;          // гра
+  let P = null;          // прогрес
+  let KEYS = [];         // унікальні ключі карток
+  let BY = {};           // ключ → пара
+  let onEnter = null;    // дія для Enter на поточному екрані
+  let tick = null;       // таймер спідрану/виклику
+  const ui = { themeOpen: false, pay: "" };
+
+  /* Виклик від друга (&c=) — читаємо одразу, щоб інші модулі мали доступ. */
+  function readChallenge() {
+    let c = null;
+    try { c = ZG.dec(ZG.params.get("c")); } catch (e) { c = null; }
+    if (!c || typeof c !== "object" || !(+c.total > 0)) return null;
+    return { n: ZG.cleanNick(c.n) || "?", right: Math.max(0, +c.right || 0), total: +c.total || 0, ms: Math.max(0, +c.ms || 0), rating: +c.rating || 0 };
+  }
+  ZG.student = { challengeTarget: readChallenge() };
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !onEnter || e.isComposing) return;
+    const tg = e.target, tn = tg && tg.tagName;
+    if (tn === "BUTTON" || tn === "A" || tn === "TEXTAREA" || tn === "SUMMARY") return;
+    if (tn === "INPUT" && !tg.closest(".s-play")) return;
+    e.preventDefault();
+    onEnter();
+  });
+
+  /* ---------- допоміжне ---------- */
+  const save = () => ZG.progress.save(G.id, P);
+  const st = (k) => P.cards[k];
+  const lvl = (k) => (P.cards[k] ? P.cards[k].lvl : 0);
+  const rating = () => ZG.elo.rating(P.theta);
+  let bannerT = [];
+  const clearTick = () => { if (tick) { clearInterval(tick); tick = null; } };
+  const clearBanners = () => {
+    bannerT.forEach(clearTimeout); bannerT = [];
+    const b = document.getElementById("zg-banner"); if (b) b.className = "";
+  };
+  const uniq = (a) => Array.from(new Set(a));
+  /* звук події (js/sound.js — необов'язковий модуль) */
+  const snd = (ev, meta) => { try { return !!(ZG.sound && ZG.sound.play(ev, meta)); } catch (e) { return false; } };
+  /** Пояснення після помилки: «Як запам'ятати: …» — одне перше речення, решта під «ще». */
+  function explHtml(expl) {
+    const x = String(expl || "").trim();
+    if (!x) return "";
+    let head = x, rest = "";
+    const m = x.match(/^([\s\S]{12,}?[.!?…])\s+([\s\S]+)$/);
+    if (x.length > 90 && m) { head = m[1]; rest = m[2]; }
+    else if (x.length > 140) { const cut = x.lastIndexOf(" ", 110); head = x.slice(0, cut > 60 ? cut : 110) + "…"; rest = x; }
+    const full = x.length > 140 && !m;
+    const more = rest ? ` <button type="button" class="s-more"${full ? ' data-full="1"' : ""}>${E(ZG.t("ще"))}</button><span class="s-rest" hidden>${E(full ? x : rest)}</span>` : "";
+    return `<div class="s-expl"><b>${E(ZG.t("Як запам'ятати:"))}</b> <span class="s-eh">${E(head)}</span>${more}</div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest && e.target.closest(".s-more");
+    if (!b) return;
+    const box = b.parentNode, rest = box.querySelector(".s-rest"), head = box.querySelector(".s-eh");
+    b.hidden = true; if (rest) rest.hidden = false; if (b.dataset.full && head) head.hidden = true;
+  });
+  const splitAlts = (s) => String(s == null ? "" : s).split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
+  const fmtAlts = (arr) => arr.map(ZG.fmt).join(' <span class="s-or">/</span> ');
+  const kid = () => !ZG.isTeen(G.ag);
+  const fmtMs = (ms) => {
+    const s = Math.max(0, ms) / 1000, m = Math.floor(s / 60), r = s - m * 60;
+    return m ? m + ":" + (r < 10 ? "0" : "") + r.toFixed(1) : r.toFixed(1) + " " + ZG.t("с");
+  };
+  const fmtDate = (ts) => { try { return new Date(ts).toLocaleDateString(ZG.lang === "custom" ? undefined : ZG.lang, { day: "numeric", month: "short" }); } catch (e) { return ""; } };
+  const LV = () => [ZG.t("Нова"), ZG.t("Знайомо"), ZG.t("Пригадую"), ZG.t("Пам'ятаю"), ZG.t("Майстер")];
+  function leagueName(n) {
+    const m = { "Бронза": ZG.t("Бронза"), "Срібло": ZG.t("Срібло"), "Золото": ZG.t("Золото"), "Платина": ZG.t("Платина"), "Діамант": ZG.t("Діамант"), "Майстер": ZG.t("Майстер") };
+    return m[n] || n;
+  }
+  function badgeInfo(id) {
+    const m = {
+      first: [ZG.t("Перша місія"), ZG.gt("Пройшов першу сесію", "Пройшла першу сесію", "Перша сесія пройдена")],
+      streak10: [ZG.t("Серія 10"), ZG.t("10 правильних поспіль")],
+      boss: [ZG.t("Бос переможений"), ZG.gt("Переміг боса теми", "Перемогла боса теми", "Бос теми переможений")],
+      iron: [ZG.t("Залізний режим"), ZG.t("Колода без жодної помилки")],
+      speed: [ZG.t("Спідранер"), ZG.gt("Пройшов колоду на час", "Пройшла колоду на час", "Колода пройдена на час")],
+      master10: [ZG.t("10 карток Майстер"), ZG.t("10 карток на рівні Майстер")],
+      masterAll: [ZG.t("Майстер колоди"), ZG.t("Уся колода на рівні Майстер")],
+      revenge: [ZG.t("Реванш"), ZG.gt("Опрацював помилки справжньої контрольної", "Опрацювала помилки справжньої контрольної", "Помилки справжньої контрольної опрацьовано")],
+      oracle: [ZG.t("Точний прогноз"), ZG.t("Прогноз симулятора збігся з оцінкою")],
+      runaways: [ZG.t("Ловець утікачів"), ZG.gt("Спіймав усіх утікачів", "Спіймала усіх утікачів", "Усіх утікачів спіймано")],
+    };
+    const b = ZG.BADGES[id] || {};
+    const rare = b.rare === "рідкісний" ? ZG.t("рідкісний") : b.rare === "дуже рідкісний" ? ZG.t("дуже рідкісний") : "";
+    return { name: (m[id] || [b.name || id])[0], desc: (m[id] || ["", b.desc || ""])[1], rare };
+  }
+  function examName(x) {
+    const m = { "Самостійна": ZG.t("Самостійна"), "Контрольна": ZG.t("Контрольна"), "Тематична": ZG.t("Тематична"), "ДПА": ZG.t("ДПА"), "НМТ": ZG.t("НМТ"),
+      "Тест": ZG.t("Тест"), "Іспит": ZG.t("Іспит") };
+    return m[x] || x;
+  }
+  const country = () => ZG.COUNTRIES[G.cc] || ZG.COUNTRIES.XX;
+  const gl = (g) => ZG.gradeLabel(g, G.cc);
+  const leagueChip = (lg) => `<span class="s-league" style="--lg:${E(lg.color)}"><i></i>${E(leagueName(lg.name))}</span>`;
+  function setTop() {
+    const tr = ZG.$("#topright");
+    if (tr) tr.innerHTML = P && P.nick ? `<span class="pill s-nickpill">${E(P.nick)}</span>` : "";
+  }
+  function praise() {
+    const a = [ZG.t("Чисто!"), ZG.t("Влучно!"), ZG.t("Точно в ціль!"), ZG.t("Є!"), ZG.t("Красиво!"), ZG.t("Так тримати!"), ZG.t("Без шансів для помилки!"), ZG.t("Майстерно!"), ZG.gt("Ти крутий!", "Ти крута!", "Ти профі!"), ZG.gt("Ти сьогодні сильний!", "Ти сьогодні сильна!", "Сильний хід!")];
+    return a[Math.floor(Math.random() * a.length)];
+  }
+
+  /* ---------- маршрут ---------- */
+  ZG.route("play", function () {
+    onEnter = null; clearTick();
+    const game = ZG.loadGame();
+    if (!game) {
+      app().innerHTML = `<div class="panel s-err"><div class="s-kicker">${E(ZG.t("Помилка"))}</div><h2>${E(ZG.t("Гру не вдалося відкрити"))}</h2>
+        <p class="mute">${E(ZG.t("Посилання пошкоджене або обрізане. Попроси надіслати його ще раз — повністю, без змін."))}</p>
+        <a class="btn" href="./">${E(ZG.t("На головну"))}</a></div>`;
+      return;
+    }
+    G = game;
+    BY = {};
+    KEYS = uniq(G.p.map((p) => { const k = ZG.cardKey(p); if (!BY[k]) BY[k] = p; return k; }));
+    try { ZG.library.add(G); } catch (e) {}
+    ZG.setTheme(ZG.themeFor(G));
+    P = ZG.progress.load(G.id);
+    P.conf = P.conf || {};
+    P.eq = P.eq && Array.isArray(P.eq.solved) ? P.eq : { solved: [] };
+    P.best = P.best || {};
+    ZG.student.challengeTarget = readChallenge();
+    if (!P.nick) onboarding(); else hub();
+  });
+
+  /* ---------- перший запуск: нік і стиль ---------- */
+  function onboarding() {
+    onEnter = null; clearTick(); setTop();
+    app().innerHTML = `<div class="s-onb">
+      <div class="panel s-hero">
+        <div class="s-kicker">${E(ZG.t("Новий гравець"))}</div>
+        <h1 class="s-title">${E(G.t)}</h1>
+        <h3>${E(ZG.t("Твій нік у грі"))}</h3>
+        <p class="mute">${E(ZG.gt("Без справжнього імені, телефону чи пошти. Результат бачать лише ті, кому ти сам його надішлеш.", "Без справжнього імені, телефону чи пошти. Результат бачать лише ті, кому ти сама його надішлеш.", "Без справжнього імені, телефону чи пошти. Результат бачать лише ті, кому ти його надішлеш."))}</p>
+        <div class="s-nickrow">
+          <input id="s-nick" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${E(ZG.t("Нік"))}" value="${E(ZG.randomNick())}">
+          <button class="btn ghost" id="s-gen">${E(ZG.t("Згенерувати"))}</button>
+        </div>
+      </div>
+      <div class="panel"><h3>${E(ZG.t("Обери свій стиль"))}</h3><p class="mute">${E(ZG.t("Змінити можна будь-коли в хабі гри."))}</p><div id="s-themes"></div></div>
+      <button class="btn wide s-big" id="s-start">${E(ZG.t("Погнали"))}</button>
+    </div>`;
+    ZG.themePicker(ZG.$("#s-themes"));
+    const inp = ZG.$("#s-nick");
+    ZG.$("#s-gen").onclick = () => { inp.value = ZG.randomNick(); };
+    const go = () => {
+      const n = ZG.cleanNick(inp.value) || ZG.randomNick();
+      P.nick = n; ZG.profile.set({ nick: n }); save(); hub();
+    };
+    ZG.$("#s-start").onclick = go;
+    inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  }
+
+  /* ---------- ХАБ ---------- */
+  function proStatus() {
+    const s = ZG.pro.state();
+    if (s.until > ZG.now()) return ZG.t("Pro активний");
+    const tl = ZG.pro.trialLeft();
+    if (tl) return ZG.t("Пробний Pro: ще {0} дн.", tl);
+    if (tl === 0) return ZG.t("Пробний період завершено");
+    return ZG.t("Безкоштовна версія");
+  }
+
+  function modeList(s) {
+    const n = KEYS.length;
+    const run = KEYS.filter((k) => ZG.mastery.isRunaway(st(k))).length;
+    const due = KEYS.filter((k) => !st(k) || ZG.mastery.isDue(st(k))).length;
+    const c2 = KEYS.filter((k) => lvl(k) >= 2).length, need = Math.ceil(n * 0.5);
+    const out = [];
+    out.push({ id: "train", ico: "train", rec: true, name: ZG.t("Тренування"),
+      sub: due ? ZG.t("{0} карток чекають повтору", due) : ZG.t("Усе повторено — можна закріпити") });
+    out.push({ id: "runaways", ico: "run", name: ZG.t("Втікачі"),
+      sub: run ? ZG.t("Утікачів: {0}. Спіймай кожного!", run) : ZG.t("Утікачів немає — чисто"), off: !run, offWhy: ZG.t("Утікачів немає — чисто") });
+    out.push({ id: "boss", ico: "boss", pro: "boss", name: ZG.t("Бос теми"), sub: ZG.t("Найважчі картки. 3 життя.") });
+    if (ZG.isTeen(G.ag)) {
+      out.push({ id: "speed", ico: "speed", pro: "speed", name: ZG.t("Спідран"),
+        sub: P.best.speed ? ZG.t("Рекорд: {0}. Побий привида.", fmtMs(P.best.speed)) : ZG.t("Гонка з власним привидом"),
+        gate: c2 < need ? ZG.t("Відкриється, коли половина карток буде на «Пригадую»: {0}/{1}", c2, need) : "" });
+    }
+    out.push({ id: "iron", ico: "iron", name: ZG.t("Залізний режим"), sub: P.best.iron ? ZG.t("Пройдено. Повториш?") : ZG.t("Одна помилка — і кінець") });
+    if (G.e && G.e.length) out.push({ id: "eq", ico: "eq", name: ZG.t("Рівняння"), sub: ZG.t("Розстав коефіцієнти: {0} шт.", G.e.length) });
+    out.push({ id: "sim", ico: "sim", pro: "sim", name: ZG.t("Симулятор контрольної"), sub: ZG.t("Без підказок. Прогноз оцінки.") });
+    if (P.revenge && !P.revenge.done && P.revenge.keys && P.revenge.keys.length) {
+      const ks = P.revenge.keys.filter((k) => BY[k]);
+      const ok = ks.filter((k) => lvl(k) >= 3).length, today = ks.filter((k) => lvl(k) < 3 && ZG.mastery.isDue(st(k))).length;
+      out.push({ id: "revenge", ico: "rev", pro: "sim", name: ZG.t("Реванш"), sub: ZG.t("Закріплено {0}/{1} · сьогодні {2}", ok, ks.length, today) });
+    }
+    return out;
+  }
+
+  function hub() {
+    onEnter = null; clearTick(); clearBanners(); setTop();
+    ZG.setTheme(ZG.themeFor(G));
+    const s = ZG.progress.summary(G, P);
+    const r = s.rating, lg = s.league;
+    const nx = ZG.LEAGUES.find((x) => x[0] > r);
+    const nxPct = nx ? Math.round(((r - lg.min) / (nx[0] - lg.min)) * 100) : 100;
+    const curTheme = document.body.dataset.theme || "arena";
+    const ch = ZG.student.challengeTarget;
+    const L = LV();
+    const map = KEYS.map((k) => {
+      const l = lvl(k), rw = ZG.mastery.isRunaway(st(k));
+      return `<i class="s-cell l${l}${rw ? " rw" : ""}" title="${E(BY[k][0])} · ${E(L[l])}"></i>`;
+    }).join("");
+    const langs = ["uk", "en", "ru"].concat(ZG.customPack().name ? ["custom"] : []);
+    const modes = modeList(s);
+    const tiles = modes.map((m) => {
+      const locked = m.pro && !ZG.pro.can(m.pro);
+      const gated = !!m.gate;
+      return `<button class="s-tile s-t-${m.id}${m.rec ? " rec" : ""}${locked ? " locked" : ""}${gated || m.off ? " gated" : ""}" data-m="${m.id}">
+        <span class="s-ico s-ico-${m.ico}" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="s-tt"><b>${E(m.name)}</b><small>${E(gated ? m.gate : m.sub)}</small></span>
+        ${m.rec ? `<span class="s-tag">${E(ZG.t("Рекомендовано"))}</span>` : ""}
+        ${locked ? `<span class="s-tag pro">Pro</span>` : ""}
+        ${gated ? `<span class="s-tag">${E(ZG.t("Закрито"))}</span>` : ""}
+      </button>`;
+    }).join("");
+
+    app().innerHTML = `<div class="s-hub">
+      <div class="panel s-head">
+        <div class="s-kicker">${E(ZG.t("Гра"))} · ${E(ZG.t("{0} карток", KEYS.length))}</div>
+        <h1 class="s-title">${E(G.t)}</h1>
+        ${G.au ? `<p class="mute s-au">${E(ZG.t("Автор: {0}", G.au))}</p>` : ""}
+        <div class="row s-headrow">
+          <span class="pill s-me">${E(P.nick)}</span>
+          <button class="s-chip" id="s-style" aria-expanded="${ui.themeOpen}">${E(ZG.t("Стиль: {0}", ZG.t(ZG.THEMES[curTheme] || ZG.THEMES.arena)))}</button>
+          ${ZG.sound ? `<button class="s-chip s-sndchip" data-snd-tg aria-pressed="${ZG.sound.isEnabled()}">${E(ZG.sound.label())}</button>` : ""}
+          <div class="seg s-lang" role="group" aria-label="${E(ZG.t("Мова інтерфейсу"))}">${langs.map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l}">${l === "custom" ? E(ZG.customPack().name.slice(0, 3) || "…") : l.toUpperCase()}</button>`).join("")}</div>
+        </div>
+        ${ui.themeOpen ? `<div class="s-thpanel"><div id="s-themes"></div>${ZG.sound ? `<div class="s-sndset"><h3>${E(ZG.t("Звуки"))}</h3><div id="s-sound"></div></div>` : ""}<button class="btn ghost sm" id="s-thclose">${E(ZG.t("Готово"))}</button></div>` : ""}
+      </div>
+
+      ${ch ? `<div class="panel s-chal">
+        <div class="s-chal-x" aria-hidden="true"><i></i><i></i></div>
+        <div><div class="s-kicker">${E(ZG.t("Виклик"))}</div>
+        <b class="s-chal-t">${E(ZG.t("{0} кидає виклик: {1}/{2} за {3}. Поб'єш?", ch.n, ch.right, ch.total, fmtMs(ch.ms)))}</b></div>
+        <button class="btn alt" id="s-chal">${E(ZG.t("Прийняти виклик"))}</button>
+      </div>` : ""}
+
+      <div class="panel s-rank">
+        <div class="s-rank-top">
+          <div class="s-rbox">
+            <div class="s-rlabel">${E(ZG.t("Рейтинг знань"))}</div>
+            <div class="s-rating">${r}</div>
+            ${leagueChip(lg)}
+          </div>
+          <div class="s-stats">
+            <div class="s-stat"><b>${s.master}<span>/${s.total}</span></b><small>${E(ZG.t("Майстер"))}</small></div>
+            <div class="s-stat"><b class="${s.runaways ? "bad" : ""}">${s.runaways}</b><small>${E(ZG.t("Втікачі"))}</small></div>
+            <div class="s-stat"><b>${Object.keys(P.badges).length}</b><small>${E(ZG.t("Бейджі"))}</small></div>
+          </div>
+        </div>
+        <div class="s-next">${nx ? `<span class="mute">${E(ZG.t("До ліги «{0}»: {1}", leagueName(nx[1]), nx[0] - r))}</span>` : `<span class="gold">${E(ZG.t("Найвища ліга"))}</span>`}
+          <div class="bar"><i style="width:${Math.max(3, Math.min(100, nxPct))}%"></i></div></div>
+        <div class="s-maphead"><span>${E(ZG.t("Карта майстерності"))}</span><span class="mute">${E(ZG.t("Майстер {0}/{1}", s.master, s.total))} · ${E(ZG.t("Втікачі: {0}", s.runaways))}</span></div>
+        <div class="s-map">${map}</div>
+        <div class="s-legend">${L.map((n, i) => `<span><i class="s-cell l${i}"></i>${E(n)}</span>`).join("")}<span><i class="s-cell l1 rw"></i>${E(ZG.t("втікач"))}</span></div>
+        <div class="s-prost mute">${E(proStatus())}</div>
+      </div>
+
+      ${afterSimHtml()}
+      ${revengeInfoHtml()}
+
+      <h2 class="s-h">${E(ZG.t("Обери режим"))}</h2>
+      <div id="s-pay"></div>
+      <div class="s-modes">${tiles}</div>
+
+      ${historyHtml()}
+      ${badgesHtml()}
+    </div>`;
+
+    /* події */
+    ZG.$("#s-style").onclick = () => { ui.themeOpen = !ui.themeOpen; hub(); };
+    if (ui.themeOpen) {
+      ZG.themePicker(ZG.$("#s-themes"), () => hub());
+      if (ZG.sound && ZG.$("#s-sound")) { try { ZG.sound.settingsUI(ZG.$("#s-sound")); } catch (e) {} }
+      ZG.$("#s-thclose").onclick = () => { ui.themeOpen = false; hub(); };
+    }
+    ZG.$$("[data-l]").forEach((b) => (b.onclick = () => { ZG.setLang(b.dataset.l); hub(); }));
+    if (ch) ZG.$("#s-chal").onclick = () => { snd("ui_click"); startMode("challenge"); };
+    ZG.$$(".s-tile").forEach((b) => (b.onclick = () => {
+      const m = modes.find((x) => x.id === b.dataset.m);
+      if (!m) return;
+      snd("ui_click");
+      if (m.gate) { ZG.toast(m.gate); return; }
+      if (m.off) { ZG.toast(m.offWhy || m.sub); return; }
+      if (m.pro && !ZG.pro.can(m.pro)) { showPay(m.pro); return; }
+      startMode(m.id);
+    }));
+    bindAfterSim();
+    if (ui.pay) { const f = ui.pay; ui.pay = ""; showPay(f); }
+  }
+
+  /* ---------- Pro: чесний блок ---------- */
+  function showPay(feature) {
+    const el = ZG.$("#s-pay");
+    if (!el) return;
+    el.innerHTML = "";
+    if (ZG.paywall) { try { ZG.paywall(el, feature, G); } catch (e) { payFallback(el, feature); } } else payFallback(el, feature);
+    // якщо paywall запустив пробний період — оновити хаб
+    el.addEventListener("click", () => setTimeout(() => { if (ZG.pro.can(feature) && ZG.$("#s-pay") === el) hub(); }, 60));
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  function payFallback(el, feature) {
+    const used = ZG.pro.trialLeft() !== null;
+    const what = { boss: ZG.t("Бос теми"), speed: ZG.t("Спідран"), sim: ZG.t("Симулятор контрольної"), themes: ZG.t("Усі стилі"), weekly: ZG.t("Щотижневий звіт") }[feature] || "Pro";
+    el.innerHTML = `<div class="panel s-pay">
+      <div class="s-kicker">Pro · ${E(what)}</div>
+      <h3>${E(ZG.t("Це в Pro"))}</h3>
+      <p>${used ? E(ZG.t("Пробний період на цьому пристрої вже використано.")) : E(ZG.t("Можна спробувати 14 днів безкоштовно — без оплати й без картки."))}</p>
+      <div class="row">
+        ${used ? "" : `<button class="btn" id="s-trial">${E(ZG.t("Спробувати 14 днів безкоштовно"))}</button>`}
+        ${P.toldParents ? "" : `<button class="btn ghost" id="s-tell">${E(ZG.t("Розповісти батькам"))}</button>`}
+        <button class="btn ghost sm" id="s-payx">${E(ZG.t("Закрити"))}</button>
+      </div></div>`;
+    const tr = ZG.$("#s-trial", el);
+    if (tr) tr.onclick = () => { ZG.pro.startTrial(); ZG.toast(ZG.t("Pro відкрито на 14 днів")); hub(); };
+    const tl = ZG.$("#s-tell", el);
+    if (tl) tl.onclick = () => {
+      P.toldParents = ZG.now(); save();
+      ZG.share(ZG.t("Я тренуюсь у «Зграї» з теми «{0}». Там є симулятор контрольної з прогнозом оцінки — це в Pro. Подивись, якщо цікаво:", G.t), ZG.base + "#pro");
+      tl.remove();
+    };
+    ZG.$("#s-payx", el).onclick = () => { el.innerHTML = ""; };
+  }
+
+  /* ---------- після справжньої контрольної ---------- */
+  function pendingSim() {
+    for (let i = P.sims.length - 1; i >= 0; i--) { const x = P.sims[i]; if (x.real == null && !x.skip) return x; }
+    return null;
+  }
+  function afterSimHtml() {
+    const sm = pendingSim();
+    if (!sm) return "";
+    const rows = KEYS.map((k) => `<label class="ck s-ck"><input type="checkbox" value="${k}"><span>${ZG.fmt(BY[k][0])} <span class="mute">→ ${fmtAlts(splitAlts(BY[k][1]))}</span></span></label>`).join("");
+    return `<div class="panel s-after">
+      <div class="s-kicker">${E(ZG.t("Після справжньої контрольної"))}</div>
+      <h3>${E(ZG.t("Як пройшла {0}?", examName(sm.ex)))}</h3>
+      <p class="mute">${E(ZG.t("Симулятор {0}: прогноз {1}. Введи справжню оцінку — порівняємо.", fmtDate(sm.ts), gl(sm.pred)))}</p>
+      <label class="f" for="s-real">${E(ZG.t("Оцінка (шкала {0})", country().scale))}</label>
+      <input id="s-real" class="s-realin" inputmode="decimal" autocomplete="off" enterkeyhint="done">
+      <details class="s-det"><summary>${E(ZG.t("Що було неправильно в контрольній? (необов'язково)"))}</summary>
+        <p class="mute">${E(ZG.t("Познач картки — з них збереться реванш. Якщо нічого не позначиш, візьмемо помилки симулятора."))}</p>${rows}</details>
+      <p class="s-micro">${E(ZG.t("Рейтинг росте, коли тренуєшся, а не коли вводиш оцінку"))}</p>
+      <div class="row"><button class="btn" id="s-realok">${E(ZG.t("Зберегти"))}</button><button class="btn ghost sm" id="s-realskip">${E(ZG.t("Пропустити"))}</button></div>
+    </div>`;
+  }
+  function bindAfterSim() {
+    const sm = pendingSim();
+    if (!sm || !ZG.$("#s-realok")) return;
+    ZG.$("#s-realskip").onclick = () => { sm.skip = 1; save(); hub(); };
+    ZG.$("#s-realok").onclick = () => {
+      const raw = ZG.$("#s-real").value.trim();
+      const pct = raw ? ZG.gradeToPct(raw, G.cc) : null;
+      if (pct == null) { ZG.toast(ZG.t("Введи оцінку числом"), true); ZG.$("#s-real").focus(); return; }
+      sm.real = parseFloat(raw.replace(",", "."));
+      sm.realPct = pct;
+      const checked = ZG.$$(".s-ck input:checked").map((x) => x.value);
+      const keys = uniq(checked.length ? checked : (sm.wrong || [])).filter((k) => BY[k]);
+      if (keys.length) P.revenge = { keys, from: sm.ts };
+      let oracle = false;
+      if (Math.abs((sm.predPct || 0) - pct) <= 0.1) oracle = ZG.progress.award(P, "oracle");
+      save();
+      hub();
+      if (oracle) ZG.banner(ZG.t("Точний прогноз"), ZG.t("Симулятор вгадав твою оцінку"));
+      else ZG.toast(ZG.t("Прогноз {0} → Реальність {1}", gl(sm.pred), gl(sm.real)));
+    };
+  }
+  function revengeInfoHtml() {
+    const rv = P.revenge;
+    if (!rv || !rv.keys || !rv.keys.length) return "";
+    if (rv.done) return "";
+    const ks = rv.keys.filter((k) => BY[k]);
+    const ok = ks.filter((k) => lvl(k) >= 3).length;
+    return `<div class="panel s-rev">
+      <div class="s-kicker">${E(ZG.t("Реванш"))}</div>
+      <h3>${E(ZG.t("Помилки контрольної: {0}/{1} закріплено", ok, ks.length))}</h3>
+      <div class="bar"><i style="width:${ks.length ? Math.round((ok / ks.length) * 100) : 0}%"></i></div>
+      <p class="mute s-revp">${E(ZG.t("Кожна картка має дійти до «Пам'ятаю». Рівень росте, коли повторюєш через день-два. Тож реванш триває кілька днів — зате до контрольної не забудеш."))}</p>
+    </div>`;
+  }
+  function historyHtml() {
+    const done = P.sims.filter((x) => x.real != null && x.realPct != null).slice(-8);
+    if (!done.length) return "";
+    const last = done[done.length - 1];
+    const W = 320, H = 150, pad = 26, n = done.length;
+    const X = (i) => (n === 1 ? W / 2 : pad + (i * (W - 2 * pad)) / (n - 1));
+    const Y = (p) => H - 22 - p * (H - 44);
+    const line = (f) => done.map((x, i) => X(i).toFixed(1) + "," + Y(f(x)).toFixed(1)).join(" ");
+    const dots = (f, cls) => done.map((x, i) => `<circle class="${cls}" cx="${X(i).toFixed(1)}" cy="${Y(f(x)).toFixed(1)}" r="4"></circle>`).join("");
+    const lbl = done.map((x, i) => `<text class="s-ch-t" x="${X(i).toFixed(1)}" y="${(Y(x.realPct) - 9).toFixed(1)}" text-anchor="middle">${E(gl(x.real))}</text>`).join("");
+    return `<div class="panel s-hist">
+      <div class="s-kicker">${E(ZG.t("Прогноз і реальність"))}</div>
+      <h3>${E(ZG.t("Прогноз {0} → Реальність {1}", gl(last.pred), gl(last.real)))}</h3>
+      <svg class="s-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${E(ZG.t("Історія прогнозів"))}">
+        <line class="s-ch-ax" x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}"></line>
+        <line class="s-ch-ax" x1="${pad}" x2="${W - pad}" y1="${Y(1)}" y2="${Y(1)}"></line>
+        ${n > 1 ? `<polyline class="s-ch-pred" points="${line((x) => x.predPct)}"></polyline><polyline class="s-ch-real" points="${line((x) => x.realPct)}"></polyline>` : ""}
+        ${dots((x) => x.predPct, "s-ch-pd")}${dots((x) => x.realPct, "s-ch-rd")}${lbl}
+      </svg>
+      <div class="s-chleg"><span><i class="pd"></i>${E(ZG.t("Прогноз"))}</span><span><i class="rd"></i>${E(ZG.t("Реальність"))}</span></div>
+    </div>`;
+  }
+  function badgesHtml() {
+    const ids = Object.keys(ZG.BADGES);
+    return `<div class="panel s-badges"><div class="s-kicker">${E(ZG.t("Бейджі"))}</div>
+      <div class="s-bgrid">${ids.map((id) => {
+        const b = badgeInfo(id), got = !!P.badges[id];
+        return `<div class="s-badge${got ? " got" : ""}"><span class="s-medal" aria-hidden="true"></span><b>${E(b.name)}</b><small>${E(b.desc)}${b.rare ? " · " + E(b.rare) : ""}</small></div>`;
+      }).join("")}</div></div>`;
+  }
+
+  /* ---------- запуск режимів ---------- */
+  function pickTrain() {
+    const ks = KEYS.slice();
+    const score = (k) => {
+      const s = st(k);
+      if (!s) return 2.5 + Math.random();
+      let v = 0;
+      if (ZG.mastery.isRunaway(s)) v += 4;
+      if (ZG.mastery.isDue(s)) v += 3 + (4 - s.lvl) * 0.3;
+      v += (P.items[k] || 0) * 0.5;
+      return v + Math.random() * 0.6;
+    };
+    const due = ks.filter((k) => ZG.mastery.isDue(st(k))).length;
+    const n = G.ag === "k" ? Math.min(ks.length, 6) : Math.min(ks.length, Math.max(10, Math.min(15, due)));
+    return ZG.shuf(ks.map((k) => [k, score(k)]).sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]));
+  }
+  function hardest(n) {
+    const sc = (k) => (P.items[k] || 0) + (ZG.mastery.isRunaway(st(k)) ? 1.5 : 0) + (st(k) ? st(k).lapses * 0.3 : 0) - lvl(k) * 0.2 + Math.random() * 0.2;
+    return KEYS.slice().sort((a, b) => sc(b) - sc(a)).slice(0, n);
+  }
+
+  function startMode(id, opt) {
+    ui.pay = "";
+    const n = KEYS.length;
+    if (!n && id !== "eq") { ZG.toast(ZG.t("У цій грі немає карток"), true); return; }
+    switch (id) {
+      case "train": return session({ mode: "train", keys: pickTrain(), retry: 2 });
+      case "runaways": {
+        const ks = KEYS.filter((k) => ZG.mastery.isRunaway(st(k)));
+        if (!ks.length) { ZG.toast(ZG.t("Утікачів немає — чисто")); return; }
+        return session({ mode: "runaways", keys: ZG.shuf(ks), retry: 3, typed: true });
+      }
+      case "boss": {
+        const hp = Math.min(n, 12);
+        return session({ mode: "boss", keys: ZG.shuf(hardest(hp)), boss: true, lives: 3, typed: ZG.isTeen(G.ag) });
+      }
+      case "speed": return session({ mode: "speed", keys: ZG.shuf(KEYS).slice(0, Math.min(15, n)), speed: true, typed: true });
+      case "iron": return session({ mode: "iron", keys: ZG.shuf(KEYS), iron: true, typed: true });
+      case "eq": return eqStart();
+      case "sim": return simSetup();
+      case "simrun": return session({ mode: "sim", keys: ZG.shuf(KEYS).slice(0, opt.n), sim: true, typed: true, ex: opt.ex });
+      case "revenge": {
+        const rv = P.revenge || { keys: [] };
+        const ks = rv.keys.filter((k) => BY[k] && lvl(k) < 3);
+        if (!ks.length) { ZG.toast(ZG.t("Реванш завершено")); return; }
+        if (!ks.some((k) => ZG.mastery.isDue(st(k)))) ZG.toast(ZG.t("Рівень сьогодні вже не зросте — повтор завтра. Але потренуватись можна."));
+        return session({ mode: "revenge", keys: ZG.shuf(ks), retry: 2, typed: true });
+      }
+      case "challenge": {
+        const c = ZG.student.challengeTarget;
+        const k = Math.min(n, (c && c.total) || 10);
+        return session({ mode: "challenge", keys: ZG.shuf(KEYS).slice(0, k), typed: true, timer: ZG.isTeen(G.ag), chal: c });
+      }
+    }
+  }
+
+  /* ---------- симулятор: налаштування ---------- */
+  function simSetup() {
+    onEnter = null; clearTick();
+    const exams = country().exams || ["Тест"];
+    let ex = exams.includes(G.ex) ? G.ex : G.ex || exams[0];
+    const all = exams.includes(ex) ? exams : [ex].concat(exams);
+    const n = KEYS.length;
+    const sizes = [10, 20].filter((x) => x < n).concat([n]);
+    let size = sizes.includes(20) ? 20 : sizes[sizes.length - 1];
+    if (sizes.includes(10) && !sizes.includes(20)) size = n;
+    const render = () => {
+      app().innerHTML = `<div class="s-simset">
+        <div class="panel s-hero">
+          <div class="s-kicker">${E(ZG.t("Симулятор контрольної"))}</div>
+          <h2>${E(G.t)}</h2>
+          <p class="mute">${E(ZG.t("Як справжня контрольна: без підказок, відповіді перевіримо в кінці. Потім — бали, ймовірна оцінка й розбір помилок."))}</p>
+          <label class="f">${E(ZG.t("Тип контрольної"))}</label>
+          <div class="seg" id="s-ex">${all.map((x) => `<button data-x="${E(x)}" aria-pressed="${x === ex}">${E(examName(x))}</button>`).join("")}</div>
+          <label class="f">${E(ZG.t("Кількість питань"))}</label>
+          <div class="seg" id="s-n">${sizes.map((x) => `<button data-n="${x}" aria-pressed="${x === size}">${x === n ? E(ZG.t("Усі ({0})", n)) : x}</button>`).join("")}</div>
+          <p class="s-micro">${E(ZG.t("Прогноз — це підказка, а не справжня оцінка."))}</p>
+        </div>
+        <div class="row"><button class="btn s-big" id="s-simgo">${E(ZG.t("Почати контрольну"))}</button><button class="btn ghost" id="s-hub">${E(ZG.t("До хабу"))}</button></div>
+      </div>`;
+      ZG.$$("#s-ex [data-x]").forEach((b) => (b.onclick = () => { ex = b.dataset.x; render(); }));
+      ZG.$$("#s-n [data-n]").forEach((b) => (b.onclick = () => { size = +b.dataset.n; render(); }));
+      ZG.$("#s-simgo").onclick = () => startMode("simrun", { n: size, ex });
+      ZG.$("#s-hub").onclick = hub;
+    };
+    render();
+  }
+
+  /* ---------- СЕСІЯ ---------- */
+  function session(cfg) {
+    clearTick(); clearBanners();
+    const S = {
+      cfg, mode: cfg.mode,
+      queue: cfg.keys.map((k) => ({ k, dir: null })),
+      planned: cfg.keys.length, i: 0, right: 0, total: 0, streak: 0, best: 0,
+      t0: ZG.now(), r0: rating(), lv0: {}, dRating: 0, wrong: [], log: [], retries: {},
+      lives: cfg.lives || 0, hp: cfg.boss ? cfg.keys.length : 0, hpMax: cfg.keys.length,
+      penalty: 0, activeMs: 0, qStart: 0, paused: true, dead: false, flash: null, lastOk: {},
+    };
+    KEYS.forEach((k) => (S.lv0[k] = lvl(k)));
+    renderQ(S);
+  }
+
+  function itemView(it) {
+    const p = BY[it.k];
+    if (it.dir === 1) {
+      const alts = uniq(G.p.filter((q) => ZG.norm(q[1]) === ZG.norm(p[1])).map((q) => q[0]));
+      return { prompt: p[1], alts, label: G.q, from: G.a, expl: p[2] || "" };
+    }
+    return { prompt: p[0], alts: splitAlts(p[1]), label: G.a, from: G.q, expl: p[2] || "" };
+  }
+  function useChoice(it, cfg) {
+    if (G.ag === "k") return true;
+    if (cfg.typed) return false;
+    const l = lvl(it.k);
+    if (G.ag === "p") return l < 2;
+    return l === 0;
+  }
+  function options(it, v) {
+    const all = uniq(G.p.map((q) => (it.dir === 1 ? q[0] : splitAlts(q[1])[0] || q[1])));
+    const taken = new Set(v.alts.map(ZG.norm));
+    const pick = [];
+    (P.conf[it.k] || []).forEach((c) => {
+      if (pick.length >= 2) return;
+      const n = ZG.norm(c);
+      if (!taken.has(n) && all.some((a) => ZG.norm(a) === n)) { pick.push(all.find((a) => ZG.norm(a) === n)); taken.add(n); }
+    });
+    ZG.shuf(all).forEach((c) => { if (pick.length < 2 && !taken.has(ZG.norm(c))) { pick.push(c); taken.add(ZG.norm(c)); } });
+    return ZG.shuf([v.alts[0]].concat(pick));
+  }
+  function judge(input, alts) {
+    const raw = String(input == null ? "" : input).trim();
+    if (!raw) return "empty";
+    let near = false;
+    for (const a of alts) {
+      if (G.cs && ZG.isChem(a)) {
+        if (ZG.tight(raw) === ZG.tight(a)) return "ok";
+        if (ZG.norm(raw).replace(/\s/g, "") === ZG.norm(a).replace(/\s/g, "")) near = true;
+      } else if (ZG.norm(raw) === ZG.norm(a)) return "ok";
+    }
+    return near ? "case" : "no";
+  }
+  function noteConfusion(k, wrongText, dir) {
+    const n = ZG.norm(wrongText);
+    if (!n) return;
+    const pool = G.p.map((q) => (dir === 1 ? q[0] : q[1]));
+    const hit = pool.find((a) => splitAlts(a).some((x) => ZG.norm(x) === n));
+    if (!hit) return;
+    const arr = (P.conf[k] = (P.conf[k] || []).filter((x) => ZG.norm(x) !== n));
+    arr.unshift(wrongText);
+    if (arr.length > 4) arr.length = 4;
+  }
+
+  function hudHtml(S) {
+    const m = S.mode;
+    if (S.cfg.boss) {
+      const hpPct = Math.round((S.hp / S.hpMax) * 100);
+      return `<div class="s-bosshud">
+        <div class="s-boss${S.flash && S.flash.hit ? " hit" : ""}${S.flash && S.flash.hurt ? " taunt" : ""}" aria-hidden="true"><i class="s-eye l"></i><i class="s-eye r"></i><i class="s-maw"></i></div>
+        <div class="s-bossinfo"><div class="s-bossname">${E(ZG.t("Бос теми"))} <span class="mute">${E(ZG.t("HP {0}/{1}", S.hp, S.hpMax))}</span></div>
+          <div class="s-hp"><i style="width:${hpPct}%"></i></div>
+          <div class="s-lives" aria-label="${E(ZG.t("Життя: {0}", S.lives))}">${[0, 1, 2].map((i) => `<i class="s-heart${i < S.lives ? "" : " lost"}"></i>`).join("")}</div></div>
+      </div>`;
+    }
+    if (S.cfg.speed) {
+      const N = S.queue.length;
+      return `<div class="s-speedhud">
+        <div class="s-timer" id="s-timer">0.0</div>
+        <div class="s-race"><span>${E(ZG.t("Ти"))}</span><div class="bar"><i style="width:${Math.round((S.i / N) * 100)}%"></i></div></div>
+        ${P.best.speed ? `<div class="s-race ghost"><span>${E(ZG.t("Привид"))}</span><div class="bar"><i id="s-ghost" style="width:0%"></i></div><small class="mute">${E(fmtMs(P.best.speed))}</small></div>` : `<div class="mute s-race-no">${E(ZG.t("Перший забіг — він стане твоїм привидом"))}</div>`}
+        ${S.penalty ? `<div class="bad s-pen">${E(ZG.t("Штраф +{0} с", S.penalty / 1000))}</div>` : ""}
+      </div>`;
+    }
+    const N = S.queue.length;
+    let label;
+    if (S.cfg.sim) label = ZG.t("Питання {0} з {1}", Math.min(S.i + 1, N), N);
+    else if (S.cfg.iron) label = ZG.t("Без помилок: {0}/{1}", S.right, N);
+    else label = ZG.t("{0}/{1}", Math.min(S.i + 1, N), N);
+    const tier = S.streak >= 10 ? 3 : S.streak >= 5 ? 2 : S.streak >= 3 ? 1 : 0;
+    return `<div class="s-hud">
+      <div class="bar s-prog"><i style="width:${Math.round((S.i / N) * 100)}%"></i></div>
+      <div class="s-hudrow"><span class="s-count">${E(label)}</span>
+        ${S.cfg.timer ? `<span class="s-timer sm" id="s-timer">0.0</span>` : ""}
+        ${tier && !S.cfg.sim ? `<span class="s-combo t${tier}"><i class="s-flame"></i>x${S.streak}</span>` : ""}
+        ${S.cfg.iron ? `<span class="s-shield" aria-hidden="true"></span>` : ""}</div>
+    </div>`;
+  }
+
+  function startTick(S) {
+    clearTick();
+    if (!S.cfg.speed && !S.cfg.timer) return;
+    const up = () => {
+      const el = ZG.$("#s-timer");
+      if (!el) return clearTick();
+      const t = S.activeMs + (S.paused ? 0 : ZG.now() - S.qStart) + S.penalty;
+      el.textContent = fmtMs(t);
+      const g = ZG.$("#s-ghost");
+      if (g && P.best.speed) g.style.width = Math.min(100, (t / P.best.speed) * 100).toFixed(1) + "%";
+    };
+    up();
+    tick = setInterval(up, 100);
+  }
+
+  function renderQ(S) {
+    onEnter = null;
+    if (S.dead || S.i >= S.queue.length || (S.cfg.boss && (S.hp <= 0 || S.lives <= 0))) return finish(S);
+    const it = S.queue[S.i];
+    let choice = useChoice(it, S.cfg);
+    if (it.dir == null) {
+      const p = BY[it.k];
+      const canRev = lvl(it.k) >= 1 && String(p[0]).length <= (choice ? 60 : 24) && !/[?]/.test(p[0]) && splitAlts(p[1]).length === 1;
+      it.dir = canRev && Math.random() < 0.4 ? 1 : 0;
+    }
+    const v = itemView(it);
+    let opts = choice ? options(it, v) : null;
+    if (choice && opts.length < 2 && G.ag !== "k") { choice = false; opts = null; }
+    S.cur = { it, v, choice, opts, done: false };
+    const kid = G.ag === "k";
+    const l = lvl(it.k), L = LV();
+    const fl = S.flash; S.flash = null;
+    app().innerHTML = `<div class="s-play s-m-${S.mode}">
+      <div class="s-topbar"><button class="btn ghost sm" id="s-exit">${E(ZG.t("Вийти"))}</button><span class="s-modename">${E(modeTitle(S.mode))}</span></div>
+      ${hudHtml(S)}
+      <div class="s-flashbox">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}</div>
+      <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
+        <div class="s-from"><span>${E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
+        <div class="s-prompt">${ZG.fmt(v.prompt)}</div>
+        ${kid && ZG.canSpeak() ? `<button class="btn ghost sm s-say" id="s-say">${E(ZG.t("Послухати"))}</button>` : ""}
+        <div class="s-ask">${E(choice ? ZG.t("Обери: {0}", v.label) : ZG.t("Напиши: {0}", v.label))}</div>
+        ${choice ? `<div class="s-opts${kid ? " s-kid" : ""}">${opts.map((o, i) => `<div class="s-optw"><button class="s-opt" data-i="${i}">${ZG.fmt(o)}</button>${kid && ZG.canSpeak() ? `<button class="s-hear" data-h="${i}" aria-label="${E(ZG.t("Послухати"))}"></button>` : ""}</div>`).join("")}</div>`
+          : `<input id="s-in" class="s-in" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="${E(v.label)}">`}
+        <div class="s-fb" id="s-fb" aria-live="polite"></div>
+        <div class="s-actions" id="s-act">
+          ${choice ? "" : `<button class="btn" id="s-check">${E(ZG.t("Перевірити"))}</button>`}
+          <button class="btn ghost" id="s-idk">${E(S.cfg.sim ? ZG.t("Пропустити") : ZG.t("Не знаю"))}</button>
+        </div>
+      </div>
+    </div>`;
+    ZG.$("#s-exit").onclick = () => { clearTick(); if (S.total && !S.cfg.sim) finish(S, true); else hub(); };
+    if (choice) {
+      ZG.$$(".s-opt").forEach((b) => (b.onclick = () => submit(S, opts[+b.dataset.i], true, b)));
+    } else {
+      const inp = ZG.$("#s-in");
+      ZG.$("#s-check").onclick = () => submit(S, inp.value, false);
+      onEnter = () => submit(S, inp.value, false);
+      if (ZG.touched) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }
+    }
+    ZG.$("#s-idk").onclick = () => submit(S, null, choice);
+    if (kid) {
+      const say = () => ZG.speak(v.prompt, { cc: G.cc });
+      const sb = ZG.$("#s-say"); if (sb) sb.onclick = say;
+      ZG.$$(".s-hear").forEach((h) => (h.onclick = () => ZG.speak(opts[+h.dataset.h], { cc: G.cc })));
+      if (ZG.touched) setTimeout(say, 250);
+    }
+    S.qStart = ZG.now(); S.paused = false;
+    startTick(S);
+  }
+
+  function modeTitle(m) {
+    return { train: ZG.t("Тренування"), runaways: ZG.t("Втікачі"), boss: ZG.t("Бос теми"), speed: ZG.t("Спідран"), iron: ZG.t("Залізний режим"),
+      sim: ZG.t("Симулятор контрольної"), revenge: ZG.t("Реванш"), challenge: ZG.t("Виклик"), eq: ZG.t("Рівняння") }[m] || "";
+  }
+
+  function submit(S, given, viaChoice, btn) {
+    const c = S.cur;
+    if (!c || c.done) return;
+    const idk = given == null;
+    const res = idk ? "no" : judge(given, c.v.alts);
+    if (res === "empty") {
+      snd("ui_click");
+      const inp = ZG.$("#s-in");
+      if (inp) { inp.classList.remove("shake"); void inp.offsetWidth; inp.classList.add("shake"); }
+      return;
+    }
+    c.done = true;
+    S.activeMs += ZG.now() - S.qStart; S.paused = true;
+    const ok = res === "ok";
+    const k = c.it.k;
+    if (G.ag === "k" && ZG.canSpeak()) {
+      const praise = [ZG.gt("Молодець!", "Молодчинка!", "Чудово!"), ZG.t("Так!"), ZG.t("Правильно!")];
+      setTimeout(() => ZG.speak(ok ? praise[Math.floor(Math.random() * praise.length)] : ZG.t("Ось як правильно: {0}", c.v.alts[0])), 350);
+    }
+    const card = ZG.progress.card(P, k);
+    const lvBefore = card.lvl;
+    ZG.mastery.answer(card, ok, !!viaChoice && !idk);
+    const d = ZG.elo.update(P, k, ok);
+    S.dRating += d; S.total++;
+    S.lastOk[k] = ok;
+    S.log.push({ k, ok, given: idk ? "" : String(given), dir: c.it.dir });
+    if (ok) { S.right++; S.streak++; S.best = Math.max(S.best, S.streak); }
+    else {
+      S.streak = 0; S.wrong.push(k);
+      if (!idk) noteConfusion(k, String(given), c.it.dir);
+    }
+    save();
+
+    /* наслідки режиму */
+    let requeued = false, phase = false;
+    if (S.cfg.boss) {
+      if (ok) { const q = (h) => Math.ceil((h / S.hpMax) * 4); S.hp--; phase = S.hp > 0 && q(S.hp) < q(S.hp + 1); }
+      else { S.lives--; S.queue.splice(Math.min(S.queue.length, S.i + 3), 0, { k, dir: null }); requeued = true; }
+    } else if (S.cfg.iron) {
+      if (!ok) S.dead = true;
+    } else if (S.cfg.speed) {
+      if (!ok) S.penalty += 5000;
+    } else if (!S.cfg.sim && !ok && S.cfg.retry) {
+      S.retries[k] = (S.retries[k] || 0) + 1;
+      if (S.retries[k] <= S.cfg.retry) { S.queue.splice(Math.min(S.queue.length, S.i + 4), 0, { k, dir: null }); requeued = true; }
+    }
+
+    if (S.cfg.sim) {
+      snd("ui_click");
+      S.flash = { cls: "neutral", text: ZG.t("Записано") };
+      S.i++; renderQ(S); return;
+    }
+    if (ok) {
+      ZG.haptic("success");
+      let text = praise();
+      const mile = S.streak === 3 || S.streak === 5 || S.streak === 10 || (S.streak > 10 && S.streak % 5 === 0);
+      if (mile) text = ZG.t("Вогонь! {0} поспіль", S.streak);
+      if (S.cfg.boss && S.hp <= 0) { /* перемога — фанфара на підсумку */ }
+      else if (phase) snd("boss_phase_clear", { hp: S.hp, hpMax: S.hpMax });
+      else if (mile) snd("streak_milestone", { streak: S.streak });
+      else snd("answer_correct", { streak: S.streak });
+      if (card.lvl === 4 && lvBefore < 4) setTimeout(() => snd("srs_mastered"), 260);
+      S.flash = { cls: "ok", text, plus: d > 0 ? "+" + d : "", hit: S.cfg.boss };
+      S.i++; renderQ(S); return;
+    }
+    /* помилка: показати правильну відповідь і пояснення */
+    ZG.haptic("error");
+    snd(S.cfg.boss ? "life_lost" : "answer_wrong", { lives: S.lives });
+    const card$ = ZG.$("#s-card");
+    card$.classList.add("shake", "wrong");
+    if (c.choice) {
+      ZG.$$(".s-opt").forEach((b) => {
+        const o = c.opts[+b.dataset.i];
+        b.disabled = true;
+        if (judge(o, c.v.alts) === "ok") b.classList.add("right");
+        else if (b === btn) b.classList.add("bad");
+      });
+    } else {
+      const inp = ZG.$("#s-in");
+      if (inp) inp.readOnly = true;
+    }
+    const last = S.cfg.iron || (S.cfg.boss && S.lives <= 0);
+    ZG.$("#s-fb").innerHTML = `<div class="s-wrongbox">
+      <div class="s-fbt">${E(res === "case" ? ZG.t("Майже! Перевір великі й малі літери") : idk ? ZG.t("Нічого страшного — запам'ятай") : ZG.t("Не зовсім"))}</div>
+      <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b>${fmtAlts(c.v.alts)}</b></div>
+      ${!idk && !c.choice ? `<div class="s-your">${E(ZG.gt("Ти написав", "Ти написала", "Твоя відповідь"))}: <s>${E(given)}</s></div>` : ""}
+      ${explHtml(c.v.expl)}
+      ${S.cfg.speed ? `<div class="bad s-pen">${E(ZG.t("Штраф +5 с"))}</div>` : ""}
+      ${S.cfg.boss ? `<div class="bad">${E(S.lives > 0 ? ZG.t("Бос влучив. Життів: {0}", S.lives) : ZG.t("Життя скінчились"))}</div>` : ""}
+      ${requeued && !S.cfg.boss ? `<div class="mute s-back">${E(ZG.t("Ця картка повернеться пізніше"))}</div>` : ""}
+    </div>`;
+    ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
+    const nx = () => { snd("ui_click"); S.i++; renderQ(S); };
+    ZG.$("#s-next").onclick = nx;
+    onEnter = nx;
+    if (c.choice || !ZG.$("#s-in")) { try { ZG.$("#s-next").focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  /* ---------- ПІДСУМОК ---------- */
+  function finish(S, aborted) {
+    clearTick(); onEnter = null;
+    const ms = S.cfg.speed ? S.activeMs + S.penalty : ZG.now() - S.t0;
+    const r1 = rating();
+    const nb = [];
+    const award = (id) => { if (ZG.progress.award(P, id)) nb.push(id); };
+    if (S.total) award("first");
+    if (S.best >= 10) award("streak10");
+    const sm = ZG.progress.summary(G, P);
+    if (sm.master >= 10) award("master10");
+    if (sm.total && sm.master === sm.total) award("masterAll");
+    const seen = uniq(S.log.map((x) => x.k));
+    const up = seen.filter((k) => lvl(k) > (S.lv0[k] || 0));
+    let kicker = modeTitle(S.mode), title = ZG.t("Раунд завершено"), sub = "", extra = "", kind = "session", bestMs;
+    const acc = S.total ? S.right / S.total : 0;
+    let endSnd = S.total ? (acc >= 0.75 ? "test_complete_high" : "test_complete_retry") : "";
+
+    if (S.cfg.boss) {
+      const win = S.hp <= 0;
+      title = win ? ZG.gt("Ти переміг боса!", "Ти перемогла боса!", "Боса переможено!") : aborted ? ZG.t("Бій перервано") : ZG.t("Бос вистояв");
+      sub = win ? ZG.t("Найважчі картки теми здались. Життів лишилось: {0}", S.lives) : ZG.t("Повтори втікачів і повертайся: боса перемагає той, хто знає.");
+      if (win) { award("boss"); kind = "boss"; endSnd = "boss_defeated"; }
+    } else if (S.cfg.iron) {
+      const clean = !S.dead && !aborted && S.right === S.queue.length;
+      title = clean ? ZG.gt("Залізо! Ти не помилився жодного разу", "Залізо! Ти не помилилась жодного разу", "Залізо! Жодної помилки") : ZG.t("Залізний режим перервано");
+      sub = clean ? ZG.t("Уся колода чисто. Це рідкісне досягнення.") : ZG.t("Пройдено {0} з {1} без помилок.", S.right, S.queue.length);
+      if (clean) { award("iron"); P.best.iron = 1; }
+    } else if (S.cfg.speed) {
+      const fin = !aborted && S.i >= S.queue.length;
+      const valid = fin && acc >= 0.8;
+      const prev = P.best.speed;
+      title = fin ? ZG.t("Фініш: {0}", fmtMs(ms)) : ZG.t("Забіг перервано");
+      if (valid && (!prev || ms < prev)) { P.best.speed = ms; bestMs = ms; endSnd = "speedrun_pb"; sub = prev ? ZG.t("Новий рекорд! Привид був {0}", fmtMs(prev)) : ZG.t("Перший рекорд. Тепер це твій привид."); }
+      else if (fin && !valid) sub = ZG.t("Рекорд рахується, якщо правильно хоча б 80%. Зараз {0}%.", Math.round(acc * 100));
+      else if (fin) sub = ZG.t("Привид: {0}. Різниця {1}", fmtMs(prev), "+" + fmtMs(ms - prev));
+      if (valid) award("speed");
+      bestMs = bestMs || P.best.speed;
+      extra = `<div class="s-bigtime">${E(fmtMs(ms))}</div>${S.penalty ? `<div class="bad">${E(ZG.t("Штрафи: +{0} с", S.penalty / 1000))}</div>` : ""}`;
+    } else if (S.mode === "runaways") {
+      const caught = seen.filter((k) => S.lastOk[k]).length;
+      title = caught === seen.length && seen.length ? ZG.gt("Ти спіймав усіх утікачів!", "Ти спіймала усіх утікачів!", "Усіх утікачів спіймано!") : ZG.gt("Спіймав {0} з {1}", "Спіймала {0} з {1}", "Спіймано {0} з {1}", caught, seen.length);
+      sub = ZG.t("Повтори спійманих через день-два — тоді вони точно твої.");
+      if (caught === seen.length && seen.length && !aborted) award("runaways");
+    } else if (S.mode === "challenge" && S.cfg.chal) {
+      const c = S.cfg.chal, mine = S.total ? S.right / S.total : 0, theirs = c.total ? c.right / c.total : 0;
+      const win = mine > theirs || (mine === theirs && ms < c.ms);
+      title = win ? ZG.gt("Ти виграв виклик!", "Ти виграла виклик!", "Виклик виграно!") : ZG.t("Цього разу {0} сильніше", c.n);
+      if (win) endSnd = "challenge_won";
+      sub = ZG.t("Ти: {0}/{1} за {2} · {3}: {4}/{5} за {6}", S.right, S.total, fmtMs(ms), c.n, c.right, c.total, fmtMs(c.ms));
+      bestMs = ms;
+    } else if (S.mode === "revenge") {
+      title = ZG.t("Реванш: раунд завершено");
+      sub = ZG.t("Картка зараховується, коли дійде до «Пам'ятаю». Повертайся завтра.");
+    } else if (S.mode === "train") {
+      title = acc >= 1 ? ZG.gt("Ідеально! Ти крутий!", "Ідеально! Ти крута!", "Ідеальний раунд!") : acc >= 0.9 ? ZG.t("Майже ідеально") : acc >= 0.6 ? ZG.t("Раунд завершено") : ZG.t("Важкий раунд — так і росте навичка");
+    }
+    let revDone = false;
+    if (P.revenge && !P.revenge.done && P.revenge.keys && P.revenge.keys.length) {
+      const ks = P.revenge.keys.filter((k) => BY[k]);
+      if (ks.length && ks.every((k) => lvl(k) >= 3)) { P.revenge.done = ZG.now(); award("revenge"); revDone = true; kind = "revenge"; }
+    }
+
+    let simCtx = null, simHtml = "";
+    if (S.cfg.sim) {
+      const pct = acc, pred = ZG.pctToGrade(pct, G.cc);
+      const rec = { ts: ZG.now(), ex: S.cfg.ex, pred, predPct: Math.round(pct * 1000) / 1000, total: S.total, right: S.right, wrong: uniq(S.wrong) };
+      P.sims.push(rec);
+      if (P.sims.length > 50) P.sims.splice(0, P.sims.length - 50);
+      simCtx = { pred, real: null, ex: S.cfg.ex };
+      kind = "sim";
+      kicker = ZG.t("Симулятор контрольної") + " · " + examName(S.cfg.ex);
+      title = ZG.t("Контрольну здано");
+      sub = ZG.t("{0}% правильних", Math.round(pct * 100));
+      simHtml = `<div class="s-grade"><small>${E(ZG.t("Прогноз оцінки"))}</small><b>${E(gl(pred))}</b><span class="mute">${E(ZG.t("шкала {0}", country().scale))}</span></div>
+        <p class="s-micro">${E(ZG.t("Після справжньої контрольної введи оцінку в хабі — порівняємо прогноз і реальність."))}</p>`;
+    } else if (nb.length && kind === "session") {
+      const notFirst = nb.filter((x) => x !== "first");
+      if (notFirst.length) kind = "badge";
+    }
+
+    P.sessions.push({ ts: ZG.now(), mode: S.mode, right: S.right, total: S.total, ms: Math.round(ms), dRating: r1 - S.r0 });
+    if (P.sessions.length > 200) P.sessions.splice(0, P.sessions.length - 200);
+    save();
+
+    const wrongList = S.cfg.sim ? S.log.filter((x) => !x.ok) : uniq(S.wrong).map((k) => ({ k, given: "", dir: 0 }));
+    const wrongHtml = wrongList.length ? `<div class="panel s-review"><div class="s-kicker">${E(ZG.t("Розбір помилок"))}</div>
+      ${wrongList.map((x) => {
+        const p = BY[x.k];
+        return `<div class="s-rv"><div class="s-rvq">${ZG.fmt(p[0])}</div><div class="s-rva"><b>${fmtAlts(splitAlts(p[1]))}</b>${x.given ? ` <span class="mute">· ${E(ZG.t("твоя"))}: <s>${E(x.given)}</s></span>` : ""}</div>${explHtml(p[2])}</div>`;
+      }).join("")}</div>` : "";
+
+    renderEnd({
+      mode: S.mode, kicker, title, sub, right: S.right, total: S.total, r0: S.r0, r1, up, nb, wrongHtml,
+      extra: extra + simHtml, snd: aborted ? "" : endSnd,
+      again: () => (S.mode === "sim" ? simSetup() : startMode(S.mode)),
+      ctx: { kind, right: S.right, total: S.total, dRating: r1 - S.r0, sim: simCtx, badge: kind === "badge" || kind === "boss" || kind === "revenge" ? nb.filter((x) => x !== "first")[0] : undefined, bestMs },
+      revDone,
+    });
+  }
+
+  function renderEnd(R) {
+    onEnter = null; clearTick();
+    const lg0 = ZG.league(R.r0), lg1 = ZG.league(R.r1), d = R.r1 - R.r0, L = LV();
+    const leagueUp = lg1.min > lg0.min;
+    app().innerHTML = `<div class="s-end">
+      <div class="panel s-endhead">
+        <div class="s-kicker">${E(R.kicker)}</div>
+        <h1>${E(R.title)}</h1>
+        ${R.sub ? `<p class="mute">${E(R.sub)}</p>` : ""}
+        <div class="s-score"><b>${R.right}</b><span>/${R.total}</span></div>
+        ${R.extra || ""}
+        <div class="s-rd">
+          <span class="s-rdl">${E(ZG.t("Рейтинг"))}</span>
+          <span class="s-r0">${R.r0}</span><i class="s-arrow" aria-hidden="true"></i><span class="s-r1">${R.r1}</span>
+          <span class="s-dd ${d >= 0 ? "ok" : "bad"}">${d >= 0 ? "+" : ""}${d}</span>
+          ${leagueChip(lg1)}
+        </div>
+        ${R.mode !== "sim" && R.mode !== "eq" ? "" : ""}
+      </div>
+      ${R.nb.length ? `<div class="panel s-newb"><div class="s-kicker">${E(ZG.t("Нові бейджі"))}</div><div class="s-bgrid">${R.nb.map((id) => { const b = badgeInfo(id); return `<div class="s-badge got new"><span class="s-medal"></span><b>${E(b.name)}</b><small>${E(b.desc)}${b.rare ? " · " + E(b.rare) : ""}</small></div>`; }).join("")}</div></div>` : ""}
+      ${R.up.length ? `<div class="panel s-ups"><div class="s-kicker">${E(ZG.t("Рівень виріс: {0}", R.up.length))}</div>${R.up.map((k) => `<div class="s-up"><span>${ZG.fmt(BY[k][0])}</span><span class="s-lvl l${lvl(k)}">${E(L[lvl(k)])}</span></div>`).join("")}</div>` : ""}
+      ${R.wrongHtml || ""}
+      <div class="row s-endbtns"><button class="btn s-big" id="s-again">${E(ZG.t("Ще раунд"))}</button><button class="btn ghost" id="s-hub">${E(ZG.t("До хабу"))}</button></div>
+      <div id="s-cards"></div>
+    </div>`;
+    ZG.$("#s-again").onclick = R.again;
+    ZG.$("#s-hub").onclick = hub;
+    onEnter = R.again;
+    /* банери: ліга, потім бейдж */
+    const queue = [];
+    if (leagueUp) queue.push([ZG.t("Нова ліга!"), leagueName(lg1.name), "league_up"]);
+    R.nb.forEach((id) => queue.push([ZG.t("Новий бейдж"), badgeInfo(id).name, "level_up"]));
+    bannerT.forEach(clearTimeout);
+    if (R.snd) snd(R.snd);
+    const b0 = R.snd ? 700 : 0;
+    bannerT = queue.slice(0, 3).map((b, i) => setTimeout(() => { ZG.banner(b[0], b[1]); if (b[2]) snd(b[2]); }, b0 + i * 2300));
+    if (R.total) ZG.haptic(R.right / R.total >= 0.6 ? "success" : "error");
+    /* блок «поділитися» */
+    const el = ZG.$("#s-cards");
+    el.addEventListener("click", (e) => { if (e.target.closest && e.target.closest('[data-k="dare"],[data-k="cp"]')) snd("challenge_sent"); });
+    let mounted = false;
+    if (ZG.cards && typeof ZG.cards.mount === "function") {
+      try { ZG.cards.mount(el, G, P, R.ctx); mounted = true; } catch (e) { if (window.console) console.error(e); }
+    }
+    if (!mounted) shareFallback(el, R);
+  }
+
+  function shareFallback(el, R) {
+    const text = ZG.t("«{0}»: {1}/{2}, рейтинг {3} ({4}).", G.t, R.right, R.total, R.r1, leagueName(ZG.league(R.r1).name));
+    el.innerHTML = `<div class="panel s-sharefb"><div class="s-kicker">${E(ZG.t("Поділитися"))}</div>
+      <p class="mute">${E(ZG.t("Надішли результат батькам або вчителю — код звіту вже всередині."))}</p>
+      <button class="btn alt wide" id="s-share">${E(ZG.t("Поділитися результатом"))}</button></div>`;
+    ZG.$("#s-share").onclick = () => ZG.share(text + "\n" + ZG.report.code(ZG.report.make(G, P)));
+  }
+
+  /* ---------- РІВНЯННЯ ---------- */
+  function eqStart() {
+    clearBanners();
+    const Q = { order: ZG.shuf(G.e.map((e, i) => i)), i: 0, right: 0, t0: ZG.now(), r0: rating(), peeked: false, solved: false, tries: 0 };
+    renderEq(Q);
+  }
+  const eqKey = (eq) => ZG.hash(eq[0].join("+") + "=" + eq[1].join("+"));
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+  function renderEq(Q) {
+    onEnter = null; clearTick();
+    if (Q.i >= Q.order.length) return eqEnd(Q);
+    const eq = G.e[Q.order[Q.i]], Lh = eq[0], Rh = eq[1], sp = Lh.concat(Rh);
+    Q.peeked = false; Q.solved = false; Q.tries = 0;
+    const field = (f, i) => `<span class="s-sp"><input class="s-co" data-i="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="1" autocomplete="off" aria-label="${E(ZG.t("Коефіцієнт для {0}", f))}"><b>${ZG.fmt(f)}</b></span>`;
+    const side = (arr, off) => arr.map((f, j) => field(f, off + j)).join('<span class="s-plus">+</span>');
+    app().innerHTML = `<div class="s-play s-m-eq">
+      <div class="s-topbar"><button class="btn ghost sm" id="s-exit">${E(ZG.t("Вийти"))}</button><span class="s-modename">${E(ZG.t("Рівняння"))}</span></div>
+      <div class="s-hud"><div class="bar s-prog"><i style="width:${Math.round((Q.i / Q.order.length) * 100)}%"></i></div>
+        <div class="s-hudrow"><span class="s-count">${E(ZG.t("{0}/{1}", Q.i + 1, Q.order.length))}</span></div></div>
+      <div class="panel s-card s-eqcard" id="s-card">
+        <div class="s-from"><span>${E(ZG.t("Розстав коефіцієнти"))}</span></div>
+        <div class="s-eq">${side(Lh, 0)}<span class="s-to" aria-label="→"></span>${side(Rh, Lh.length)}</div>
+        <div class="s-atoms" id="s-atoms"></div>
+        <div class="s-fb" id="s-fb" aria-live="polite"></div>
+        <div class="s-actions" id="s-act"><button class="btn" id="s-check">${E(ZG.t("Перевірити"))}</button><button class="btn ghost" id="s-peek">${E(ZG.t("Відповідь"))}</button></div>
+      </div>
+      <p class="s-micro">${E(ZG.t("Порожнє поле = 1. Атомів кожного елемента зліва і справа має бути порівну."))}</p>
+    </div>`;
+    const ins = ZG.$$(".s-co");
+    const coef = () => ins.map((x) => { const v = x.value.trim(); return v === "" ? 1 : parseInt(v, 10); });
+    const count = () => {
+      const c = coef(), els = {}, order = [];
+      sp.forEach((f, i) => {
+        const a = ZG.atoms(f);
+        Object.keys(a).forEach((e) => { if (!els[e]) { els[e] = [0, 0]; order.push(e); } els[e][i < Lh.length ? 0 : 1] += a[e] * (isNaN(c[i]) ? 0 : c[i]); });
+      });
+      return { c, els, order };
+    };
+    const draw = () => {
+      const { els, order } = count();
+      ZG.$("#s-atoms").innerHTML = order.map((e) => `<span class="s-atom ${els[e][0] === els[e][1] ? "ok" : "no"}"><b>${E(e)}</b><span>${els[e][0]}</span><i>|</i><span>${els[e][1]}</span></span>`).join("");
+    };
+    ins.forEach((x) => (x.oninput = () => { x.value = x.value.replace(/\D/g, "").slice(0, 2); draw(); }));
+    draw();
+    if (ZG.touched) { try { ins[0].focus({ preventScroll: true }); } catch (e) {} }
+    const next = () => { Q.i++; renderEq(Q); };
+    const doneUi = (msg, cls) => {
+      ZG.$("#s-fb").innerHTML = `<div class="s-fbt ${cls}">${E(msg)}</div>`;
+      ins.forEach((x) => (x.readOnly = true));
+      ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(Q.i + 1 >= Q.order.length ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
+      ZG.$("#s-next").onclick = () => { snd("ui_click"); next(); }; onEnter = next;
+    };
+    const check = () => {
+      if (Q.solved) return;
+      const { c, els, order } = count();
+      if (c.some((x) => isNaN(x) || x < 1)) { snd("ui_click"); ZG.$("#s-fb").innerHTML = `<div class="s-fbt bad">${E(ZG.t("Коефіцієнти — цілі числа від 1"))}</div>`; return; }
+      const bad = order.filter((e) => els[e][0] !== els[e][1]);
+      Q.tries++;
+      if (bad.length) {
+        const card = ZG.$("#s-card"); card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+        ZG.haptic("error"); snd("answer_wrong");
+        ZG.$("#s-fb").innerHTML = `<div class="s-fbt bad">${E(ZG.t("Ще не зрівняно: {0}", bad.join(", ")))}</div>`;
+        return;
+      }
+      const g = c.reduce((a, b) => gcd(a, b));
+      if (g > 1) { snd("ui_click"); ZG.$("#s-fb").innerHTML = `<div class="s-fbt">${E(ZG.t("Зрівняно! Але всі числа можна поділити на {0} — зроби їх меншими", g))}</div>`; return; }
+      Q.solved = true;
+      if (!Q.peeked) {
+        Q.right++;
+        const key = eqKey(eq);
+        if (!P.eq.solved.includes(key)) P.eq.solved.push(key);
+        save();
+        ZG.haptic("success"); snd("equation_balanced");
+        doneUi(Q.tries === 1 ? ZG.t("З першої спроби!") : praise(), "ok");
+      } else doneUi(ZG.t("Зрівняно з підказкою — без нагороди"), "");
+    };
+    ZG.$("#s-check").onclick = check;
+    onEnter = check;
+    ZG.$("#s-peek").onclick = () => {
+      const sol = ZG.solveEq(Lh, Rh);
+      if (!sol) return;
+      Q.peeked = true;
+      ins.forEach((x, i) => (x.value = String(sol[i])));
+      draw();
+      Q.solved = true;
+      doneUi(ZG.t("Підглянуто — без нагороди. Розбери, чому саме так."), "");
+    };
+    ZG.$("#s-exit").onclick = () => (Q.i ? eqEnd(Q, true) : hub());
+  }
+  function eqEnd(Q, aborted) {
+    const total = aborted ? Q.i : Q.order.length;
+    const nb = [];
+    if (total && ZG.progress.award(P, "first")) nb.push("first");
+    const ms = ZG.now() - Q.t0;
+    P.sessions.push({ ts: ZG.now(), mode: "eq", right: Q.right, total, ms, dRating: 0 });
+    save();
+    renderEnd({
+      mode: "eq", kicker: ZG.t("Рівняння"), title: Q.right === total && total ? ZG.t("Усі рівняння зрівняно!") : ZG.t("Рівняння пройдено"),
+      sub: ZG.t("Розв'язано без підказки: {0} з {1}. Усього в колекції: {2}", Q.right, total, P.eq.solved.length),
+      right: Q.right, total, r0: Q.r0, r1: rating(), up: [], nb, wrongHtml: "", again: eqStart,
+      snd: aborted || !total ? "" : Q.right / total >= 0.75 ? "test_complete_high" : "test_complete_retry",
+      ctx: { kind: "session", right: Q.right, total, dRating: 0 },
+    });
+  }
+})();
