@@ -306,3 +306,24 @@ body[data-theme=kids] .s-expl .s-more,body[data-theme=anime] .s-expl .s-more,bod
 .s-hear{flex:none;width:56px;border-radius:16px;border:1px solid var(--line);background:var(--deep);cursor:pointer;position:relative}
 .s-hear::before{content:"";position:absolute;left:16px;top:50%;width:10px;height:14px;transform:translateY(-50%);background:var(--accent);clip-path:polygon(0 30%,40% 30%,100% 0,100% 100%,40% 70%,0 70%)}
 .s-hear::after{content:"";position:absolute;left:30px;top:50%;width:10px;height:18px;transform:translateY(-50%);border:3px solid var(--accent);border-left:0;border-top-color:transparent;border-bottom-color:transparent;border-radius:0 50% 50% 0}
+
+/* ===== поле відповіді й екранна клавіатура ===== */
+.s-ask{display:block}
+label.s-ask{cursor:text}
+.s-in{border-color:var(--accent);background:var(--deep);caret-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.s-in::placeholder{color:var(--mute);font-size:16px;font-weight:500;opacity:.85}
+.s-in:focus::placeholder{opacity:.45}
+.s-in[readonly]{box-shadow:none;border-color:var(--line)}
+/* body.zg-kb — у фокусі поле гри, відкрита клавіатура: стискаємо все над полем, щоб поле й кнопки вмістилися */
+body.zg-kb .topbar,body.zg-kb .legal-foot,body.zg-kb .s-micro{display:none}
+body.zg-kb .wrap{padding-top:6px;padding-bottom:16px}
+body.zg-kb .s-topbar{margin-bottom:4px}
+body.zg-kb .s-hud{margin-bottom:4px}
+body.zg-kb .s-hudrow{margin-top:4px;min-height:0}
+body.zg-kb .s-timer{font-size:22px}
+body.zg-kb .s-flashbox{min-height:0;margin-bottom:2px}
+body.zg-kb .s-card{padding:12px 12px 14px}
+body.zg-kb .s-prompt{font-size:clamp(20px,6vw,30px);margin:8px 0 4px}
+body.zg-kb .s-ask{margin-bottom:8px}
+body.zg-kb .s-in{min-height:50px}
+body.zg-kb .s-actions{margin-top:10px}
