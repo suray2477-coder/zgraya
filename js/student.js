@@ -245,6 +245,7 @@
   }
 
   function hub() {
+    ZG.fbCtx = { mode: "hub", gid: G.id, title: G.t, ag: G.ag, card: null };
     onEnter = null; clearTick(); clearBanners(); setTop();
     ZG.setTheme(ZG.themeFor(G));
     const s = ZG.progress.summary(G, P);
@@ -695,10 +696,15 @@
       const canRev = lvl(it.k) >= 1 && String(p[0]).length <= (choice ? 60 : 24) && !/[?]/.test(p[0]) && splitAlts(p[1]).length === 1;
       it.dir = canRev && Math.random() < 0.4 ? 1 : 0;
     }
-    const v = itemView(it);
+    let v = itemView(it);
+    /* відповідь-емодзі (🎸) надрукувати не можна: перевертаємо картку назад або даємо вибір */
+    const emoAns = (x) => x.alts.length > 0 && x.alts.every((a) => ZG.emojiOnly(a));
+    if (!choice && emoAns(v) && it.dir === 1 && !ZG.emojiOnly(BY[it.k][1])) { it.dir = 0; v = itemView(it); }
+    if (!choice && emoAns(v)) choice = true;
     let opts = choice ? options(it, v) : null;
     if (choice && opts.length < 2 && G.ag !== "k") { choice = false; opts = null; }
     S.cur = { it, v, choice, opts, done: false };
+    { const p = BY[it.k]; ZG.fbCtx = { mode: S.mode, gid: G.id, title: G.t, ag: G.ag, card: { q: p[0], a: p[1], e: p[2] || "", dir: it.dir, prompt: v.prompt, alts: v.alts, choice, opts, lvl: lvl(it.k) } }; }
     const kid = G.ag === "k";
     const l = lvl(it.k), L = LV();
     const fl = S.flash; S.flash = null;
@@ -777,6 +783,7 @@
     if (!c || c.done) return;
     const idk = given == null;
     const res = idk ? "no" : judge(given, c.v.alts);
+    if (ZG.fbCtx && ZG.fbCtx.card && res !== "empty") Object.assign(ZG.fbCtx.card, { given: idk ? null : String(given).slice(0, 300), res });
     if (res === "empty") {
       snd("ui_click");
       const inp = ZG.$("#s-in");
@@ -844,8 +851,10 @@
           <div class="s-fbt ok">${E(ZG.t("Зараховано! Але є описка"))}</div>
           <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts[0]).trim()}">${E(c.v.alts[0])}</b></div>
           <div class="s-your">${E(ZG.gt("Ти написав", "Ти написала", "Твоя відповідь"))}: <s>${E(given)}</s></div>
+          ${G.ag !== "k" && ZG.feedback ? `<button type="button" class="s-fbq" id="s-fbq">⚑ ${E(ZG.t("Тут помилка? Повідом нам"))}</button>` : ""}
         </div>`;
         ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(ZG.t("Далі"))}</button>`;
+        { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
         const nx = () => { snd("ui_click"); S.i++; renderQ(S); };
         ZG.$("#s-next").onclick = nx; onEnter = nx;
         return;
@@ -874,11 +883,13 @@
       <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts.join(" ")).trim()}">${fmtAlts(c.v.alts)}</b></div>
       ${!idk && !c.choice ? `<div class="s-your">${E(ZG.gt("Ти написав", "Ти написала", "Твоя відповідь"))}: <s>${E(given)}</s></div>` : ""}
       ${explHtml(c.v.expl)}
+      ${G.ag !== "k" && ZG.feedback ? `<button type="button" class="s-fbq" id="s-fbq">⚑ ${E(ZG.t("Тут помилка? Повідом нам"))}</button>` : ""}
       ${S.cfg.speed ? `<div class="bad s-pen">${E(ZG.t("Штраф +5 с"))}</div>` : ""}
       ${S.cfg.boss ? `<div class="bad">${E(S.lives > 0 ? ZG.t("Бос влучив. Життів: {0}", S.lives) : ZG.t("Життя скінчились"))}</div>` : ""}
       ${requeued && !S.cfg.boss ? `<div class="mute s-back">${E(ZG.t("Ця картка повернеться пізніше"))}</div>` : ""}
     </div>`;
     ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
+    { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
     const nx = () => { snd("ui_click"); S.i++; renderQ(S); };
     ZG.$("#s-next").onclick = nx;
     onEnter = nx;

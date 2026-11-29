@@ -139,8 +139,9 @@
     let f = ZG.$(".legal-foot");
     if (!f) { f = document.createElement("footer"); f.className = "legal-foot"; document.body.appendChild(f); }
     const t = T();
-    f.innerHTML = `<a href="#legal" id="lf-l">${t.foot}</a> · <a href="#pro">${t.pricing}</a>`;
+    f.innerHTML = `<a href="#legal" id="lf-l">${t.foot}</a> · <a href="#pro">${t.pricing}</a>${ZG.feedback ? ` · <a href="#" id="lf-fb">⚑ ${ZG.esc(ZG.t("Повідомити про помилку"))}</a>` : ""}`;
     ZG.$("#lf-l").onclick = (e) => { e.preventDefault(); ZG.go("legal"); };
+    const fb = ZG.$("#lf-fb"); if (fb) fb.onclick = (e) => { e.preventDefault(); ZG.feedback.open(); };
   }
   ZG.renderFoot = renderFoot;
   const start = ZG.start;
