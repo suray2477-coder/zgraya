@@ -296,6 +296,58 @@
     });
     return xlsxLoading;
   }
+  /* ---------- Word (.docx) і OpenDocument (.odt): zip без бібліотек ---------- */
+  async function unzipEntry(buf, want) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer);
+    let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error("zip");
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+    for (let k = 0; k < n; k++) {
+      const method = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + el + cl;
+      if (name !== want) continue;
+      const lnl = dv.getUint16(off + 26, true), lel = dv.getUint16(off + 28, true);
+      const data = u8.subarray(off + 30 + lnl + lel, off + 30 + lnl + lel + csz);
+      if (method === 0) return new TextDecoder().decode(data);
+      if (typeof DecompressionStream === "undefined") throw new Error("old");
+      return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    }
+    return "";
+  }
+  /** Текст документа: абзаци — рядками, таблиці — рядками з табуляцією між клітинками (як таблиця «питання ; відповідь»). */
+  function docXmlToText(xml, odt) {
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const P = odt ? ["p", "h"] : ["p"], TR = odt ? "table-row" : "tr", TC = odt ? "table-cell" : "tc";
+    const ln = (el) => el.localName;
+    const textOf = (node) => {
+      let t = "";
+      node.childNodes.forEach((c) => {
+        if (c.nodeType === 3) { if (odt) t += c.nodeValue; return; }
+        if (c.nodeType !== 1) return;
+        const n = ln(c);
+        if (!odt && n === "t") t += c.textContent;
+        else if (n === "tab") t += " ";
+        else if (n === "br" || n === "line-break") t += " ";
+        else if (odt && n === "s") t += " ";
+        else t += textOf(c);
+      });
+      return t;
+    };
+    const out = [];
+    const walk = (node) => {
+      node.childNodes.forEach((c) => {
+        if (c.nodeType !== 1) return;
+        const n = ln(c);
+        if (n === TR) {
+          const cells = [...c.childNodes].filter((x) => x.nodeType === 1 && ln(x) === TC).map((x) => textOf(x).replace(/\s+/g, " ").trim());
+          if (cells.some(Boolean)) out.push(cells.join("\t"));
+        } else if (P.indexOf(n) >= 0) { const t = textOf(c).replace(/[ \u00a0]+/g, " ").trim(); if (t) out.push(t); }
+        else walk(c);
+      });
+    };
+    walk(doc.documentElement);
+    return out.join("\n");
+  }
   async function readMaterialFile(file) {
     const ext = (String(file.name).split(".").pop() || "").toLowerCase();
     if (file.size > 5 * 1024 * 1024) throw new Error(ZG.t("Файл завеликий (більше 5 МБ)."));
@@ -306,7 +358,15 @@
       const ws = wb.Sheets[wb.SheetNames[0]];
       return rowsToMaterial(X.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: "", raw: false }));
     }
-    if (["txt", "csv", "tsv", "text"].indexOf(ext) < 0) throw new Error(ZG.t("Цей тип файлу не підходить. Підходять: .txt, .csv, .tsv, .xlsx"));
+    if (ext === "docx" || ext === "odt") {
+      let xml = "";
+      try { xml = await unzipEntry(await file.arrayBuffer(), ext === "odt" ? "content.xml" : "word/document.xml"); } catch (e) { throw new Error(ZG.t("Не вдалося прочитати документ. Збережи його ще раз як .docx або скопіюй текст у поле «Матеріал».")); }
+      const text = docXmlToText(xml, ext === "odt");
+      if (!text.trim()) throw new Error(ZG.t("У документі не знайшлося тексту."));
+      return Object.assign(textToMaterial(text, "txt"), { doc: true });
+    }
+    if (ext === "doc" || ext === "rtf" || ext === "pdf") throw new Error(ZG.t("Цей формат поки не читається. Збережи документ як .docx (у Word: Файл → Зберегти як → Документ Word) або скопіюй текст у поле «Матеріал»."));
+    if (["txt", "csv", "tsv", "text"].indexOf(ext) < 0) throw new Error(ZG.t("Цей тип файлу не підходить. Підходять: .txt, .csv, .tsv, .xlsx, .docx"));
     return textToMaterial(decodeText(await file.arrayBuffer()), ext);
   }
 
@@ -408,10 +468,10 @@
       <h2>${E(ZG.t("Зробити гру"))}</h2>
       <div class="mk-grid">
         <button type="button" class="mk-tile" id="mk-sheet"><span class="ic ic-sheet" aria-hidden="true"></span><b>${E(ZG.t("З аркуша"))}</b><small>${E(ZG.t("фото або текст"))}</small></button>
-        <label class="mk-tile" for="mk-file" id="mk-filel"><span class="ic ic-file" aria-hidden="true"></span><b>${E(ZG.t("З файлу"))}</b><small>.txt .csv .xlsx</small></label>
+        <label class="mk-tile" for="mk-file" id="mk-filel"><span class="ic ic-file" aria-hidden="true"></span><b>${E(ZG.t("З файлу"))}</b><small>.docx .xlsx .txt .csv</small></label>
         <button type="button" class="mk-tile" id="mk-link" aria-expanded="${ui.linkOpen}"><span class="ic ic-link" aria-hidden="true"></span><b>${E(ZG.t("За посиланням / кодом"))}</b><small>${E(ZG.t("від друга чи вчителя"))}</small></button>
       </div>
-      <input type="file" id="mk-file" class="vh" accept=".txt,.csv,.tsv,.xlsx,text/plain,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <input type="file" id="mk-file" class="vh" accept=".txt,.csv,.tsv,.xlsx,.docx,.odt,.doc,text/plain,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/msword">
       <p class="mk-busy mute small" id="mk-busy" aria-live="polite"></p>
       <div class="mk-open" id="mk-open"${ui.linkOpen ? "" : " hidden"}>
         <div class="open-row"><input id="h-link" placeholder="${E(ZG.t("Встав посилання або код"))}" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" aria-label="${E(ZG.t("Посилання на гру"))}">
@@ -419,7 +479,7 @@
       </div></section>`;
   }
   function bindMake() {
-    $("#mk-sheet").onclick = () => nav("create");
+    $("#mk-sheet").onclick = () => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.src) { delete s0.src; delete s0.srcName; ZG.store.set("zg2:creator", s0); } nav("create"); };
     $("#mk-link").onclick = () => {
       ui.linkOpen = !ui.linkOpen;
       $("#mk-open").hidden = !ui.linkOpen; $("#mk-link").setAttribute("aria-expanded", String(ui.linkOpen));
@@ -440,9 +500,19 @@
       try {
         const m = await readMaterialFile(f);
         const r = ZG.parseMaterial(m.text);
-        if (!m.text || (!r.pairs.length && !r.eqs.length)) throw new Error(ZG.t("У файлі не знайшлося рядків «питання ; відповідь». Потрібні хоча б дві колонки."));
         const name = String(f.name).replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 60);
-        const st = Object.assign(ZG.store.get("zg2:creator", {}), { text: m.text, t: name, cs: null });
+        const isTask = m.doc ? !/[\t;]/.test(m.text) : r.pairs.length + r.eqs.length < 2; /* Word без таблиці — це завдання/конспект, а не картки */
+        if (m.text && isTask && m.text.length > 30) {
+          /* документ із завданням/конспектом, а не готові картки → текст іде в запит для AI */
+          const st0 = Object.assign(ZG.store.get("zg2:creator", {}), { text: "", t: name, cs: null, src: m.text.slice(0, 15000), srcName: f.name, made: 0 });
+          ZG.store.set("zg2:creator", st0); ZG.store.set("zg2:creator:v3", 1); /* інакше конструктор очистить поля як «після створеної гри» */
+          busy.textContent = ""; nav("create");
+          setTimeout(() => ZG.toast(ZG.t("Текст із файлу додано в запит для AI — скопіюй його й встав у AI-чат")), 150);
+          fi.value = ""; return;
+        }
+        if (!m.text || (!r.pairs.length && !r.eqs.length)) throw new Error(ZG.t("У файлі не знайшлося рядків «питання ; відповідь». Потрібні хоча б дві колонки."));
+        const st = Object.assign(ZG.store.get("zg2:creator", {}), { text: m.text, t: name, cs: null, made: 0 });
+        ZG.store.set("zg2:creator:v3", 1);
         if (m.q) st.q = m.q.slice(0, 24); if (m.a) st.a = m.a.slice(0, 24);
         ZG.store.set("zg2:creator", st);
         busy.textContent = "";
@@ -756,11 +826,18 @@
     const makePrompt = () => buildMaterialPrompt({
       age: ZG.t(ZG.AGES[st.ag] || ZG.AGES.m), taskLang: (st.tl || "").trim() || defTaskLang(st.cc),
       explLang: ZG.lang === "custom" ? ZG.customPack().name || ZG.LANGS.uk : ZG.LANGS[ZG.lang] || ZG.LANGS.uk,
-      pc: st.pc, pd: st.pd, pt: st.pt, pi: piOf(st), material: "",
+      pc: st.pc, pd: st.pd, pt: st.pt, pi: piOf(st), material: st.src || "",
     });
     const refreshPrompt = () => { if (!$("#cr-aiout").hidden) $("#cr-prompt").value = makePrompt(); };
 
     fillForm(); renderParse();
+    if (st.src) setTimeout(() => {
+      const b = $("#cr-ai"); if (!b) return;
+      b.click();
+      const box = $("#cr-aiout"); if (box && !$("#cr-srcnote")) box.insertAdjacentHTML("afterbegin", `<p class="mute small" id="cr-srcnote">📄 ${E(ZG.t("Текст із файлу «{0}» уже в запиті. Скопіюй запит, встав в AI-чат, а відповідь AI — у поле «Матеріал».", st.srcName || ""))} <button type="button" class="linkbtn" id="cr-srcx">${E(ZG.t("Прибрати текст файлу"))}</button></p>`);
+      const x = $("#cr-srcx"); if (x) x.onclick = () => { delete st.src; delete st.srcName; save(); const n = $("#cr-srcnote"); if (n) n.remove(); refreshPrompt(); };
+      b.scrollIntoView({ block: "center" });
+    }, 120);
 
     let tmr = 0;
     ta.oninput = () => { st.text = ta.value; clearTimeout(tmr); tmr = setTimeout(() => { save(); renderParse(); }, 150); };
@@ -789,7 +866,7 @@
       try { out.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
     };
     $("#cr-pcopy").onclick = () => ZG.copy($("#cr-prompt").value);
-    $("#cr-go").onclick = () => create(st);
+    $("#cr-go").onclick = () => { if (st.src) { delete st.src; delete st.srcName; save(); } create(st); };
   });
 
   function buildGame(st, parsed, cs) {
