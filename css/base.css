@@ -141,3 +141,20 @@ body[data-theme=forest] .seg button[aria-pressed=true],body[data-theme=ocean] .s
 .sw-ocean{background:radial-gradient(circle at 30% 60%,#fff 0 4px,transparent 5px),radial-gradient(circle at 60% 40%,#fff 0 3px,transparent 4px),linear-gradient(#a9e3ff,#1fa3e0)}
 .sw-dino{background:radial-gradient(30px 18px at 70% 100%,#7cb342 98%,transparent),linear-gradient(#ffe7a3,#f3f0d9)}
 .sw-candy{background:repeating-linear-gradient(45deg,#ff5fa8 0 8px,#fff 8px 16px)}
+
+/* 29.11: повідомити про помилку */
+.fb-ov{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom));overflow:auto}
+@media (min-width:600px){.fb-ov{align-items:center}}
+.fb-box{width:100%;max-width:520px;margin:0;max-height:calc(100dvh - 24px);overflow:auto}
+.fb-box h2{margin:0 0 8px;font-size:1.1rem}
+.fb-card{font-size:.92rem;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;word-break:break-word}
+.fb-card small{color:var(--mute)}
+.fb-cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.fb-cat{font:inherit;font-size:.88rem;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.fb-cat[aria-checked=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:700}
+.fb-l{display:block;font-size:.9rem;color:var(--mute);margin:4px 0}
+#fb-t{width:100%;min-height:0;height:84px;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);resize:vertical}
+.fb-ck{margin:8px 0 0;font-size:.9rem}
+.fb-note{font-size:.8rem;margin:8px 0}
+.fb-act{display:flex;gap:8px;justify-content:flex-end}
+.s-fbq{display:block;margin:10px 0 0;padding:4px 0;background:none;border:0;color:var(--mute);font:inherit;font-size:.88rem;text-decoration:underline;cursor:pointer}
