@@ -506,7 +506,7 @@
   function renderExtra() { const s = $("#h-extra"); if (!s) return; s.outerHTML = extraHTML(); bindExtra(); }
 
   /* ---------- відео «Як це працює» (список легко доповнювати: файли в media/) ---------- */
-  ZG.VIDEOS = ZG.VIDEOS || [{ id: "instrukciya-1", src: "media/instrukciya-1.mp4", poster: "media/instrukciya-1.jpg", t: "Як зробити гру й вчитися граючи · 1 хв" }];
+  ZG.VIDEOS = ZG.VIDEOS || [{ id: "instrukciya-1", src: "media/instrukciya-1.mp4", poster: "media/instrukciya-1.jpg", t: "Як зробити гру й вчитися граючи · 1,5 хв" }];
   function videoHTML() {
     if (!ZG.VIDEOS.length || ZG.store.get("zg2:vidhide", 0)) return "";
     return `<section class="panel home-vid" id="h-vid"><div class="sec-h"><h2>${E(ZG.t("Як це працює"))}</h2><button type="button" class="linkbtn" id="h-vidx">${E(ZG.t("Сховати"))}</button></div>
