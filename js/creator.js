@@ -501,7 +501,8 @@
         const m = await readMaterialFile(f);
         const r = ZG.parseMaterial(m.text);
         const name = String(f.name).replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 60);
-        const isTask = m.doc ? !/[\t;]/.test(m.text) : r.pairs.length + r.eqs.length < 2; /* Word без таблиці — це завдання/конспект, а не картки */
+        const docTask = (t) => { const ls = t.split("\n").map(x => x.trim()).filter(Boolean); const isRow = (x) => /\t| ; /.test(x); const tl = ls.filter(isRow).length; const prose = ls.filter(x => !isRow(x) && x.length > 40).length; return tl === 0 || prose >= 3 || tl < ls.length * 0.6; };
+        const isTask = m.doc ? docTask(m.text) : r.pairs.length + r.eqs.length < 2; /* Word: завдання/конспект (навіть із таблицями) → через AI-чат; лише чиста таблиця → картки */
         if (m.text && isTask && m.text.length > 30) {
           /* документ із завданням/конспектом, а не готові картки → текст іде в запит для AI */
           const st0 = Object.assign(ZG.store.get("zg2:creator", {}), { text: "", t: name, cs: null, src: m.text.slice(0, 15000), srcName: f.name, made: 0 });
