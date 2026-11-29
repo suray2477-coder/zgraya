@@ -72,7 +72,7 @@
       const acc = last ? simAcc(last.sim, cc) : null;
       return {
         nick: last ? last.n : pa[0].n, last, count: list.length, games: [...new Set(list.map((x) => x.t))],
-        ts: last ? last.ts : 0, rating: last ? last.rating : -1, mastery: last && last.total ? last.master / last.total : -1,
+        ts: last ? last.ts : 0, rating: last ? last.rating : -1, mastery: last && last.mp != null ? last.mp / 100 : last && last.total ? last.master / last.total : -1,
         runaways: last ? last.runaways : -1, sess: last && last.s.total ? last.s.right / last.s.total : -1,
         acc, badges: last ? last.badges.length : -1, acks: pa, react: pa[0] ? pa[0].react : "",
         se: last ? studentEng(last, list.length) : 0, pe: parentEng(pa),
@@ -81,7 +81,7 @@
   }
 
   const COLS = ["nick", "ts", "rating", "mastery", "runaways", "sess", "acc", "badges", "react", "se", "pe"].map((k) => [k]);
-  const colName = (k) => ({ nick: ZG.t("Нік"), ts: ZG.t("Останній звіт"), rating: ZG.t("Рейтинг"), mastery: ZG.t("Майстер"), runaways: ZG.t("Втікачі"),
+  const colName = (k) => ({ nick: ZG.t("Нік"), ts: ZG.t("Останній звіт"), rating: ZG.t("Рейтинг"), mastery: ZG.t("Вивчено"), runaways: ZG.t("Втікачі"),
     sess: ZG.t("Остання сесія"), acc: ZG.t("Прогноз / оцінка"), badges: ZG.t("Бейджі"), react: ZG.t("Батьки"), se: ZG.t("Залученість учня"), pe: ZG.t("Залученість батьків") }[k]);
 
   function meter(v) { return `<span class="eng"><span class="bar"><i style="width:${v}%"></i></span><b>${v}</b></span>`; }

@@ -147,33 +147,88 @@
     CZ: { name: "Чехія", lang: "cs", scale: "1–5 (1 найкраща)", exams: ["Test", "Písemka", "Přijímačky", "Maturita"] },
     XX: { name: "Інша / відсотки", lang: "", scale: "0–100%", exams: ["Тест", "Контрольна", "Іспит"] },
   };
-  /** Частка правильних (0..1) → оцінка в шкалі країни. Лінійно; це прогноз, не офіційна норма. */
+  /** Типові шкали «відсоток → оцінка» (орієнтир; у школах пороги можуть відрізнятися).
+      UA, NL — лінійно (NL: 55% = 5,5 — звичайна межа заліку). PL, CZ, DE — шкільні пороги у відсотках. */
+  ZG.GRADE_BANDS = {
+    PL: [[0.995, 6], [0.9, 5], [0.71, 4], [0.51, 3], [0.31, 2], [0, 1]],
+    CZ: [[0.9, 1], [0.75, 2], [0.5, 3], [0.3, 4], [0, 5]],
+    DE: [[0.92, 1], [0.81, 2], [0.67, 3], [0.5, 4], [0.3, 5], [0, 6]],
+  };
+  /** Частка правильних (0..1) → оцінка в шкалі країни. Це прогноз, не офіційна норма. */
   ZG.pctToGrade = (pct, cc) => {
     pct = Math.max(0, Math.min(1, pct));
+    const B = ZG.GRADE_BANDS[cc];
+    if (B) { for (const [min, g] of B) if (pct >= min - 1e-9) return g; return B[B.length - 1][1]; }
     switch (cc) {
-      case "UA": return Math.max(1, Math.round(1 + 11 * pct));
-      case "NL": return Math.round((1 + 9 * pct) * 10) / 10;
-      case "DE": return Math.round((6 - 5 * pct) * 10) / 10;
-      case "PL": return Math.max(1, Math.round(1 + 5 * pct));
-      case "CZ": return Math.max(1, Math.min(5, Math.round(5 - 4 * pct)));
+      case "UA": return pct >= 0.96 - 1e-9 ? 12 : Math.max(1, Math.min(11, Math.round(1 + 11 * pct)));
+      /* NL: лінійна шкала зі зламом (cesuur 55% = 5,5), як у CvTE/Cito */
+      case "NL": { const c = 0.55, g = pct < c ? 1 + (4.5 * pct) / c : 5.5 + (4.5 * (pct - c)) / (1 - c); return Math.round(g * 10) / 10; }
       default: return Math.round(pct * 100);
     }
   };
-  /** Оцінка країни → частка 0..1 (для порівняння з прогнозом). */
+  /** Оцінка країни → частка 0..1 (для порівняння з прогнозом; для порогових шкал — середина діапазону). */
   ZG.gradeToPct = (g, cc) => {
     g = parseFloat(String(g).replace(",", "."));
     if (isNaN(g)) return null;
     const c = (x) => Math.max(0, Math.min(1, x));
+    const B = ZG.GRADE_BANDS[cc];
+    if (B) {
+      const i = B.findIndex((b) => b[1] === Math.round(g));
+      if (i < 0) return c(cc === "PL" ? (g - 1) / 5 : cc === "CZ" ? (5 - g) / 4 : (6 - g) / 5);
+      const lo = B[i][0], hi = i ? B[i - 1][0] : 1;
+      return c(i ? (lo + hi) / 2 : lo === 1 ? 1 : (lo + 1) / 2);
+    }
     switch (cc) {
       case "UA": return c((g - 1) / 11);
-      case "NL": return c((g - 1) / 9);
-      case "DE": return c((6 - g) / 5);
-      case "PL": return c((g - 1) / 5);
-      case "CZ": return c((5 - g) / 4);
+      case "NL": return c(g < 5.5 ? ((g - 1) / 4.5) * 0.55 : 0.55 + ((g - 5.5) / 4.5) * 0.45);
       default: return c(g / 100);
     }
   };
   ZG.gradeLabel = (g, cc) => (cc === "XX" || !ZG.COUNTRIES[cc] ? g + "%" : String(g).replace(".", ","));
+  /** Мінімальна оцінка «зараховано» в шкалі країни (орієнтир, не офіційна норма). */
+  ZG.PASS_GRADE = { UA: 4, NL: 5.5, DE: 4, PL: 2, CZ: 4, XX: 50 };
+  const better = (a, b, cc) => (cc === "DE" || cc === "CZ" ? a < b : a > b);
+  /** Рівень результату за ОЦІНКОЮ країни (не за відсотком): zero | low (UA 1–3, «початковий рівень», не провал) |
+      fail (офіційно незадовільна: NL <5,5, DE 5–6, PL 1, CZ 5, XX <50%) | pass | good | great | perfect (100%). */
+  const TIER_OF = {
+    UA: (g) => (g <= 3 ? "low" : g <= 6 ? "pass" : g <= 9 ? "good" : "great"),
+    NL: (g) => (g < 5.5 ? "fail" : g < 7 ? "pass" : g < 8 ? "good" : "great"),
+    DE: (g) => (g >= 5 ? "fail" : g === 4 ? "pass" : g >= 2 ? "good" : "great"),
+    PL: (g) => (g <= 1 ? "fail" : g <= 3 ? "pass" : g === 4 ? "good" : "great"),
+    CZ: (g) => (g >= 5 ? "fail" : g >= 3 ? "pass" : g === 2 ? "good" : "great"),
+    XX: (g) => (g < 50 ? "fail" : g < 75 ? "pass" : g < 90 ? "good" : "great"),
+  };
+  const TIER_RANK = { zero: 0, low: 1, fail: 1, pass: 2, good: 3, great: 4, perfect: 5 };
+  /** Вердикт симулятора контрольної (спец. 28.11, агент «норми оцінювання»).
+      «Не пройдено» — лише коли жодної правильної (вимога власника). Інакше — чесний рівень і завжди наступний крок.
+      Вік: k — лише зірки; p — зірки, шкільна оцінка дрібно лише для CZ/DE/PL і не нижче заліку; m/t/a — число.
+      Мало питань: n<5 — без оцінки; 5–9 — діапазон; 10–14 — число «±1»; r=n — завжди найвища оцінка. */
+  ZG.simVerdict = (right, total, cc, ag) => {
+    cc = ZG.COUNTRIES[cc] ? cc : "XX";
+    const pct = total ? right / total : 0, grade = ZG.pctToGrade(pct, cc);
+    const tierOf = (r) => (!r ? "zero" : r >= total ? "perfect" : TIER_OF[cc](ZG.pctToGrade(r / total, cc)));
+    const tier = tierOf(right);
+    const okT = (t) => TIER_RANK[t] >= TIER_RANK.pass;
+    let next = null;
+    for (let r = right + 1; r <= total; r++) { const g = ZG.pctToGrade(r / total, cc); if (better(g, grade, cc)) { next = { more: r - right, grade: g }; break; } }
+    let passMore = 0;
+    if (!okT(tier)) { passMore = total - right; for (let r = right + 1; r <= total; r++) if (okT(tierOf(r))) { passMore = r - right; break; } }
+    const kid = ag === "k" || ag === "p";
+    const stars = { zero: 0, low: 0, fail: 0, pass: 1, good: 2, great: 3, perfect: 3 }[tier];
+    /* як показувати оцінку */
+    let show = "grade", range = null;
+    if (total < 5) show = "none";
+    else if (right && right < total && total < 10) {
+      const lo = ZG.pctToGrade(Math.max(1, right - 1) / total, cc), hi = ZG.pctToGrade(Math.min(total, right + 1) / total, cc);
+      if (lo !== hi) { show = "range"; range = better(lo, hi, cc) ? [hi, lo] : [lo, hi]; }
+    } else if (right && right < total && total < 15) show = "pm";
+    if (!right) show = "none";
+    const schoolHint = ag === "p" && okT(tier) && show !== "none" && ["CZ", "DE", "PL"].includes(cc);
+    /* діапазон перетинає поріг заліку — чесно кажемо «на межі», а не «пройдено» / «нижче заліку» */
+    const passes = (g) => !better(ZG.PASS_GRADE[cc], g, cc);
+    const edge = show === "range" && cc !== "XX" && passes(range[0]) !== passes(range[1]);
+    return { pct, grade, tier, pass: okT(tier), kid, stars, next, passMore, few: total < 10, tooFew: total < 5, show, range, schoolHint, edge };
+  };
   /** Вікові групи: k 4–6 (дошкільнята, ще не читають), p 6–11, m 12–15, t 15–18, a дорослі. «12+» = m,t,a */
   ZG.AGES = { k: "4–6 років", p: "6–11 років", m: "12–15 років", t: "15–18 років", a: "Дорослі" };
   ZG.isTeen = (ag) => ag === "m" || ag === "t" || ag === "a";
@@ -199,10 +254,67 @@
   /** Текст → {pairs:[[q,a,hint]], eqs:[[L[],R[]]], bad:[номери рядків]}.
       Формати рядка: «питання ; відповідь ; пояснення», табуляція (з Excel), «питання — відповідь».
       Рівняння: «H2 + O2 -> H2O» (також →, =>). Рядки з # ігноруються. Кілька правильних відповідей: «a / b». */
+  /** AI інколи склеює всі картки в один рядок (без Enter). Розкладаємо назад:
+      «q;a;пояснення q2;a2;пояснення q3;a3;…» — межа між поясненням і наступним питанням = останнє закінчення речення. */
+  ZG.explodeLine = (line) => {
+    if (/\t/.test(line) || /->|→|=>/.test(line)) return [line];
+    const t = line.split(";").map((x) => x.trim());
+    if (t.length >= 5 && t.length % 2 === 1) {
+      const cards = [], cut = (x) => { const m = x.match(/^(.*[.!…])\s+(\S.*)$/s); return m ? [m[1], m[2]] : null; };
+      let q = t[0], a = t[1], ok = true;
+      for (let i = 2; i < t.length - 1 && ok; i += 2) {
+        const c = cut(t[i]);
+        if (!c) { ok = false; break; }
+        cards.push([q, a, c[0]]); q = c[1]; a = t[i + 1];
+      }
+      if (ok) { cards.push([q, a, t[t.length - 1]]); return cards.map((c) => c.join(" ; ")); }
+    }
+    if (t.length >= 6 && t.length % 3 === 0) {
+      const out = []; for (let i = 0; i < t.length; i += 3) out.push(t.slice(i, i + 3).join(" ; ")); return out;
+    }
+    return [line];
+  };
+  /** Текст, де кожна картка — окремий рядок (для поля вводу). */
+  ZG.normalizeMaterial = (text) => String(text || "").split(/\r?\n/).flatMap((l) => (l.trim() && !l.trim().startsWith("#") ? ZG.explodeLine(l.trim()) : [l])).join("\n");
+  /** Сусідні клавіші (ЙЦУКЕН українська/російська + QWERTY) — для поблажливої перевірки описок. */
+  const KB = ["йцукенгшщзхїъ", "фівапролджєэы", "ячсмитьбю", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+  const near = (x, y) => {
+    for (let r = 0; r < KB.length; r++) {
+      const i = KB[r].indexOf(x); if (i < 0) continue;
+      if (KB[r][i - 1] === y || KB[r][i + 1] === y) return true;
+      const rr = r % 3, base = r - rr;
+      for (const d of [-1, 1]) { const o = KB[base + rr + d]; if (o && rr + d >= 0 && rr + d <= 2 && [i - 1, i, i + 1].some((j) => o[j] === y)) return true; }
+    }
+    return false;
+  };
+  /** Описка, а не помилка: слово ≥4 літер, одна відмінність — сусідня клавіша, пропущена/зайва/подвоєна літера або дві переставлені.
+      Числа, формули й короткі слова (кіт/кит) так не прощаємо. */
+  ZG.isTypo = (input, ans) => {
+    /* без NFD: інакше «й» стає «и», «ї» — «і», і сусідство клавіш губиться */
+    const nz = (x) => String(x == null ? "" : x).normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+    const a = nz(ans), b = nz(input);
+    if (a === b || a.length < 4 || /\d/.test(a) || /\d/.test(b)) return false;
+    if (Math.abs(a.length - b.length) > 1) return false;
+    if (a.length === b.length) {
+      const diff = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff.push(i);
+      if (diff.length === 1) return near(a[diff[0]], b[diff[0]]);
+      if (diff.length === 2 && diff[1] === diff[0] + 1 && a[diff[0]] === b[diff[1]] && a[diff[1]] === b[diff[0]]) return a.length >= 5;
+      return false;
+    }
+    const [L, S] = a.length > b.length ? [a, b] : [b, a];
+    let i = 0; while (i < S.length && L[i] === S[i]) i++;
+    if (L.slice(i + 1) !== S.slice(i)) return false;
+    /* зайва літера — подвоєна або сусідня клавіша; пропущена — у слові від 5 літер */
+    if (L === b) return L[i] === L[i - 1] || L[i] === L[i + 1] || near(L[i], L[i - 1] || "") || near(L[i], L[i + 1] || "");
+    return a.length >= 5;
+  };
   ZG.parseMaterial = (text) => {
-    const pairs = [], eqs = [], bad = [];
-    String(text || "").split(/\r?\n/).forEach((raw, i) => {
+    const pairs = [], eqs = [], bad = [], heads = [];
+    const src = String(text || "").split(/\r?\n/).flatMap((l) => (l.trim() && !l.trim().startsWith("#") ? ZG.explodeLine(l.trim()) : [l]));
+    src.forEach((raw, i) => {
       const line = raw.trim();
+      /* «## Метали» — заголовок теми для наступних карток (для шпаргалки); інші # — коментар */
+      if (/^##\s+\S/.test(line)) { const t = line.replace(/^##\s+/, "").trim().slice(0, 60); if (heads.length && heads[heads.length - 1][0] === pairs.length) heads[heads.length - 1][1] = t; else heads.push([pairs.length, t]); return; }
       if (!line || line.startsWith("#")) return;
       if (/->|→|=>/.test(line)) {
         const [l, r] = line.split(/->|→|=>/);
@@ -211,11 +323,13 @@
         if (L.length && R.length && ZG.solveEq(L, R)) eqs.push([L, R]); else bad.push(i + 1);
         return;
       }
-      const parts = line.split(/\t|;|\s[—–-]\s/).map((x) => x.trim());
+      /* «;» і табуляція — головні роздільники; тире ділить рядок лише тоді, коли їх немає
+         (інакше «Іменник — це частина мови ; іменник ; …» ламався, а тире зникали з пояснень) */
+      const parts = (/[\t;]/.test(line) ? line.split(/\t|;/) : line.split(/\s[—–-]\s/)).map((x) => x.trim());
       if (parts.length >= 2 && parts[0] && parts[1]) pairs.push([parts[0], parts[1], parts.slice(2).join(" ").trim()]);
       else bad.push(i + 1);
     });
-    return { pairs, eqs, bad };
+    return { pairs, eqs, bad, heads: heads.filter((h) => h[0] < pairs.length) };
   };
 
   /* ---------- гра з посилання ----------
@@ -257,10 +371,10 @@
   ZG.league = (rating) => { let l = ZG.LEAGUES[0]; for (const x of ZG.LEAGUES) if (rating >= x[0]) l = x; return { min: l[0], name: l[1], color: l[2] }; };
 
   /* ---------- майстерність і інтервальні повтори ----------
-     Рівні картки: 0 Нова, 1 Знайомо, 2 Пригадую, 3 Пам'ятаю, 4 Майстер.
+     Рівні картки: 0 Нова, 1 Вчу, 2 Майже знаю, 3 Знаю, 4 Майстер.
      Підвищення лише при правильній відповіді, коли настав час повтору (due).
      Інтервали: до рівня 2 — одразу; 3 — через 1 день; 4 — через 3 дні після 3; Майстер тримається 7 днів, потім повтор. */
-  ZG.LEVELS = ["Нова", "Знайомо", "Пригадую", "Пам'ятаю", "Майстер"];
+  ZG.LEVELS = ["Нова", "Вчу", "Майже знаю", "Знаю", "Майстер"];
   const WAIT = [0, 0, ZG.DAY, 3 * ZG.DAY, 7 * ZG.DAY];
   ZG.mastery = {
     blank: () => ({ lvl: 0, due: 0, lapses: 0, seen: 0, right: 0, last: 0 }),
@@ -271,17 +385,19 @@
       if (correct) {
         st.right++;
         const cap = hinted ? 2 : 4;
-        if (t >= st.due && st.lvl < cap) st.lvl++;
+        /* одразу після помилки (той самий раунд) правильна відповідь рівень не піднімає — інакше помилкова картка обганяє ті, що вгадали з першого разу */
+        const fresh = st.lapseT && t - st.lapseT < 15 * 60000;
+        if (t >= st.due && st.lvl < cap && !fresh) st.lvl++;
         st.due = t + WAIT[st.lvl];
       } else {
-        st.lapses++;
+        st.lapses++; st.lapseT = t;
         st.lvl = Math.max(1, st.lvl - 1);
         st.due = t;
       }
       return st;
     },
     isDue: (st) => !st || ZG.now() >= st.due,
-    /** «Втікач» — картка, на якій помилялись і яку ще не опанували до «Пам'ятаю». */
+    /** «Втікач» — картка, на якій помилялись і яку ще не опанували до «Знаю». */
     isRunaway: (st) => !!st && st.lapses > 0 && st.lvl < 3,
   };
 
@@ -346,7 +462,7 @@
     make(game, p, extra) {
       const s = ZG.progress.summary(game, p), last = p.sessions[p.sessions.length - 1] || {}, sim = p.sims[p.sims.length - 1];
       return Object.assign({ v: 1, gid: game.id, t: game.t, n: p.nick || "Гравець", ag: game.ag, cc: game.cc, ts: ZG.now(),
-        rating: s.rating, league: s.league.name, master: s.master, total: s.total, runaways: s.runaways,
+        rating: s.rating, league: s.league.name, master: s.master, total: s.total, runaways: s.runaways, mp: Math.round(s.masteryPct * 100),
         s: { right: last.right || 0, total: last.total || 0 }, sim: sim ? { pred: sim.pred, real: sim.real, ex: sim.ex } : null,
         badges: Object.keys(p.badges) }, extra || {});
     },
@@ -471,11 +587,11 @@
      замінити серверною перевіркою перед справжнім запуском. */
   ZG.PLANS = {
     family: { name: "Родина Pro", priceUA: "79 грн/міс", priceEU: "€3,99/міс", yearUA: "690 грн/рік", yearEU: "€34/рік", trialDays: 14,
-      perks: ["Симулятор контрольної з прогнозом оцінки", "Порівняння з реальною оцінкою і реванш", "Боси, спідран і ліги", "Щотижневий звіт батькам", "До 4 дітей, необмежено ігор"] },
+      perks: ["Симулятор контрольної з прогнозом оцінки", "Порівняння з реальною оцінкою і реванш", "Боси і спідран", "Персональна шпаргалка з твоїми помилками", "До 4 дітей, необмежено ігор"] },
     teacher: { name: "Вчитель Pro", priceUA: "149 грн/міс", priceEU: "€6,99/міс", perks: ["Кабінет класу", "Залученість учнів і батьків", "Експорт звітів"] },
   };
   ZG.PAY_LINKS = { UA: "", EU: "" };           // ← вставити посилання на оплату
-  ZG.PRO_FEATURES = ["sim", "boss", "speed", "weekly", "themes"];
+  ZG.PRO_FEATURES = ["sim", "boss", "speed", "weekly", "themes", "sheetpro"];
   ZG.pro = {
     state: () => ZG.store.get("zg2:pro", { trialStart: 0, until: 0, plan: "" }),
     isPro() { const s = ZG.pro.state(); return s.until > ZG.now() || (s.trialStart && ZG.now() - s.trialStart < ZG.PLANS.family.trialDays * ZG.DAY); },
@@ -525,7 +641,7 @@
       setTimeout(() => ZG.banner(ok ? ZG.t("Pro увімкнено!") : ZG.t("Код не підійшов"), ok ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(ZG.pro.state().until).toLocaleDateString()) : ""), 400);
       try { history.replaceState(null, "", ZG.base + location.hash); } catch (e) {}
     }
-    if (P.get("g")) return ZG.go("play");
+    if (P.get("g")) return ZG.go(P.get("sheet") && ZG.routes.sheet ? "sheet" : "play");
     if (P.get("card")) return ZG.go("card");
     if (P.get("teacher") != null || location.hash === "#teacher") return ZG.go("teacher");
     if (location.hash === "#create") return ZG.go("create");

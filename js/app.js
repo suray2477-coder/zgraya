@@ -203,7 +203,10 @@
       /* профіль: на «чистому» пристрої — весь, інакше доповнюємо лише порожні поля */
       if (d.prof && typeof d.prof === "object") {
         const cur = ZG.profile.get(), inc = {};
-        ["nick", "age", "role", "gender", "theme", "lang", "setup"].forEach((k) => { if (d.prof[k] != null && d.prof[k] !== "") inc[k] = d.prof[k]; });
+        /* профіль дорослого (батьки, вчитель) на пристрій дитини не переносимо — лише мову й стиль,
+           інакше дитина грала б як «Мама» в ролі «Батьки» */
+        const adult = d.prof.role && d.prof.role !== "student";
+        (adult ? ["theme", "lang"] : ["nick", "age", "role", "gender", "theme", "lang", "setup"]).forEach((k) => { if (d.prof[k] != null && d.prof[k] !== "") inc[k] = d.prof[k]; });
         if (inc.nick) inc.nick = ZG.cleanNick(inc.nick);
         const next = cur.setup ? Object.assign({}, inc, Object.fromEntries(Object.entries(cur).filter(([, v]) => v != null && v !== ""))) : Object.assign({}, cur, inc);
         ZG.store.set("zg2:profile", next);
@@ -517,12 +520,13 @@
     requestAnimationFrame(step);
     function finish() {
       if (!cfg.theme) cfg.theme = ZG.profile.get().theme || "";
+      cfg.forKid = B && B.who === "parent" ? 1 : 0;
       if (cfg.theme && ZG.themeAllowed(cfg.theme)) ZG.profile.set({ theme: cfg.theme });
       saveCfg(cfg);
       ZG.store.del(DRAFT);
       track("app_build_done", { kind: cfg.type });
       ZG.haptic("success");
-      ZG.banner(teacher ? T("Мій клас у грі") : ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"), cfg.name);
+      ZG.banner(teacher ? T("Мій клас у грі") : cfg.forKid ? T("Додаток для дитини готовий") : ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"), cfg.name);
       B = null;
       setTimeout(() => renderDone(cfg), 400);
     }
@@ -534,8 +538,8 @@
       <section class="panel ap-done" style="--a:${bg[0]};--b:${bg[1]}">
         <img class="ap-bigicon" src="${iconURL(cfg, 256)}" alt="">
         <h2>${E(cfg.name)}</h2>
-        <p class="ap-badge">${E(teacher ? "🏫 " + T("Мій клас у грі") : "🏅 " + ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"))}</p>
-        <p class="mute">${E(teacher ? T("Ігри класу, кабінет звітів і режим уроку — без інтернету.") : T("Твій додаток зібрано! Тепер постав його на екран."))}</p></section>
+        <p class="ap-badge">${E(teacher ? "🏫 " + T("Мій клас у грі") : cfg.forKid ? "👪 " + T("Додаток для дитини") : "🏅 " + ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"))}</p>
+        <p class="mute">${E(teacher ? T("Ігри класу, кабінет звітів і режим уроку — без інтернету.") : cfg.forKid ? T("Готово! Тепер перенесіть його на телефон дитини: «Перенести на інший пристрій» → дитина сканує QR-код і встановлює додаток у себе.") : T("Твій додаток зібрано! Тепер постав його на екран."))}</p></section>
       <section class="panel"><h3>📲 ${E(T("Встановити"))}</h3>${installHTML()}</section>
       <section class="panel"><h3>🔁 ${E(T("Перенести ігри"))}</h3>
         ${iosCopy ? `<p>${E(T("На iPhone додаток не бачить ігор із Safari. Натисни кнопку, встанови додаток, відкрий його і встав код («Перенести» → «Отримати» → «Вставити»)."))}</p><div class="row"><button class="btn" id="dn-copy">📋 ${E(T("Копіювати мої ігри для додатка"))}</button></div>` : `<p class="mute">${E(T("Новий телефон, планшет чи комп'ютер? Перенеси ігри й прогрес через QR, код або посилання."))}</p>`}

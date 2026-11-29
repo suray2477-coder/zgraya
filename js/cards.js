@@ -44,6 +44,7 @@
     if (card.kind === "revenge") return T("Реванш");
     if (card.total && card.master >= card.total) return T("Майстер колоди");
     if (card.q && card.r === card.q) return T("Залізний режим без помилок");
+    if (card.weak) return T("Пробна спроба");
     if (card.kind === "sim") return T("Симулятор пройдено");
     if (card.dRating > 0) return T("Рейтинг росте");
     return T("Тренування завершено");
@@ -61,10 +62,11 @@
     if (!sim && (kind === "sim" || kind === "revenge")) sim = lastSim(prog);
     const card = {
       v: 1, kind, gd: ZG.gender(), t: game.t, n: prog.nick || ZG.profile.get().nick || T("Гравець"), ag: game.ag, cc: game.cc,
-      rating: s.rating, league: s.league.name, master: s.master, total: s.total, ts: ZG.now(),
+      rating: s.rating, league: s.league.name, master: s.master, total: s.total, mp: Math.round(s.masteryPct * 100), ts: ZG.now(),
       gid: game.id, r: num(ctx.right, num(last.right, 0)), q: num(ctx.total, num(last.total, 0)),
       th: (document.body && document.body.dataset.theme) || ZG.themeFor(game),
     };
+    if (ctx.weak) card.weak = 1;
     if (ctx.dRating) card.dRating = Math.round(ctx.dRating);
     if (sim && sim.pred != null) card.sim = sim;
     if (ctx.badge) card.badge = ctx.badge;
@@ -208,7 +210,7 @@
     text(c, dateStr(card.ts), W - pad, 84, { maxW: 380, max: 30, min: 20, font: Bm, color: css(P.fgMute), align: "right" });
 
     /* Я КРУТИЙ */
-    const head = ZG.gt("Я КРУТИЙ", "Я КРУТА", "Я ПРОФІ");
+    const head = card.weak ? T("Я ТРЕНУЮСЬ") : ZG.gt("Я КРУТИЙ", "Я КРУТА", "Я ПРОФІ");
     if (P.dark) { c.save(); c.shadowColor = css(P.accent, 0.8); c.shadowBlur = 40; }
     text(c, head, W / 2, 168, { maxW: cw, max: 200, min: 60, lines: 2, maxH: 225, font: D, color: css(P.fg), under: css(P.acc2, 0.85), uo: 9, align: "center" });
     if (P.dark) c.restore();
@@ -278,7 +280,7 @@
     c.fillStyle = css(P.fg, 0.18); c.fillRect(pad, by - 26, cw, 3);
     logo(c, pad, by + 4, 64, P);
     text(c, T("Зграя"), pad + 84, by + 8, { maxW: 360, max: 50, min: 28, font: D, color: css(P.fg) });
-    text(c, T("Побий мій рекорд") + " →", W - pad, by + 14, { maxW: 470, max: 40, min: 22, font: D, color: css(P.acc), align: "right" });
+    if (!card.weak) text(c, T("Побий мій рекорд") + " →", W - pad, by + 14, { maxW: 470, max: 40, min: 22, font: D, color: css(P.acc), align: "right" });
   }
 
   /* ---------- картка до 12 (1080×1350, яскрава) ---------- */
@@ -301,19 +303,19 @@
     }
     /* заголовок */
     let y = 60;
-    y += text(c, T("Мамо, тату, дивись!"), W / 2, y, { maxW: cw - 60, max: 100, min: 54, lines: 2, font: D, color: css(P.acc2), under: css(P.gold, 0.9), uo: 6, align: "center" });
+    y += text(c, card.weak ? T("Я вчуся!") : T("Мамо, тату, дивись!"), W / 2, y, { maxW: cw - 60, max: 100, min: 54, lines: 2, font: D, color: css(P.acc2), under: css(P.gold, 0.9), uo: 6, align: "center" });
     /* зірка з числом */
     const cg = card.cg || 0, big = cg > 0 ? cg : card.r || card.master || 0;
     const SR = y > 200 ? 190 : 215, sx = W / 2, sy = y + 24 + SR;
     c.save(); c.shadowColor = "rgba(0,0,0,.18)"; c.shadowOffsetY = 14; star(c, sx, sy, SR, SR * 0.56, 5); c.fillStyle = css(P.gold); c.fill(); c.restore();
     star(c, sx, sy, SR, SR * 0.56, 5); c.lineWidth = 12; c.lineJoin = "round"; c.strokeStyle = "#ffffff"; c.stroke();
-    text(c, String(big), sx, sy - SR * 0.3, { maxW: SR * 0.9, max: Math.round(SR * 0.62), min: 50, font: D, color: css([42, 33, 64]), align: "center" });
+    text(c, big || !card.weak ? String(big) : "🌱", sx, sy - SR * 0.3, { maxW: SR * 0.9, max: Math.round(SR * 0.62), min: 50, font: D, color: css([42, 33, 64]), align: "center" });
     /* головне */
     let main;
     if (card.kind === "boss") main = ZG.gt("Переміг боса теми!", "Перемогла боса теми!", "Бос теми переможений!");
     else if (cg > 0) main = ZG.gt("Спіймав {0} утікачів!", "Спіймала {0} утікачів!", "Спіймано {0} утікачів!", cg);
     else if (card.r > 0) main = T("{0} правильних відповідей!", card.r);
-    else main = ZG.gt("Я тренувався!", "Я тренувалася!", "Тренування зараховано!");
+    else main = card.weak ? T("Ще вчимося — і вийде!") : ZG.gt("Я тренувався!", "Я тренувалася!", "Тренування виконано!");
     y = sy + SR * 0.81 + 40;
     y += text(c, main, W / 2, y, { maxW: cw - 40, max: y > 760 ? 76 : 86, min: 44, lines: 2, font: D, color: css(P.fg), align: "center" }) + 22;
     /* панель майстерності */
@@ -360,7 +362,7 @@
     lines.push(T("Учень (нік): {0}", rep.n));
     if (rep.s && rep.s.total) lines.push(T("Остання сесія: {0} з {1}", rep.s.right, rep.s.total));
     lines.push(T("Майстер: {0} з {1} карток", rep.master, rep.total));
-    if (rep.runaways) lines.push(T("Ще тренує: {0} карток з помилками", rep.runaways));
+    if (rep.runaways) lines.push((rep.runaways % 10 === 1 && rep.runaways % 100 !== 11 ? T("Ще тренує: {0} картку з помилками", rep.runaways) : rep.runaways % 10 >= 2 && rep.runaways % 10 <= 4 && (rep.runaways % 100 < 12 || rep.runaways % 100 > 14) ? T("Ще тренує: {0} картки з помилками", rep.runaways) : T("Ще тренує: {0} карток з помилками", rep.runaways)));
     lines.push(T("Рейтинг знань: {0} ({1})", rep.rating, leagueName(rep.league)));
     if (rep.sim && rep.sim.pred != null) lines.push(rep.sim.real != null ? T("Симулятор: прогноз {0}, реальна оцінка {1}", gradeTxt(rep.sim.pred, rep.cc), gradeTxt(rep.sim.real, rep.cc)) : T("Симулятор: прогноз {0}", gradeTxt(rep.sim.pred, rep.cc)));
     lines.push("");
@@ -383,13 +385,13 @@
     const last = (prog.sessions && prog.sessions[prog.sessions.length - 1]) || {};
 
     el.innerHTML = `<section class="zc zc-${teen ? "teen" : "kid"}" id="${id}">
-      <h2 class="zc-h">${E(teen ? ZG.gt("Я КРУТИЙ", "Я КРУТА", "Я ПРОФІ") : T("Мамо, тату, дивись!"))}</h2>
+      <h2 class="zc-h">${E(teen ? (ctx.weak ? T("Я ТРЕНУЮСЬ") : ZG.gt("Я КРУТИЙ", "Я КРУТА", "Я ПРОФІ")) : ctx.weak ? T("Я вчуся!") : T("Мамо, тату, дивись!"))}</h2>
       <p class="mute zc-sub">${E(teen ? T("Поділитися досягненням") : ZG.gt("Покажи рідним, як ти постарався", "Покажи рідним, як ти постаралася", "Покажи рідним свої старання"))}</p>
       <div class="zc-prev"><div class="zc-load">${E(T("Малюю картку…"))}</div><img alt="${E(T("Картка досягнення"))}" hidden></div>
       ${teen && hasSim ? `<label class="ck zc-ck"><input type="checkbox" data-k="grade"> <span>${E(T("Показати оцінку"))}</span></label>` : ""}
       <div class="zc-btns">
         ${teen ? `<button class="btn wide" data-k="img">${E(T("Поділитися картинкою"))}</button>
-          <button class="btn alt wide" data-k="dare">${E(T("Побий мій рекорд"))}</button>`
+          ${ctx.weak ? "" : `<button class="btn alt wide" data-k="dare">${E(T("Побий мій рекорд"))}</button>`}`
         : `<button class="btn wide" data-k="kid">${E(T("Показати мамі / татові"))}</button>`}
       </div>
       <div class="zc-save" hidden><p>${E(T("Натисни й утримуй картинку, щоб зберегти її, або завантаж файл."))}</p>
@@ -426,7 +428,7 @@
     const parentText = (kid) => {
       const c = cardNow(), lines = [kid ? T("Мамо, тату, подивіться, що в мене вийшло в «{0}»!", game.t) : T("Подивіться мій результат у «{0}»", game.t)];
       if (c.q) lines.push(T("Остання сесія: {0} правильних із {1}.", c.r || 0, c.q));
-      if (c.total) lines.push(T("Вивчено до рівня «Майстер»: {0} з {1} карток.", c.master || 0, c.total));
+      if (c.total) lines.push(c.mp != null ? T("Тему вивчено на {0}% (рівень «Майстер» — після повторень у різні дні: {1} з {2}).", c.mp, c.master || 0, c.total) : T("Вивчено до рівня «Майстер»: {0} з {1} карток.", c.master || 0, c.total));
       return lines.join("\n");
     };
     const withLink = (text, link) => text + "\n" + ZG.shortNow(link);
@@ -440,7 +442,7 @@
         if (canShareFile(f)) ZG.share(dareText(), dareLink(), [f]);
         else { ZG.$(".zc-save", root).hidden = false; ZG.copy(withLink(dareText(), dareLink())); img.scrollIntoView({ behavior: "smooth", block: "center" }); }
       };
-      $k("dare").onclick = () => ZG.share(dareText(), dareLink());
+      if ($k("dare")) $k("dare").onclick = () => ZG.share(dareText(), dareLink());
       $k("par").onclick = () => ZG.share(parentText(false), parentLink());
     } else {
       $k("kid").onclick = () => {
@@ -545,14 +547,15 @@
     let did;
     if (card.kind === "boss") did = ZG.gt("Переміг боса теми «{0}» — це складна перевірка всієї колоди.", "Перемогла боса теми «{0}» — це складна перевірка всієї колоди.", "Бос теми «{0}» переможений — це складна перевірка всієї колоди.", t);
     else if (card.kind === "revenge") did = ZG.gt("Опрацював помилки зі справжньої контрольної з теми «{0}».", "Опрацювала помилки зі справжньої контрольної з теми «{0}».", "Помилки зі справжньої контрольної з теми «{0}» опрацьовано.", t);
-    else if (card.kind === "sim") did = ZG.gt("Пройшов симулятор контрольної з теми «{0}».", "Пройшла симулятор контрольної з теми «{0}».", "Симулятор контрольної з теми «{0}» пройдено.", t);
+    else if (card.kind === "sim") did = ZG.gt("Написав пробну контрольну з теми «{0}».", "Написала пробну контрольну з теми «{0}».", "Пробну контрольну з теми «{0}» написано.", t);
     else if (card.kind === "badge" && badgeName(card.badge)) did = ZG.gt("Отримав відзнаку «{0}» у грі «{1}».", "Отримала відзнаку «{0}» у грі «{1}».", "Нова відзнака «{0}» у грі «{1}».", badgeName(card.badge), t);
-    else did = ZG.gt("Потренувався з теми «{0}».", "Потренувалася з теми «{0}».", "Тренування з теми «{0}» зараховано.", t);
-    const pct = card.total ? Math.round((100 * (card.master || 0)) / card.total) : 0;
+    else did = ZG.gt("Потренувався з теми «{0}».", "Потренувалася з теми «{0}».", "Тренування з теми «{0}» виконано.", t);
+    const pct = card.mp != null ? card.mp : card.total ? Math.round((100 * (card.master || 0)) / card.total) : 0;
     const lines = [];
     if (card.q) lines.push(T("Остання сесія: {0} правильних із {1}.", card.r || 0, card.q));
     if (card.cg) lines.push(T("Виправлено карток, на яких раніше були помилки: {0}.", card.cg));
-    lines.push(T("Вивчено до рівня «Майстер»: {0} з {1} карток.", card.master || 0, card.total || 0));
+    lines.push(card.mp != null ? T("Тему вивчено на {0}% (рівень «Майстер» — після повторень у різні дні: {1} з {2}).", card.mp, card.master || 0, card.total || 0)
+      : T("Вивчено до рівня «Майстер»: {0} з {1} карток.", card.master || 0, card.total || 0));
     lines.push(T("Рейтинг знань {0} · ліга {1}", card.rating || 1000, leagueName(card.league)) + (card.dRating > 0 ? " · +" + card.dRating : ""));
     let simLine = "";
     if (card.sim && card.sim.pred != null) {
@@ -562,13 +565,13 @@
         : T("Прогноз симулятора: {0}. Реальної оцінки ще немає.", gradeTxt(card.sim.pred, cc));
       if (ex) simLine = ex + ": " + simLine;
     }
-    const reacts = [["respect", T("Респект!")], ["proud", T("Пишаюся")], ["keep", T("Так тримати")], ["help", T("Давай разом розберемо")]];
+    const reacts = card.weak ? [["help", T("Давай разом розберемо")], ["keep", T("Так тримати")], ["proud", T("Пишаюся")], ["respect", T("Респект!")]] : [["respect", T("Респект!")], ["proud", T("Пишаюся")], ["keep", T("Так тримати")], ["help", T("Давай разом розберемо")]];
     const plan = ZG.PLANS.family, st = proStatus(), cf = codeForm(() => cardPage());
 
     app.innerHTML = `<div class="zc-parent" data-route="card">
       <div class="panel zc-ph">
         <p class="pill">${E(T("Картка досягнення"))} · ${E(dateStr(card.ts))}</p>
-        <h1>${E(T("{0} ділиться успіхом", n))}</h1>
+        <h1>${E(card.weak ? T("{0} тренується", n) : T("{0} ділиться успіхом", n))}</h1>
         <div class="zc-prev zc-prev-p"><div class="zc-load">${E(T("Малюю картку…"))}</div><img alt="${E(T("Картка досягнення"))}" hidden></div>
       </div>
       <div class="panel">
@@ -585,8 +588,8 @@
           <li>${E(T("Запропонуйте разом розібрати помилки — у грі є пояснення до кожної."))}</li>
           <li>${E(T("Краще не обіцяти подарунків чи грошей за оцінки: важливіше, щоб дитині було цікаво вчитися самій."))}</li>
         </ul>
-        <div class="zc-react">${reacts.map(([k, l]) => `<button class="btn ${k === "help" ? "ghost" : ""}" data-r="${k}">${E(l)}</button>`).join("")}</div>
-        <button class="btn ghost wide sm" id="zc-ack">${E(T("Надіслати вчителю підтвердження"))}</button>
+        <div class="zc-react">${reacts.map(([k, l]) => `<button class="btn ${(card.weak ? k !== "help" : k === "help") ? "ghost" : ""}" data-r="${k}">${E(l)}</button>`).join("")}</div>
+        <details class="zc-ackd"><summary class="mute small">${E(T("Гру задав вчитель? Підтвердьте йому, що бачили результат"))}</summary><button class="btn ghost wide sm" id="zc-ack">${E(T("Надіслати вчителю підтвердження"))}</button></details>
         ${card.gl ? `<a class="btn alt wide" id="zc-try" href="${E(ZG.link({ g: card.gl }))}">${E(T("Спробувати самому"))}</a>` : ""}
       </div>
       <div class="panel zc-pro" id="zc-pro">
@@ -612,8 +615,8 @@
     if (tryUrl) ZG.short(tryUrl);
     const msg = (k) => ({
       respect: T("Респект! Бачу твій результат у «{0}». Круто!", t),
-      proud: ZG.gt("Пишаюся тобою! Видно, що ти добре попрацював над «{0}».", "Пишаюся тобою! Видно, що ти добре попрацювала над «{0}».", "Пишаюся тобою! Видно, як добре ти попрацював(-ла) над «{0}».", t),
-      keep: T("Так тримати! Твоя праця над «{0}» помітна.", t),
+      proud: ZG.gt("Пишаюся тобою! Видно, що ти добре попрацював над грою «{0}».", "Пишаюся тобою! Видно, що ти добре попрацювала над грою «{0}».", "Пишаюся тобою! Видно, як добре ти попрацював(-ла) над грою «{0}».", t),
+      keep: T("Так тримати! Твоя праця над грою «{0}» помітна.", t),
       help: T("Давай разом розберемо складні питання з «{0}»? Я поруч.", t),
     }[k]);
     ZG.$$("[data-r]", app).forEach((b) => (b.onclick = () => {
@@ -623,11 +626,11 @@
     }));
     ZG.$("#zc-ack").onclick = () => {
       const ack = { v: 1, gid: card.gid || (card.gl ? ZG.hash(card.gl) : ""), t, n, ts: ZG.now(), react: react || "respect" };
-      ZG.share(T("Батьки переглянули результат {0} з теми «{1}».", n, t) + "\n" + T("Код для кабінету вчителя: ") + "ZGP1:" + ZG.enc(ack));
+      ZG.share(T("Батьки переглянули результат: {0}, тема «{1}».", n, t) + "\n" + T("Код для кабінету вчителя: ") + "ZGP1:" + ZG.enc(ack));
     };
   }
   function perkList() {
-    const p = [T("Симулятор контрольної з прогнозом оцінки"), T("Порівняння з реальною оцінкою і реванш"), T("Боси, спідран і ліги"), T("Щотижневий звіт батькам"), T("До 4 дітей, необмежено ігор")];
+    const p = [T("Симулятор контрольної з прогнозом оцінки"), T("Порівняння з реальною оцінкою і реванш"), T("Боси і спідран"), T("Персональна шпаргалка з твоїми помилками"), T("До 4 дітей, необмежено ігор")];
     return p.map((x) => `<li>${E(x)}</li>`).join("");
   }
 
@@ -645,9 +648,9 @@
     const yes = `<span class="zc-y" aria-label="${E(T("так"))}">✓</span>`, no = `<span class="zc-n" aria-label="${E(T("ні"))}">—</span>`;
     const rows = [
       [T("Створення ігор зі свого матеріалу"), 1, 1], [T("Тренування з поясненнями"), 1, 1], [T("Рівні майстерності"), 1, 1], [T("Виклик другу"), 1, 1],
-      [T("Картки досягнень"), 1, 1], [T("5 ігрових стилів"), 1, 1],
-      [T("Симулятор контрольної + порівняння з реальною оцінкою + реванш"), 0, 1], [T("Боси теми"), 0, 1], [T("Спідран і ліги"), 0, 1],
-      [T("Щотижневий звіт батькам"), 0, 1], [T("10 ігрових стилів у дусі улюблених ігор"), 0, 1], [T("До 4 дітей"), 0, 1],
+      [T("Картки досягнень"), 1, 1], [T("Рейтинг і ліги"), 1, 1], [T("Шпаргалка на одну сторінку"), 1, 1], [T("{0} ігрових стилів", ZG.FREE_THEMES.length), 1, 1],
+      [T("Симулятор контрольної + порівняння з реальною оцінкою + реванш"), 0, 1], [T("Боси теми"), 0, 1], [T("Спідран"), 0, 1],
+      [T("Персональна шпаргалка з твоїми помилками"), 0, 1], [T("Ще {0} стилів у дусі улюблених ігор", Math.max(0, Object.keys(ZG.THEMES).length - ZG.FREE_THEMES.length)), 0, 1], [T("До 4 дітей"), 0, 1],
     ];
     const faq = [
       [T("Чи потрібен дитині акаунт?"), T("Ні. Без реєстрації, пошти й телефону. Дитина обирає нік без особистих даних.")],
@@ -701,13 +704,13 @@
   /* ---------- paywall ---------- */
   function paywall(el, feature, game) {
     if (!el) return;
-    const titles = { sim: T("Симулятор контрольної"), boss: T("Бос теми"), speed: T("Спідран і ліги"), weekly: T("Щотижневий звіт"), themes: T("Ігрові стилі") };
+    const titles = { sim: T("Симулятор контрольної"), boss: T("Бос теми"), speed: T("Спідран"), weekly: T("Щотижневий звіт"), themes: T("Ігрові стилі") };
     const descs = {
       sim: T("Пробна контрольна з прогнозом оцінки, порівняння з реальною оцінкою і реванш над помилками."),
       boss: T("Фінальна перевірка всієї теми. Перемогти можна, лише знаючи матеріал."),
-      speed: T("Колода на час, твій привид і ліги за рейтингом."),
+      speed: T("Уся колода на час — і твій привид поруч."),
       weekly: T("Короткий звіт для батьків раз на тиждень: що вивчено і що ще тренується."),
-      themes: T("10 стилів у дусі улюблених ігор"),
+      themes: T("Ще {0} стилів у дусі улюблених ігор", Math.max(0, Object.keys(ZG.THEMES).length - ZG.FREE_THEMES.length)),
     };
     const st = proStatus(), id = "pw" + Math.random().toString(36).slice(2, 7);
     if (st.on) { el.innerHTML = `<div class="zc-pw"><p class="ok">${E(st.text)}</p></div>`; return; }
@@ -735,7 +738,7 @@
     q("code").onclick = () => { ZG.$(".zc-pw-code", root).hidden = false; cf.bind(); q("code").hidden = true; };
   }
 
-  ZG.cards = { mount, buildCard, render };
+  ZG.cards = { mount, buildCard, render, reportText };
   ZG.paywall = paywall;
   ZG.route("card", cardPage);
   ZG.route("pro", proPage);
