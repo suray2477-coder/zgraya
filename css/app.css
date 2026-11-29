@@ -5,7 +5,7 @@
 .ap-entry{display:flex;flex-direction:column;gap:8px}
 .ap-entryb{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:2px dashed var(--accent);background:var(--deep);color:var(--ink);border-radius:14px;padding:14px 16px;cursor:pointer;min-height:64px}
 .ap-entryb b{display:block;font:400 20px var(--display)}.ap-entryb small{color:var(--mute)}
-.ap-entryi{font-size:34px;line-height:1}
+.ap-entryi{font-size:34px;line-height:1;flex:none}
 .ap-backapp{align-self:flex-start}
 .linkbtn{background:none;border:0;color:var(--accent);font:500 15px var(--body);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
 

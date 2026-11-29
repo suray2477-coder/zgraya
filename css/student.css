@@ -170,7 +170,7 @@
 .s-card.pop{animation:s-pop .28s ease}
 .s-card.wrong{border-color:var(--bad)}
 .s-from{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);text-align:left}
-.s-lvl{font:600 11px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.s-lvl{flex:none;font:600 11px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .s-lvl.l2{border-color:var(--accent2);color:var(--ink)}
 .s-lvl.l3{border-color:var(--accent);color:var(--ink)}
 .s-lvl.l4{border-color:var(--gold);color:var(--ink);box-shadow:0 0 8px var(--gold)}
@@ -335,3 +335,36 @@ body.zg-kb .s-actions{margin-top:10px}
 .s-opt.s-opt-emo{font-size:52px;min-height:88px;line-height:1;padding:8px}
 .s-opt.s-opt-emo .emo{font-size:1em}
 body.zg-kb .s-prompt.emo-only{font-size:clamp(26px,8vw,40px)}
+
+/* 28.11: вердикт симулятора за віком; шлях рівнів; рядки «Рівень виріс» не виштовхують позначку */
+.s-up>span:first-child{min-width:0;overflow-wrap:anywhere}
+.s-lvlpath{margin:-4px 0 6px}
+.s-grade.kid .s-stars{font-size:clamp(34px,11vw,52px);letter-spacing:.06em;line-height:1.1}
+.s-grade.t-zero b,.s-grade.t-fail b{color:var(--mute);text-shadow:none}
+.s-endbtns .btn{min-width:0}
+.s-endbtns{flex-wrap:wrap}
+.s-endbtns #s-fix{flex:1 1 100%}
+.s-endbtns .btn{white-space:normal}
+.s-dd.neg{color:var(--mute)}
+
+/* масштаб під довжину тексту: слова не рвемо, зменшуємо шрифт */
+.s-opt,.s-prompt,.s-ans b{overflow-wrap:break-word;word-break:normal;hyphens:manual}
+.s-opt.L1{font-size:19px}.s-opt.L2{font-size:16px;line-height:1.25}.s-opt.L3{font-size:14px;line-height:1.25}
+body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{font-size:18px}body[data-theme=kids] .s-opt.L3{font-size:16px}
+.s-prompt.L1{font-size:clamp(26px,7.5vw,40px)}.s-prompt.L2{font-size:clamp(22px,6.2vw,32px);line-height:1.2}.s-prompt.L3{font-size:clamp(18px,5vw,25px);line-height:1.25}
+.s-ans b.L1{font-size:clamp(22px,6.5vw,32px)}.s-ans b.L2{font-size:clamp(18px,5.2vw,26px);line-height:1.2}.s-ans b.L3{font-size:clamp(16px,4.4vw,21px);line-height:1.25}
+
+.s-typobox{border:2px solid var(--good,#22c55e);border-radius:14px;padding:12px;margin-top:10px}.s-typobox .s-fbt.ok{color:var(--good,#16a34a)}
+.s-sug{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+.s-sug:empty{display:none}
+.s-sugb{border:1.5px solid var(--line);background:var(--deep);color:var(--ink);font:500 16px var(--body);padding:9px 14px;border-radius:999px;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.s-sugb:active{background:var(--accent);color:#0a0e1a}
+.s-tile:has(.s-tag){padding-top:28px}
+.s-in.typo[readonly]{text-decoration:none;opacity:1;border-color:var(--good,#22c55e)}
+.s-sheetbtn{display:flex;gap:14px;align-items:center;width:100%;text-align:left;cursor:pointer;margin-top:12px;color:var(--ink);font:inherit}
+.s-sheetbtn b{display:block;font-size:18px}.s-sheetbtn small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.s-sheet-i{font-size:30px;flex:none}
+/* малеча 4–6: без цифр рейтингу й ліг */
+.s-hub.kid .s-rbox,.s-hub.kid .s-stats,.s-hub.kid .s-next,.s-hub.kid .s-prost{display:none}
+.s-kstars{font-size:52px;letter-spacing:4px;line-height:1.2}
+.s-repwrap{margin-top:12px}.s-repbox{margin-top:8px}

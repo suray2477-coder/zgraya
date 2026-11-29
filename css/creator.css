@@ -127,7 +127,7 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .cr-aibox h3{margin-bottom:4px}
 .sw-row{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;align-items:center;margin:10px 0}
 .sw-l{font:600 14px var(--body);color:var(--mute);margin:0}
-.cr-sw{display:flex;width:100%}
+.cr-sw{max-width:100%;display:flex;width:100%}
 .cr-sw button{flex:1 1 0;min-height:48px;padding:6px 6px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .cr-sw button small{font-size:11px;opacity:.8;font-weight:500}
 #cr-ai{margin-top:6px}
@@ -207,3 +207,14 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .tc-pro{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);border:1px dashed var(--accent2)}
 .tc-pro b{font:400 18px var(--display)}
 .tc-empty{text-align:center}
+
+.cr-tools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#cr-text{min-height:150px;max-height:60vh;resize:vertical}
+.cr-tools .btn{width:auto;flex:1 1 auto;min-width:0;padding:8px 10px;font-size:14px;margin:0}
+.lib-sheet{text-decoration:none}
+.cr-agrow{margin-top:12px}.cr-agrow .f{display:block;margin-bottom:6px}.cr-agseg{display:flex;flex-wrap:wrap}.cr-agseg button{flex:1 1 auto;min-width:0}
+.home-vid .sec-h{display:flex;justify-content:space-between;align-items:center}
+.vid-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.vid-card{margin:0;flex:0 0 auto;width:min(220px,62vw);scroll-snap-align:start}
+.vid-card video{width:100%;aspect-ratio:9/16;border-radius:14px;background:#000;display:block;object-fit:cover}
+.vid-card figcaption{font-size:14px;color:var(--mute);margin-top:6px}

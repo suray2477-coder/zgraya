@@ -45,7 +45,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-
 button:focus-visible,a:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
 input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--accent)}
 .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:4px}
-.seg button{border:0;background:none;color:var(--ink);font:500 14px var(--body);padding:9px 12px;min-height:40px;border-radius:9px;cursor:pointer}
+.seg button{border:0;background:none;color:var(--ink);font:500 14px var(--body);padding:9px 12px;min-height:40px;max-width:100%;overflow-wrap:anywhere;border-radius:9px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--accent);color:#0a0e1a;font-weight:600}
 body[data-theme=kids] .seg button[aria-pressed=true]{color:#fff}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line);color:var(--mute)}
