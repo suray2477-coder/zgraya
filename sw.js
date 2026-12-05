@@ -5,7 +5,7 @@
    Особистий додаток («Розробник додатку»): сторінка кладе маніфест і іконки в кеш "zg-app",
    а тут вони віддаються замість стандартних (/manifest.webmanifest, /icons/app-*.png).
    ВЕРСІЯ: міняти VERSION, коли змінюється список SHELL; звичайні правки файлів підхоплюються й так. */
-const VERSION = "zg-v5";
+const VERSION = "zg-v7";
 const APP_CACHE = "zg-app";
 const FONT_CACHE = "zg-fonts";
 const SHELL = [
