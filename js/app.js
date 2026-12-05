@@ -712,8 +712,9 @@
     sec.innerHTML = `${appMode() ? `<button class="btn ghost sm ap-backapp" id="h-backapp">← ${E(cfg ? cfg.name : T("Мій додаток"))}</button>` : ""}
       <button class="ap-entryb" id="h-appb"><span class="ap-entryi" aria-hidden="true">🛠️</span><span><b>${E(T("Розробник додатку"))}</b><small>${E(sub)}</small></span></button>
       <button class="linkbtn" id="h-tr">📲 ${E(T("Перенести ігри на інший пристрій"))}</button>`;
-    const make = $("#h-make", home);
-    if (make) make.after(sec); else home.prepend(sec);
+    /* «Розробник додатку» — не головна дія: ставимо перед нижнім блоком ролей/тарифів */
+    const extra = $("#h-extra", home), make = $("#h-make", home);
+    if (extra) extra.before(sec); else if (make) make.after(sec); else home.prepend(sec);
     $("#h-appb").onclick = () => nav("app");
     $("#h-tr").onclick = () => { txTab = "send"; nav("transfer"); };
     if ($("#h-backapp")) $("#h-backapp").onclick = () => { ss.set("zg:full", null); goHome(); };

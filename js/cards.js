@@ -62,7 +62,7 @@
     if (!sim && (kind === "sim" || kind === "revenge")) sim = lastSim(prog);
     const card = {
       v: 1, kind, gd: ZG.gender(), t: game.t, n: prog.nick || ZG.profile.get().nick || T("Гравець"), ag: game.ag, cc: game.cc,
-      rating: s.rating, league: s.league.name, master: s.master, total: s.total, mp: Math.round(s.masteryPct * 100), ts: ZG.now(),
+      rating: s.rating, league: s.league.name, master: s.master, kn: s.known, total: s.total, mp: Math.round(s.masteryPct * 100), ts: ZG.now(),
       gid: game.id, r: num(ctx.right, num(last.right, 0)), q: num(ctx.total, num(last.total, 0)),
       th: (document.body && document.body.dataset.theme) || ZG.themeFor(game),
     };
@@ -322,8 +322,10 @@
     const ph = 140;
     c.fillStyle = css(P.panel); rr(c, pad, y, cw, ph, 36); c.fill();
     c.lineWidth = 6; c.strokeStyle = css(P.accent); c.stroke();
-    text(c, T("Майстер: {0} з {1} карток", card.master || 0, card.total || 0), W / 2, y + 22, { maxW: cw - 80, max: 52, min: 28, font: D, color: css(P.pink), align: "center" });
-    const pct = card.total ? Math.min(1, card.master / card.total) : 0;
+    /* «Знаю» і вище — те, що вже вивчено; «Майстер» з'являється лише після повторень у різні дні, тож одразу після ідеального раунду там 0 */
+    const kn = card.kn != null ? card.kn : card.master || 0;
+    text(c, T("Знаю: {0} з {1} карток", kn, card.total || 0), W / 2, y + 22, { maxW: cw - 80, max: 52, min: 28, font: D, color: css(P.pink), align: "center" });
+    const pct = card.total ? Math.min(1, kn / card.total) : 0;
     c.fillStyle = css(P.ink, 0.12); rr(c, pad + 50, y + ph - 48, cw - 100, 22, 11); c.fill();
     const bg = c.createLinearGradient(pad + 50, 0, W - pad - 50, 0); bg.addColorStop(0, css(P.accent)); bg.addColorStop(1, css(P.accent2));
     c.fillStyle = bg; rr(c, pad + 50, y + ph - 48, Math.max(22, (cw - 100) * pct), 22, 11); c.fill();
@@ -361,7 +363,7 @@
     lines.push(T("Звіт «Зграя»: {0}", game.t));
     lines.push(T("Учень (нік): {0}", rep.n));
     if (rep.s && rep.s.total) lines.push(T("Остання сесія: {0} з {1}", rep.s.right, rep.s.total));
-    lines.push(T("Майстер: {0} з {1} карток", rep.master, rep.total));
+    lines.push(rep.kn != null ? T("Знаю: {0} з {1} карток (з них «Майстер»: {2})", rep.kn, rep.total, rep.master) : T("Майстер: {0} з {1} карток", rep.master, rep.total));
     if (rep.runaways) lines.push((rep.runaways % 10 === 1 && rep.runaways % 100 !== 11 ? T("Ще тренує: {0} картку з помилками", rep.runaways) : rep.runaways % 10 >= 2 && rep.runaways % 10 <= 4 && (rep.runaways % 100 < 12 || rep.runaways % 100 > 14) ? T("Ще тренує: {0} картки з помилками", rep.runaways) : T("Ще тренує: {0} карток з помилками", rep.runaways)));
     lines.push(T("Рейтинг знань: {0} ({1})", rep.rating, leagueName(rep.league)));
     if (rep.sim && rep.sim.pred != null) lines.push(rep.sim.real != null ? T("Симулятор: прогноз {0}, реальна оцінка {1}", gradeTxt(rep.sim.pred, rep.cc), gradeTxt(rep.sim.real, rep.cc)) : T("Симулятор: прогноз {0}", gradeTxt(rep.sim.pred, rep.cc)));

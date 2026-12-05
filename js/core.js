@@ -63,17 +63,54 @@
     return { NL: "nl-NL", DE: "de-DE", PL: "pl-PL", CZ: "cs-CZ" }[cc] || "en-US";
   };
   ZG.canSpeak = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
-  ZG.speak = (text, opts) => {
+  /* Якісний голос: сервер Зграї озвучує фразу голосом Gemini й кешує її (одна фраза — один раз для всіх).
+     Немає сервера/ключа/інтернету → голос браузера, як раніше. */
+  const ttsMem = new Map();
+  let ttsAudio = null, ttsSeq = 0;
+  ZG.ttsServer = true;
+  const browserSpeak = (clean, o) => {
     try {
-      if (!ZG.canSpeak() || !text) return;
-      const o = opts || {}, clean = String(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/\s+/g, " ").trim();
-      if (!clean) return;
+      if (!ZG.canSpeak()) return;
       const u = new SpeechSynthesisUtterance(clean), lang = o.lang || ZG.ttsLang(clean, o.cc);
       u.lang = lang; u.rate = o.rate || 0.9; u.pitch = 1.05;
       const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
       if (v) u.voice = v;
       if (!o.queue) speechSynthesis.cancel();
       speechSynthesis.speak(u);
+    } catch (e) {}
+  };
+  ZG.speak = (text, opts) => {
+    try {
+      if (!text) return;
+      const o = opts || {}, clean = String(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      if (!clean) return;
+      const lang = o.lang || ZG.ttsLang(clean, o.cc), my = ++ttsSeq;
+      if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} ttsAudio = null; }
+      try { if (ZG.canSpeak()) speechSynthesis.cancel(); } catch (e) {}
+      if (!ZG.API || !ZG.ttsServer || clean.length > 240 || !navigator.onLine) return browserSpeak(clean, o);
+      const url = ZG.API + "/api/tts?l=" + encodeURIComponent(lang) + "&t=" + encodeURIComponent(clean);
+      const got = ttsMem.get(url) || fetch(url).then((r) => {
+        if (r.status === 503 || r.status === 404) ZG.ttsServer = false; /* сервер без голосу — більше не питаємо в цій сесії */
+        if (!r.ok) throw new Error("tts " + r.status);
+        return r.blob();
+      }).then((b) => URL.createObjectURL(b));
+      ttsMem.set(url, got);
+      got.then((src) => {
+        if (my !== ttsSeq) return;
+        const a = new Audio(src); ttsAudio = a;
+        a.play().catch(() => browserSpeak(clean, o));
+      }).catch(() => { ttsMem.delete(url); if (my === ttsSeq) browserSpeak(clean, o); });
+    } catch (e) {}
+  };
+  /** Підготувати озвучку заздалегідь (щоб наступне питання звучало без затримки). */
+  ZG.speakPrefetch = (text, cc) => {
+    try {
+      if (!ZG.API || !ZG.ttsServer || !navigator.onLine) return;
+      const clean = String(text || "").replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      if (!clean || clean.length > 240) return;
+      const url = ZG.API + "/api/tts?l=" + encodeURIComponent(ZG.ttsLang(clean, cc)) + "&t=" + encodeURIComponent(clean);
+      if (!ttsMem.has(url)) ttsMem.set(url, fetch(url).then((r) => { if (r.status === 503 || r.status === 404) ZG.ttsServer = false; if (!r.ok) throw 0; return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => { ttsMem.delete(url); throw 0; }));
+      ttsMem.get(url).catch(() => {});
     } catch (e) {}
   };
   /* ---------- звертання (гендер) ----------
@@ -310,10 +347,14 @@
   };
   ZG.parseMaterial = (text) => {
     const pairs = [], eqs = [], bad = [], heads = [];
+    let title = "";
     const src = String(text || "").split(/\r?\n/).flatMap((l) => (l.trim() && !l.trim().startsWith("#") ? ZG.explodeLine(l.trim()) : [l]));
     src.forEach((raw, i) => {
       const line = raw.trim();
       /* «## Метали» — заголовок теми для наступних карток (для шпаргалки); інші # — коментар */
+      /* «Назва: …» — назва гри від AI (перший такий рядок) */
+      const tm = line.replace(/\*+/g, "").match(/^(?:назва|название|title|titel|naam|tytuł|název)(?:\s+гри|\s+игры)?\s*[:：]\s*(.+)$/i);
+      if (tm) { if (!title) title = tm[1].replace(/^["«„“]|["»“”]$/g, "").trim().slice(0, 60); return; }
       if (/^##\s+\S/.test(line)) { const t = line.replace(/^##\s+/, "").trim().slice(0, 60); if (heads.length && heads[heads.length - 1][0] === pairs.length) heads[heads.length - 1][1] = t; else heads.push([pairs.length, t]); return; }
       if (!line || line.startsWith("#")) return;
       if (/->|→|=>/.test(line)) {
@@ -326,16 +367,28 @@
       /* «;» і табуляція — головні роздільники; тире ділить рядок лише тоді, коли їх немає
          (інакше «Іменник — це частина мови ; іменник ; …» ламався, а тире зникали з пояснень) */
       const parts = (/[\t;]/.test(line) ? line.split(/\t|;/) : line.split(/\s[—–-]\s/)).map((x) => x.trim());
-      if (parts.length >= 2 && parts[0] && parts[1]) pairs.push([parts[0], parts[1], parts.slice(2).join(" ").trim()]);
-      else bad.push(i + 1);
+      if (parts.length >= 2 && parts[0] && parts[1]) {
+        /* 4-те поле «хибна1 | хибна2 | хибна3» — варіанти з тієї ж теми для режиму вибору */
+        let d = "", rest = parts.slice(2);
+        if (parts.length >= 4 && /\|/.test(parts[parts.length - 1])) {
+          const own = new Set(parts[1].split(/\s*\|\s*/).map(ZG.norm));
+          const seen = new Set();
+          d = parts[parts.length - 1].replace(/^(?:хибні|неправильні|варіанти|distractors|wrong)[^:]{0,20}:\s*/i, "").split("|").map((x) => x.trim())
+            .filter((x) => { const n = ZG.norm(x); if (!x || own.has(n) || seen.has(n)) return false; seen.add(n); return true; }).slice(0, 3).join(" | ");
+          rest = parts.slice(2, -1);
+        }
+        const card = [parts[0], parts[1], rest.join(" ").trim()];
+        if (d) card.push(d);
+        pairs.push(card);
+      } else bad.push(i + 1);
     });
-    return { pairs, eqs, bad, heads: heads.filter((h) => h[0] < pairs.length) };
+    return { pairs, eqs, bad, title, heads: heads.filter((h) => h[0] < pairs.length) };
   };
 
   /* ---------- гра з посилання ----------
      GAME = { v:2, t:назва, au:автор, r:'teacher'|'parent'|'student'|'tutor', ag:вікова група, cc:країна,
               ex:тип контрольної, q:підпис колонки 1, a:підпис колонки 2, cs:1|0 регістр важливий,
-              p:[[питання, відповідь, пояснення]], e:[[[ліва частина],[права частина]]] } */
+              p:[[питання, відповідь, пояснення, «хибна1 | хибна2 | хибна3»?]], e:[[[ліва частина],[права частина]]] } */
   ZG.loadGame = () => {
     const raw = ZG.params.get("g");
     const g = ZG.dec(raw);
@@ -418,7 +471,7 @@
       let runaways = 0;
       keys.forEach((k) => { const st = p.cards[k]; lv[st ? st.lvl : 0]++; if (ZG.mastery.isRunaway(st)) runaways++; });
       const rating = ZG.elo.rating(p.theta);
-      return { total: keys.length, levels: lv, master: lv[4], runaways, rating, league: ZG.league(rating),
+      return { total: keys.length, levels: lv, master: lv[4], known: lv[3] + lv[4], runaways, rating, league: ZG.league(rating),
                masteryPct: keys.length ? (lv[2] * 0.4 + lv[3] * 0.75 + lv[4]) / keys.length : 0 };
     },
     award(p, id) { if (!p.badges[id]) { p.badges[id] = ZG.now(); return true; } return false; },
@@ -462,7 +515,7 @@
     make(game, p, extra) {
       const s = ZG.progress.summary(game, p), last = p.sessions[p.sessions.length - 1] || {}, sim = p.sims[p.sims.length - 1];
       return Object.assign({ v: 1, gid: game.id, t: game.t, n: p.nick || "Гравець", ag: game.ag, cc: game.cc, ts: ZG.now(),
-        rating: s.rating, league: s.league.name, master: s.master, total: s.total, runaways: s.runaways, mp: Math.round(s.masteryPct * 100),
+        rating: s.rating, league: s.league.name, master: s.master, kn: s.known, total: s.total, runaways: s.runaways, mp: Math.round(s.masteryPct * 100),
         s: { right: last.right || 0, total: last.total || 0 }, sim: sim ? { pred: sim.pred, real: sim.real, ex: sim.ex } : null,
         badges: Object.keys(p.badges) }, extra || {});
     },

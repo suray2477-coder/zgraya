@@ -601,6 +601,14 @@
     const all = uniq(G.p.map((q) => (it.dir === 1 ? q[0] : splitAlts(q[1])[0] || q[1])));
     const taken = new Set(v.alts.map(ZG.norm));
     const pick = [];
+    /* свої хибні варіанти картки (з тієї ж теми, від AI) — у першу чергу; малечі — 2, іншим — 3 */
+    const own = it.dir === 1 ? [] : String(BY[it.k][3] || "").split("|").map((x) => x.trim()).filter(Boolean);
+    if (own.length) {
+      const want = G.ag === "k" ? 2 : 3;
+      ZG.shuf(own).forEach((c) => { const n = ZG.norm(c); if (pick.length < want && !taken.has(n)) { pick.push(c); taken.add(n); } });
+      ZG.shuf(all).forEach((c) => { if (pick.length < 2 && !taken.has(ZG.norm(c))) { pick.push(c); taken.add(ZG.norm(c)); } });
+      return ZG.shuf([v.alts[0]].concat(pick));
+    }
     (P.conf[it.k] || []).forEach((c) => {
       if (pick.length >= 2) return;
       const n = ZG.norm(c);
@@ -700,10 +708,11 @@
     /* відповідь-емодзі (🎸) надрукувати не можна: перевертаємо картку назад або даємо вибір */
     const emoAns = (x) => x.alts.length > 0 && x.alts.every((a) => ZG.emojiOnly(a));
     if (!choice && emoAns(v) && it.dir === 1 && !ZG.emojiOnly(BY[it.k][1])) { it.dir = 0; v = itemView(it); }
-    if (!choice && emoAns(v)) choice = true;
+    const forced = !choice && emoAns(v); /* відповідь-емодзі не надрукуєш — вибір тут не підказка і рівень не обмежує */
+    if (forced) choice = true;
     let opts = choice ? options(it, v) : null;
     if (choice && opts.length < 2 && G.ag !== "k") { choice = false; opts = null; }
-    S.cur = { it, v, choice, opts, done: false };
+    S.cur = { it, v, choice, opts, forced, done: false };
     { const p = BY[it.k]; ZG.fbCtx = { mode: S.mode, gid: G.id, title: G.t, ag: G.ag, card: { q: p[0], a: p[1], e: p[2] || "", dir: it.dir, prompt: v.prompt, alts: v.alts, choice, opts, lvl: lvl(it.k) } }; }
     const kid = G.ag === "k";
     const l = lvl(it.k), L = LV();
@@ -715,7 +724,7 @@
       <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
         <div class="s-from"><span>${E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
         <div class="s-prompt${ZG.emojiOnly(v.prompt) ? " emo-only" : lenCls(v.prompt)}">${ZG.fmt(v.prompt)}</div>
-        ${kid && ZG.canSpeak() ? `<button class="btn ghost sm s-say" id="s-say">${E(ZG.t("Послухати"))}</button>` : ""}
+        ${ZG.canSpeak() || ZG.API ? `<button class="btn ghost sm s-say" id="s-say" aria-label="${E(ZG.t("Послухати"))}">🔊 ${E(ZG.t("Послухати"))}</button>` : ""}
         ${choice ? `<div class="s-ask">${E(ZG.t("Обери: {0}", v.label))}</div>` : `<label class="s-ask" for="s-in">${E(ZG.t("Напиши: {0}", v.label))}</label>`}
         ${choice ? `<div class="s-opts${kid ? " s-kid" : ""}">${opts.map((o, i) => `<div class="s-optw"><button class="s-opt${ZG.emojiOnly(o) ? " s-opt-emo" : lenCls(o)}" data-i="${i}">${ZG.fmt(o)}</button>${kid && ZG.canSpeak() && !ZG.emojiOnly(o) ? `<button class="s-hear" data-h="${i}" aria-label="${E(ZG.t("Послухати"))}"></button>` : ""}</div>`).join("")}</div>`
           : `<input id="s-in" class="s-in" type="text"${numericAns(v.alts) ? ' inputmode="numeric"' : ""} autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="${E(ZG.t("Натисни тут і введи відповідь"))}" aria-label="${E(v.label)}">`}
@@ -759,12 +768,17 @@
       }
     }
     ZG.$("#s-idk").onclick = () => submit(S, null, choice);
-    if (kid) {
+    {
       /* картинку без слів не прочитати — тоді гра читає саме завдання */
       const say = () => ZG.speak(ZG.emojiOnly(v.prompt) ? ZG.t("Обери: {0}", v.label) : v.prompt, { cc: G.cc });
       const sb = ZG.$("#s-say"); if (sb) sb.onclick = say;
-      ZG.$$(".s-hear").forEach((h) => (h.onclick = () => ZG.speak(opts[+h.dataset.h], { cc: G.cc })));
-      if (ZG.touched) setTimeout(say, 250);
+      if (kid) {
+        ZG.$$(".s-hear").forEach((h) => (h.onclick = () => ZG.speak(opts[+h.dataset.h], { cc: G.cc })));
+        if (ZG.touched) setTimeout(say, 250);
+        /* наступне питання — озвучити заздалегідь */
+        const nx = S.queue && S.queue[S.i + 1];
+        if (nx && ZG.speakPrefetch) { const nv = itemView(nx); ZG.speakPrefetch(ZG.emojiOnly(nv.prompt) ? ZG.t("Обери: {0}", nv.label) : nv.prompt, G.cc); }
+      }
     }
     S.qStart = ZG.now(); S.paused = false;
     startTick(S);
@@ -802,7 +816,7 @@
     }
     const card = ZG.progress.card(P, k);
     const lvBefore = card.lvl;
-    ZG.mastery.answer(card, ok, !!viaChoice && !idk && G.ag !== "k"); /* малеча завжди обирає з варіантів — їй вибір не обмежує рівень */
+    ZG.mastery.answer(card, ok, !!viaChoice && !idk && G.ag !== "k" && !(S.cur && S.cur.forced)); /* малеча завжди обирає з варіантів — їй вибір не обмежує рівень */
     const d = ZG.elo.update(P, k, ok);
     S.dRating += d; S.total++;
     S.lastOk[k] = ok;
@@ -1076,7 +1090,7 @@
         ${R.mode !== "sim" && R.mode !== "eq" ? "" : ""}
       </div>
       ${R.nb.length ? `<div class="panel s-newb"><div class="s-kicker">${E(ZG.t("Нові бейджі"))}</div><div class="s-bgrid">${R.nb.map((id) => { const b = badgeInfo(id); return `<div class="s-badge got new"><span class="s-medal"></span><b>${E(b.name)}</b><small>${E(b.desc)}${b.rare ? " · " + E(b.rare) : ""}</small></div>`; }).join("")}</div></div>` : ""}
-      ${R.up.length ? `<div class="panel s-ups"><div class="s-kicker">${E(ZG.t("Картки піднялися: {0}", R.up.length))}</div><p class="s-micro s-lvlpath">${E(ZG.t("Шлях картки: {0}", L.join(" → ")))}</p>${R.up.map((k) => `<div class="s-up"><span>${ZG.fmt(BY[k][0])}</span><span class="s-lvl l${lvl(k)}">${E(L[lvl(k)])}</span></div>`).join("")}</div>` : ""}
+      ${R.up.length ? `<div class="panel s-ups"><div class="s-kicker">${E(ZG.t("Картки піднялися: {0}", R.up.length))}</div><p class="s-micro s-lvlpath">${E(ZG.t("Шлях картки: {0}", L.join(" → ")))}<br>${E(ZG.t("«Знаю» — після правильної відповіді в наступний день, «Майстер» — ще через 3 дні."))}${G.ag !== "k" ? " " + E(ZG.t("Вибір із варіантів піднімає до «Майже знаю»; щоб вище — напиши відповідь сам.")) : ""}</p>${R.up.map((k) => `<div class="s-up"><span>${ZG.fmt(BY[k][0])}</span><span class="s-lvl l${lvl(k)}">${E(L[lvl(k)])}</span></div>`).join("")}</div>` : ""}
       ${R.wrongHtml || ""}
       <div class="row s-endbtns">${R.fix ? `<button class="btn s-big" id="s-fix">${E(ZG.t("Потренувати помилки ({0})", R.fixN))}</button><button class="btn ghost" id="s-again">${E(ZG.t("Ще раз"))}</button>` : `<button class="btn s-big" id="s-again">${E(ZG.t("Ще раунд"))}</button>`}<button class="btn ghost" id="s-hub">${E(ZG.t("До меню гри"))}</button></div>
       <div id="s-cards"></div>
