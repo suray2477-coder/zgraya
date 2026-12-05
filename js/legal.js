@@ -1,11 +1,15 @@
 /* Зграя 2 — базова юридична основа: Умови користування, Політика конфіденційності,
    згода «Ознайомлений(-а) і погоджуюсь» при першому вході. Тексти: uk / en / ru (custom → en).
-   ШАБЛОН: перед платним запуском перевірити з юристом і заповнити реквізити власника (OWNER). */
+   Реквізити власника заповнено 05.12.2026; перед платним запуском перевірити тексти з юристом. */
 (function () {
   "use strict";
   const ZG = window.ZG;
-  const VERSION = ZG && ZG.API ? "2026-11-29" : "2026-11-25";
-  const OWNER = { name: "[Назва власника сервісу / ФОП]", email: "[email]", country: "[країна]" };
+  const VERSION = ZG && ZG.API ? "2026-12-06" : "2026-11-25";
+  /* власник (05.12.2026): фізична особа; після реєстрації ФОП/компанії — оновити назву й підняти VERSION */
+  const OWNER = {
+    name: "Сураєв Володимир Вячеславович", country: "Україна", email: "zgraya.org@gmail.com",
+    en: { name: "Volodymyr Suraiev", country: "Ukraine" }, ru: { name: "Сураев Владимир Вячеславович", country: "Украина" },
+  };
   ZG.LEGAL = { VERSION, OWNER };
   ZG.consent = {
     get: () => ZG.store.get("zg2:consent", null),
@@ -31,7 +35,10 @@
         ["Короткі посилання", "Коли ви ділитеся грою або карткою результату, ми зберігаємо на сервері вміст цього посилання (той самий, що й так пішов би в месенджер: матеріал гри, нік і результат на картці), щоб надіслати коротку адресу на кшталт zgraya.org/?s=…. Більше нічого з пристрою не передається. Якщо сервер недоступний, надсилається звичайне довге посилання.", "srv"],
         ["Анонімна статистика", "Щоб покращувати сервіс, ми рахуємо анонімні події: створено гру (назва, кількість карток, вік гравців, країна школи, тип роботи — без питань і відповідей), відкрито гру, завершено раунд, натиснуто «Поділитися» (що саме і через який месенджер), відкрито картку результату. Для офлайн-додатка так само рахуємо: почато й завершено збирання додатка (для учня чи для вчителя), встановлення (Android, iPhone чи комп'ютер), відкриття без інтернету і перенесення на інший пристрій (QR, код чи посилання). Назва й іконка додатка, ігри та прогрес при цьому на сервер не надсилаються; події без інтернету чекають на пристрої й ідуть, коли з'явиться мережа. Ми не збираємо ніки, оцінки, відповіді, IP-адреси чи ідентифікатори пристрою; країну визначаємо за запитом і зберігаємо лише її код. Статистику можна вимкнути перемикачем нижче; ми також не надсилаємо її, якщо браузер передає сигнал «Не відстежувати» (DNT або GPC).", "srv"],
         ["Що ви передаєте самі", "Коли ви натискаєте «Поділитися», «Звіт вчителю» чи «Показати батькам», дані йдуть через обраний вами месенджер лише тим, кому ви їх надіслали. Перенесення ігор і прогресу на інший пристрій відбувається без нашого сервера — через QR-код, код чи посилання, які ви передаєте самі; ім'я з пристрою не переноситься. На месенджери поширюються їхні власні правила."],
-        ["Мінімум даних", "Імені, прізвища, школи, телефону чи фото ми не просимо. Використовуйте нік і не вписуйте персональні дані в ігри та звіти."],
+        ["Фото аркуша (за бажанням)", "Якщо ви натискаєте «Сфотографувати аркуш», фото (до 4, стиснені на пристрої, без геоданих) разом із текстом запиту передаються через наш сервер до Google Gemini API, щоб скласти картки. Ми фото не зберігаємо ні на сервері, ні в журналах; за умовами платного Gemini API Google не використовує ці дані для навчання своїх моделей. Фотографуйте лише навчальний аркуш — без облич, прізвищ та інших персональних даних. Щоб рахувати денний ліміт, ми зберігаємо випадковий ідентифікатор, створений на пристрої, і зашифрований відбиток IP-адреси на одну добу.", "srv"],
+        ["Озвучка", "Щоб прочитати питання вголос, текст фрази (без ніка й відповідей гравця) надсилається на наш сервер і до Google Cloud Text-to-Speech; готовий звук кешується, щоб ту саму фразу не озвучувати вдруге.", "srv"],
+        ["Звернення й назви картинок", "Коли ви натискаєте «Повідомити про помилку», ми зберігаємо ваш текст і дані поточної картки, щоб виправити помилку. Якщо в створеній грі є назва картинки, якої немає в нашому наборі, ми зберігаємо лише цю назву, мову й вік гравців — щоб домалювати картинку.", "srv"],
+        ["Мінімум даних", "Імені, прізвища, школи чи телефону ми не просимо; фото — лише аркуша і лише якщо ви самі його надсилаєте. Використовуйте нік і не вписуйте персональні дані в ігри та звіти."],
         ["Без рекламного відстеження", "Рекламних трекерів і сторонньої аналітики немає, дані не продаються. Сторінка може завантажувати шрифти Google Fonts і скрипт Telegram — ці сервіси бачать технічні дані запиту (IP-адресу)."],
         ["Діти", "Для молодших 16 років потрібна згода батьків. Профілі дітей приватні; публічних рейтингів з іменами немає."],
         ["Оплата", "Платіжні дані обробляє платіжний провайдер; ми їх не зберігаємо."],
@@ -45,7 +52,7 @@
     en: {
       termsH: "Terms of Use", privH: "Privacy Policy", ver: "Version of",
       terms: [
-        ["What this is", `Zgraya turns study material into a practice game. The service is provided by ${O.name} (${O.country}). Contact: ${O.email}.`],
+        ["What this is", `Zgraya turns study material into a practice game. The service is provided by ${O.en.name} (${O.en.country}). Contact: ${O.email}.`],
         ["Who may use it", "Adults on their own. Children and teens under 16 only with the consent of a parent or legal guardian, who is responsible for the child's use. For children under 13, an adult creates and sends the game."],
         ["Your material", "Only add material you have the right to use (your own notes, a teacher's worksheet for learning). Do not add other people's personal data. You are responsible for the content of games you create."],
         ["No guaranteed results", "The simulator's grade forecast is a guide, not a promise. Answers in games are created by users or AI services and may contain mistakes — check important facts with your textbook."],
@@ -59,7 +66,10 @@
         ["Short links", "When you share a game or a result card, we store the contents of that link on our server (the same thing that would otherwise go into the messenger: the game material, the nickname and the result on the card) so that a short address like zgraya.org/?s=… can be sent instead. Nothing else from the device is sent. If the server is unavailable, the regular long link is shared.", "srv"],
         ["Anonymous statistics", "To improve the service we count anonymous events: a game was created (title, number of cards, players' age group, school country, type of test — without questions or answers), a game was opened, a round was finished, Share was tapped (what was shared and through which messenger), a result card was opened. For the offline app we count in the same way: app building started and finished (for a student or a teacher), installation (Android, iPhone or computer), opening without internet and transfer to another device (QR, code or link). The app's name and icon, games and progress are not sent to the server; events made offline wait on the device and are sent once there is a connection. We do not collect nicknames, grades, answers, IP addresses or device identifiers; the country is derived from the request and only its code is stored. You can turn statistics off with the switch below; we also send nothing if your browser sends a Do Not Track or GPC signal.", "srv"],
         ["What you share yourself", "When you tap Share, Report to teacher or Show parents, data travels through the messenger you choose, only to the people you send it to. Moving games and progress to another device happens without our server — through a QR code, code or link that you pass on yourself; the name saved on the device is not transferred. Those messengers apply their own rules."],
-        ["Minimal data", "We never ask for your name, school, phone or photo. Use a nickname and keep personal data out of games and reports."],
+        ["Worksheet photos (optional)", "If you tap Photograph the worksheet, the photos (up to 4, compressed on the device, without location data) and the request text go through our server to the Google Gemini API to build the cards. We do not store the photos on the server or in logs; under the paid Gemini API terms Google does not use this data to train its models. Photograph only the study sheet — no faces, names or other personal data. To count the daily limit we keep a random identifier created on the device and a hashed fingerprint of the IP address for one day.", "srv"],
+        ["Voice", "To read a question aloud, the phrase text (without the nickname or the player's answers) is sent to our server and to Google Cloud Text-to-Speech; the audio is cached so the same phrase is not voiced twice.", "srv"],
+        ["Reports and picture names", "When you tap Report a mistake, we store your text and the current card so we can fix the mistake. If a created game uses a picture name that is not in our set, we store only that name, the language and the players' age group so we can draw it.", "srv"],
+        ["Minimal data", "We never ask for your name, school or phone; photos are only of a worksheet and only if you send one. Use a nickname and keep personal data out of games and reports."],
         ["No advertising tracking", "No advertising trackers or third-party analytics, no selling of data. The page may load Google Fonts and the Telegram script; these services see technical request data (IP address)."],
         ["Children", "Users under 16 need parental consent. Children's profiles are private; there are no public rankings with names."],
         ["Payments", "Payment data is processed by the payment provider; we do not store it."],
@@ -73,7 +83,7 @@
     ru: {
       termsH: "Условия использования", privH: "Политика конфиденциальности", ver: "Версия от",
       terms: [
-        ["Что это", `«Зграя» превращает учебный материал в игру-тренажёр. Сервис предоставляет ${O.name} (${O.country}). Обращения: ${O.email}.`],
+        ["Что это", `«Зграя» превращает учебный материал в игру-тренажёр. Сервис предоставляет ${O.ru.name} (${O.ru.country}). Обращения: ${O.email}.`],
         ["Кто может пользоваться", "Взрослые — самостоятельно. Дети и подростки младше 16 лет — с согласия родителей или законных представителей, которые отвечают за использование ребёнком. Для детей младше 13 лет игру создаёт и отправляет взрослый."],
         ["Ваш материал", "Добавляйте только материал, на который у вас есть право (свои заметки, листы учителя для учёбы). Не добавляйте персональные данные других людей. Вы отвечаете за содержание созданных игр."],
         ["Без гарантии результата", "Прогноз оценки в симуляторе — ориентир, а не обещание. Ответы в играх создают пользователи или AI-сервисы, они могут содержать ошибки — проверяйте важное по учебнику."],
@@ -87,7 +97,10 @@
         ["Короткие ссылки", "Когда вы делитесь игрой или карточкой результата, мы сохраняем на сервере содержимое этой ссылки (то же, что и так ушло бы в мессенджер: материал игры, ник и результат на карточке), чтобы отправить короткий адрес вида zgraya.org/?s=…. Больше ничего с устройства не передаётся. Если сервер недоступен, отправляется обычная длинная ссылка.", "srv"],
         ["Анонимная статистика", "Чтобы улучшать сервис, мы считаем анонимные события: создана игра (название, количество карточек, возраст игроков, страна школы, тип работы — без вопросов и ответов), открыта игра, завершён раунд, нажато «Поделиться» (что именно и через какой мессенджер), открыта карточка результата. Для офлайн-приложения так же считаем: начата и завершена сборка приложения (для ученика или для учителя), установка (Android, iPhone или компьютер), открытие без интернета и перенос на другое устройство (QR, код или ссылка). Название и иконка приложения, игры и прогресс на сервер не отправляются; события без интернета ждут на устройстве и уходят, когда появится сеть. Мы не собираем ники, оценки, ответы, IP-адреса или идентификаторы устройства; страну определяем по запросу и храним только её код. Статистику можно отключить переключателем ниже; мы также не отправляем её, если браузер передаёт сигнал «Не отслеживать» (DNT или GPC).", "srv"],
         ["Что вы передаёте сами", "Когда вы нажимаете «Поделиться», «Отчёт учителю» или «Показать родителям», данные идут через выбранный вами мессенджер только тем, кому вы их отправили. Перенос игр и прогресса на другое устройство происходит без нашего сервера — через QR-код, код или ссылку, которые вы передаёте сами; имя с устройства не переносится. На мессенджеры распространяются их собственные правила."],
-        ["Минимум данных", "Мы не просим имя, школу, телефон или фото. Используйте ник и не вписывайте персональные данные в игры и отчёты."],
+        ["Фото листа (по желанию)", "Если вы нажимаете «Сфотографировать лист», фото (до 4, сжатые на устройстве, без геоданных) вместе с текстом запроса передаются через наш сервер в Google Gemini API, чтобы составить карточки. Мы не храним фото ни на сервере, ни в журналах; по условиям платного Gemini API Google не использует эти данные для обучения своих моделей. Фотографируйте только учебный лист — без лиц, фамилий и других персональных данных. Чтобы считать дневной лимит, мы храним случайный идентификатор, созданный на устройстве, и зашифрованный отпечаток IP-адреса в течение суток.", "srv"],
+        ["Озвучка", "Чтобы прочитать вопрос вслух, текст фразы (без ника и ответов игрока) отправляется на наш сервер и в Google Cloud Text-to-Speech; готовый звук кэшируется, чтобы одну и ту же фразу не озвучивать повторно.", "srv"],
+        ["Обращения и названия картинок", "Когда вы нажимаете «Сообщить об ошибке», мы сохраняем ваш текст и данные текущей карточки, чтобы исправить ошибку. Если в созданной игре есть название картинки, которой нет в нашем наборе, мы сохраняем только это название, язык и возраст игроков — чтобы дорисовать картинку.", "srv"],
+        ["Минимум данных", "Мы не просим имя, школу или телефон; фото — только листа и только если вы сами его отправляете. Используйте ник и не вписывайте персональные данные в игры и отчёты."],
         ["Без рекламного отслеживания", "Рекламных трекеров и сторонней аналитики нет, данные не продаются. Страница может загружать шрифты Google Fonts и скрипт Telegram — эти сервисы видят технические данные запроса (IP-адрес)."],
         ["Дети", "Для младше 16 лет нужно согласие родителей. Профили детей приватны; публичных рейтингов с именами нет."],
         ["Оплата", "Платёжные данные обрабатывает платёжный провайдер; мы их не храним."],
