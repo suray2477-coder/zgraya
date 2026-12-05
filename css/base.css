@@ -1,14 +1,14 @@
 /* Зграя 2 — базові стилі й теми. Модулі додають власні файли css/*.css і користуються цими змінними та класами. */
 :root{
   --bg:#0a0e1a;--bg2:#121a2e;--panel:#151f38;--line:#26345a;--deep:#060912;
-  --ink:#f3f6ff;--mute:#9fb0d6;--accent:#c6ff3d;--accent2:#ff4fd8;--warn:#ffb547;
+  --ink:#f3f6ff;--mute:#b3c1e0;--accent:#c6ff3d;--accent2:#ff4fd8;--warn:#ffb547;
   --ok:#3dffa2;--bad:#ff5470;--gold:#ffd23f;
   --r:14px;--shadow:0 0 0 1px rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.35);
   --display:"Russo One","Arial Black",Impact,sans-serif;--body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 body[data-theme=space]{--bg:#070b1f;--bg2:#0f1640;--panel:#121a45;--line:#2a3570;--accent:#7cf7ff;--accent2:#a77bff}
 body[data-theme=field]{--bg:#06180f;--bg2:#0b2618;--panel:#0f301f;--line:#1f5236;--accent:#ffe14d;--accent2:#ffffff}
-body[data-theme=kids]{--bg:#fff8ec;--bg2:#ffefd6;--panel:#ffffff;--line:#f0d9b5;--deep:#fff3e0;--ink:#2a2140;--mute:#6f6585;--accent:#ff7a1a;--accent2:#7b5cff;--ok:#12a150;--bad:#e5364f;--shadow:0 6px 0 #f0d9b5}
+body[data-theme=kids]{--bg:#fff8ec;--bg2:#ffefd6;--panel:#ffffff;--line:#f0d9b5;--deep:#fff3e0;--ink:#2a2140;--mute:#5d5373;--accent:#ff7a1a;--accent2:#7b5cff;--ok:#12a150;--bad:#e5364f;--shadow:0 6px 0 #f0d9b5}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 80% -10%,var(--bg2),transparent 60%),var(--bg);color:var(--ink);
@@ -48,7 +48,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;-webk
 .seg button{border:0;background:none;color:var(--ink);font:500 14px var(--body);padding:9px 12px;min-height:40px;max-width:100%;overflow-wrap:anywhere;border-radius:9px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--accent);color:#0a0e1a;font-weight:600}
 body[data-theme=kids] .seg button[aria-pressed=true]{color:#fff}
-.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line);color:var(--mute)}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:14px;border:1px solid var(--line);color:var(--mute)}
 .bar{height:10px;background:var(--deep);border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .3s}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--mute);font-weight:600}
 .scroll{overflow-x:auto}
@@ -69,7 +69,7 @@ sub{font-size:.62em}
 .consent label.ck,.ck{display:flex;gap:12px;align-items:flex-start;margin:14px 0;font-size:15px;line-height:1.45;cursor:pointer}
 .ck input{flex:none;margin-top:2px}
 .legal ol{padding-left:20px}.legal li{margin:8px 0}
-.legal-foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.legal-foot{text-align:center;font-size:14px;color:var(--mute);padding:8px 16px calc(env(safe-area-inset-bottom) + 18px)}
 .legal-foot a{color:var(--mute)}
 
 /* ===== Ігрові стилі (топ-10). Власні жанрові теми, без чужих брендів. ===== */

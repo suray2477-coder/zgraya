@@ -29,7 +29,7 @@ body[data-theme=brawl] .zc .zc-h{-webkit-text-stroke:0}
 .zc-prev-p img{height:auto;object-fit:contain}
 .zc-facts{margin:8px 0 12px;padding-left:20px}
 .zc-facts li{margin:4px 0}
-.zc-note{font-size:13px;margin-top:10px}
+.zc-note{font-size:14px;margin-top:10px}
 .zc-tip ul{padding-left:20px;margin:6px 0 14px}
 .zc-tip li{margin:6px 0}
 .zc-react{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
@@ -49,13 +49,13 @@ body[data-theme=kids] .zc-perks li::before,body[data-theme=anime] .zc-perks li::
 .zc-paynote-h{font-weight:700;color:var(--ink)}
 .zc-paybox{margin-top:auto}
 .zc-methods{margin-top:10px}
-.zc-paylbl{font-size:13px;margin:0 0 6px}
+.zc-paylbl{font-size:14px;margin:0 0 6px}
 .zc-mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 .zc-mgrid .btn{min-height:44px}
 .zc-mgrid .btn[aria-pressed=true]{border-color:var(--accent);outline:2px solid var(--accent)}
 .zc-det{margin-top:12px}
 .zc-det summary,.zc-faq summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-.zc-legal{font-size:13px;margin-top:12px}
+.zc-legal{font-size:14px;margin-top:12px}
 .zc-legal a{color:var(--ink)}
 .zc-coderow{display:flex;gap:8px}
 .zc-coderow input{flex:1;text-transform:uppercase;letter-spacing:1px}
@@ -66,7 +66,7 @@ body[data-theme=kids] .zc-perks li::before,body[data-theme=anime] .zc-perks li::
 .zc-propage .seg{margin:10px 0}
 .zc-status{margin-top:6px}
 .zc-status .btn{margin-top:4px}
-.zc-small{font-size:13px}
+.zc-small{font-size:14px}
 .zc-plan{display:flex;flex-direction:column}
 .zc-plan .zc-paybox{margin-top:auto}
 .zc-plan-main{border:2px solid var(--accent)}
@@ -90,5 +90,5 @@ body[data-theme=kids] .zc-perks li::before,body[data-theme=anime] .zc-perks li::
 /* У темі kids base.css робить текст усіх .btn білим — повертаємо читабельність прозорим кнопкам */
 body[data-theme] .zc .btn.ghost,body[data-theme] .zc-parent .btn.ghost,body[data-theme] .zc-propage .btn.ghost,body[data-theme] .zc-pw .btn.ghost{color:var(--ink)}
 .zc-plan .pill{align-self:flex-start}
-.zc-table th:nth-child(2),.zc-table th:nth-child(3){font-size:12px;padding:8px 4px}
+.zc-table th:nth-child(2),.zc-table th:nth-child(3){font-size:13px;padding:8px 4px}
 .zc-table td:nth-child(2),.zc-table td:nth-child(3),.zc-table th:nth-child(2),.zc-table th:nth-child(3){width:64px}

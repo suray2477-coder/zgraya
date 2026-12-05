@@ -2,7 +2,7 @@
 .s-kicker{font:600 12px/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
 .s-title{overflow-wrap:anywhere}
 .s-h{margin:22px 0 12px}
-.s-micro{font-size:13px;color:var(--mute);margin:10px 0}
+.s-micro{font-size:14px;color:var(--mute);margin:10px 0}
 .s-big{min-height:56px;font-size:19px;padding:14px 26px}
 .s-nickpill{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
 
@@ -21,7 +21,7 @@
 .s-chip:after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg)}
 .s-chip[aria-expanded=true]:after{transform:translateY(1px) rotate(-135deg)}
 .s-lang{margin-left:auto}
-.s-lang button{min-height:36px;padding:6px 10px;font-size:13px}
+.s-lang button{min-height:36px;padding:6px 10px;font-size:14px}
 .s-thpanel{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:10px}
 
 /* виклик */
@@ -35,7 +35,7 @@
 /* рейтинг */
 .s-rank{position:relative;overflow:hidden}
 .s-rank-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.s-rlabel{font-size:13px;color:var(--mute)}
+.s-rlabel{font-size:14px;color:var(--mute)}
 .s-rating{font:400 clamp(52px,16vw,76px)/1 var(--display);color:var(--ink);letter-spacing:1px;
   text-shadow:0 0 18px var(--accent),0 0 2px var(--accent);margin:2px 0 8px;animation:s-glow 2.6s ease-in-out infinite alternate}
 @keyframes s-glow{from{text-shadow:0 0 10px var(--accent),0 0 1px var(--accent)}to{text-shadow:0 0 26px var(--accent),0 0 3px var(--accent)}}
@@ -45,7 +45,7 @@
 .s-stat{background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:8px 10px;text-align:center;min-width:72px}
 .s-stat b{display:block;font:400 24px/1.1 var(--display)}
 .s-stat b span{font-size:14px;color:var(--mute)}
-.s-stat small{font-size:12px;color:var(--mute)}
+.s-stat small{font-size:13px;color:var(--mute)}
 .s-next{margin:14px 0 4px;font-size:14px}
 .s-next .bar{margin-top:6px}
 .s-maphead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:16px 0 8px;font-weight:600;font-size:14px}
@@ -57,10 +57,10 @@
 .s-cell.l4:before{background:var(--gold);opacity:1}
 .s-cell.l4{box-shadow:0 0 8px var(--gold);border-color:var(--gold)}
 .s-cell.rw{border:2px solid var(--bad)}
-.s-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--mute)}
+.s-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px;color:var(--mute)}
 .s-legend span{display:inline-flex;align-items:center;gap:5px}
 .s-legend .s-cell{width:14px;height:14px;border-radius:4px}
-.s-prost{font-size:12px;margin-top:10px;text-align:right}
+.s-prost{font-size:13px;margin-top:10px;text-align:right}
 
 /* режими */
 .s-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -76,7 +76,7 @@
 .s-tile.gated .s-tt small{color:var(--mute)}
 .s-tt{display:flex;flex-direction:column;gap:3px;min-width:0}
 .s-tt b{font:400 20px/1.1 var(--display);overflow-wrap:anywhere}
-.s-tt small{font-size:13px;color:var(--mute);line-height:1.35}
+.s-tt small{font-size:14px;color:var(--mute);line-height:1.35}
 .s-tag{position:absolute;top:8px;right:8px;font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:6px;background:var(--deep);color:var(--mute);border:1px solid var(--line)}
 .s-tag.pro{background:var(--accent2);color:#fff;border-color:transparent}
 .s-tile.rec .s-tag{background:var(--accent);color:#0a0e1a;border-color:transparent}
@@ -126,7 +126,7 @@
 .s-ch-pd{fill:var(--panel);stroke:var(--accent2);stroke-width:2.5}
 .s-ch-rd{fill:var(--ink)}
 .s-ch-t{fill:var(--ink);font:600 12px var(--body)}
-.s-chleg{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--mute)}
+.s-chleg{display:flex;gap:16px;justify-content:center;font-size:14px;color:var(--mute)}
 .s-chleg i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}
 .s-chleg i.pd{background:repeating-linear-gradient(90deg,var(--accent2) 0 5px,transparent 5px 8px)}
 .s-chleg i.rd{background:var(--ink)}
@@ -136,7 +136,7 @@
 .s-badge{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:10px;border-radius:12px;background:var(--deep);border:1px solid var(--line);opacity:.5}
 .s-badge.got{opacity:1;border-color:var(--gold)}
 .s-badge b{font-size:14px;line-height:1.2}
-.s-badge small{grid-column:2;font-size:12px;color:var(--mute);line-height:1.3}
+.s-badge small{grid-column:2;font-size:13px;color:var(--mute);line-height:1.3}
 .s-medal{grid-row:span 2;width:30px;height:34px;background:var(--mute);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 .s-badge.got .s-medal{background:linear-gradient(160deg,var(--gold),var(--accent))}
 .s-badge.new{animation:s-pop .5s ease both}
@@ -169,7 +169,7 @@
 .s-card{padding:22px 18px;text-align:center}
 .s-card.pop{animation:s-pop .28s ease}
 .s-card.wrong{border-color:var(--bad)}
-.s-from{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);text-align:left}
+.s-from{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mute);text-align:left}
 .s-lvl{flex:none;font:600 11px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .s-lvl.l2{border-color:var(--accent2);color:var(--ink)}
 .s-lvl.l3{border-color:var(--accent);color:var(--ink)}
@@ -194,12 +194,12 @@ body[data-theme=kids] .s-opt{min-height:72px;font-size:26px}
 .s-fbt.bad,.s-wrongbox .s-fbt{color:var(--bad)}
 .s-fbt.ok{color:var(--ok)}
 .s-ans{background:var(--deep);border:2px solid var(--ok);border-radius:12px;padding:10px 14px}
-.s-ans small{display:block;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.s-ans small{display:block;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
 .s-ans b{font:400 clamp(26px,8vw,40px)/1.15 var(--display);color:var(--ink);overflow-wrap:anywhere}
 .s-or{color:var(--mute);font-family:var(--body)}
 .s-your{font-size:14px;color:var(--mute)}
 .s-expl{font-size:15px;background:var(--deep);border-left:4px solid var(--accent2);border-radius:8px;padding:8px 12px;color:var(--ink)}
-.s-back{font-size:13px}
+.s-back{font-size:14px}
 .s-pen{font-weight:600}
 
 .shake{animation:s-shake .4s ease}
@@ -228,10 +228,10 @@ body[data-theme=kids] .s-opt{min-height:72px;font-size:26px}
 /* спідран */
 .s-speedhud{display:grid;gap:6px;margin-bottom:8px}
 .s-speedhud .s-timer{text-align:center;margin-bottom:4px}
-.s-race{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;font-size:13px;font-weight:600}
+.s-race{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;font-size:14px;font-weight:600}
 .s-race .bar{height:12px}
 .s-race.ghost .bar>i{background:var(--mute);opacity:.7;transition:none}
-.s-race-no{font-size:13px;text-align:center}
+.s-race-no{font-size:14px;text-align:center}
 
 /* рівняння */
 .s-eq{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 6px;margin:18px 0 12px}
@@ -250,7 +250,7 @@ body[data-theme=kids] .s-opt{min-height:72px;font-size:26px}
 
 /* симулятор */
 .s-grade{display:flex;flex-direction:column;align-items:center;margin:12px 0;padding:14px;border-radius:var(--r);background:var(--deep);border:2px solid var(--accent)}
-.s-grade small{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+.s-grade small{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
 .s-grade b{font:400 clamp(64px,20vw,96px)/1 var(--display);color:var(--ink);text-shadow:0 0 22px var(--accent)}
 .s-simset .seg{display:flex}
 
