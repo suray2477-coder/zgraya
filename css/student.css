@@ -406,3 +406,13 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-kq-emo .emo.pic{width:1.45em;height:1.45em}
 .s-opts.s-kid .s-opt:not(.gone):active .emo.pic{transform:scale(.94)}
 @media (hover:hover){.s-opts.s-kid .s-opt:not(.gone):hover .emo.pic{transform:translateY(-3px) rotate(-2deg);transition:transform .15s}}
+
+/* 05.12 ніч: слова у варіантах малечі — без розриву слова; кнопка 🔊 не налазить на текст (місце зверху) */
+.s-opts.s-kid .s-opt.s-ktxt{font-size:clamp(17px,5.2vw,23px);line-height:1.2;padding:46px 8px 12px;min-height:clamp(104px,28vw,140px);overflow-wrap:normal;word-break:normal;hyphens:none;-webkit-hyphens:none;text-wrap:balance}
+.s-opts.s-kid .s-opt.s-ktxt.s-kw2{font-size:clamp(15px,4.4vw,20px)}
+.s-opts.s-kid .s-opt.s-ktxt.s-kw3{font-size:clamp(13px,3.8vw,17px)}
+.s-opts.s-kid .s-kopt2{padding-top:40px}
+.s-from.s-from-kid{justify-content:flex-end;min-height:0}
+.s-kq-emo.s-kq-n3{font-size:clamp(44px,12vw,64px)}
+.s-kq-emo.s-kq-n5{font-size:clamp(40px,11.5vw,56px);letter-spacing:0;line-height:1}
+.s-kq-emo.s-kq-n5 .emo.pic{width:1.15em;height:1.15em}
