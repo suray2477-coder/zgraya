@@ -684,10 +684,11 @@
     el.innerHTML = `<div class="theme-pick">${order.map((k) => `<button data-t="${k}" aria-pressed="${cur === k}"><span class="sw sw-${k}"></span><b>${ZG.esc(ZG.t(ZG.THEMES[k]))}</b>${ZG.themeAllowed(k) ? "" : '<span class="lock">Pro</span>'}</button>`).join("")}</div><div class="theme-pay"></div>`;
     ZG.$$("[data-t]", el).forEach((b) => (b.onclick = () => {
       const k = b.dataset.t;
-      if (!ZG.themeAllowed(k)) { const box = ZG.$(".theme-pay", el); if (ZG.paywall) ZG.paywall(box, "themes"); return; }
-      ZG.profile.set({ theme: k }); ZG.setTheme(k);
+      const apply = () => { ZG.profile.set({ theme: k }); ZG.setTheme(k); if (onChange) onChange(k); };
+      /* Pro-стиль: після «Спробувати 14 днів» / коду — одразу вмикаємо саме обраний стиль (баг 05.12: повертало первісний) */
+      if (!ZG.themeAllowed(k)) { const box = ZG.$(".theme-pay", el); if (ZG.paywall) ZG.paywall(box, "themes", null, () => { apply(); ZG.themePicker(el, onChange); }); return; }
+      apply();
       ZG.$$("[data-t]", el).forEach((x) => x.setAttribute("aria-pressed", x === b));
-      if (onChange) onChange(k);
     }));
   };
   /** Кольори поточної теми (для canvas-карток). */

@@ -81,6 +81,7 @@
     const pr = ZG.parseMaterial(s.text);
     const g = { v: 2, t: s.t, au: "", r: "student", ag, cc: s.cc || "XX", ex: s.ex || "", q: s.q, a: s.a, cs: s.cs ? 1 : 0, p: pr.pairs, e: pr.eqs };
     if (pr.heads && pr.heads.length) g.h = pr.heads;
+    if (pr.task) g.tk = pr.task; /* «Завдання: …» — малеча чує його перед раундом */
     const raw = ZG.enc(g);
     return Object.assign(g, { raw, id: ZG.hash(raw), dir: s.d });
   }
@@ -655,6 +656,8 @@
       "- Кожна картинка в грі має одне значення: різні картки не можуть мати однакову відповідь (кіт і собака не можуть обидва відповідати 🏠).",
       "- Лише поширені емодзі, які є на всіх телефонах. НЕ використовуй нові: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
       "- Для решти (предмети, кольори, фігури) — поширені емодзі.",
+      "- Якщо потрібної картинки немає ні серед картинок Зграї, ні серед поширених емодзі — пиши СЛОВОМ (гра прочитає його вголос), а не схожим емодзі. Ніколи не зображай героя чи предмет простою фігурою чи кольоровим кружком (🟡 ⚪ ⬛ 🔴 🟦): колобок — це {колобок}, а не 🟡.",
+      "- Казки: для героїв і речей з українських казок є картинки Зграї в розділі «Казки» — бери їх.",
       "- 7–8 карток (якщо на аркуші менше пар — стільки, скільки є). Без підсумкових і повторних рядків, без заголовків ##, без стрілок.",
       "",
       "ПАРАМЕТРИ:",
@@ -707,6 +710,8 @@
       "- Each picture has one meaning in the game: different cards cannot have the same answer.",
       "- Only common emoji that exist on all phones. Do NOT use new ones: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
       "- For everything else (objects, colours, shapes) use common emoji.",
+      "- If there is no fitting Zgraya picture or common emoji, write a WORD (the game reads it aloud) instead of a look-alike emoji. Never depict a character or object with a plain shape or coloured circle (🟡 ⚪ ⬛ 🔴 🟦): Kolobok is {колобок}, not 🟡.",
+      "- Fairy tales: Ukrainian fairy-tale characters and things have Zgraya pictures in the “Fairy tales” list — use them.",
       "- 7–8 cards (fewer if the worksheet has fewer pairs). No summary or repeated lines, no ## headings, no arrows.",
       "",
       "PARAMETERS:",
@@ -759,6 +764,8 @@
       "- Каждая картинка в игре имеет одно значение: разные карточки не могут иметь одинаковый ответ.",
       "- Только распространённые эмодзи, которые есть на всех телефонах. НЕ используй новые: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
       "- Для остального (предметы, цвета, фигуры) — распространённые эмодзи.",
+      "- Если подходящей картинки нет ни среди картинок Зграи, ни среди распространённых эмодзи — пиши СЛОВОМ (игра прочитает его вслух), а не похожим эмодзи. Никогда не изображай героя или предмет простой фигурой или цветным кружком (🟡 ⚪ ⬛ 🔴 🟦): колобок — это {колобок}, а не 🟡.",
+      "- Сказки: для героев и вещей из украинских сказок есть картинки Зграи в разделе «Сказки» — бери их.",
       "- 7–8 карточек (если на листе меньше пар — сколько есть). Без итоговых и повторных строк, без заголовков ##, без стрелок.",
       "",
       "ПАРАМЕТРЫ:",
@@ -1080,6 +1087,16 @@
     return { raw, id, link: ZG.link({ g: raw }) };
   }
 
+  /** Назви картинок {…}, яких ще немає в наборі Зграї, — на сервер для черги малювання (05.12, рішення власника: «доростаємо бібліотеку»).
+      Лише назви, без матеріалу й особистих даних; помилки ігноруються, створення гри не чекає. */
+  function reportMissingPics(st) {
+    try {
+      const names = (ZG.unknownPics ? ZG.unknownPics(st.text) : []).map((n) => String(n).trim().slice(0, 30)).filter(Boolean).slice(0, 20);
+      if (!names.length || !ZG.API || !window.fetch) return;
+      fetch(ZG.API + "/api/pics/missing", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
+        body: JSON.stringify({ names, lang: ZG.lang, ag: st.ag }) }).catch(() => {});
+    } catch (e) { /* не заважаємо створенню гри */ }
+  }
   function create(st) {
     const parsed = ZG.parseMaterial(st.text);
     if (!parsed.pairs.length && !parsed.eqs.length) {
@@ -1088,6 +1105,7 @@
       return;
     }
     const cs = st.cs == null ? (looksChem(parsed) ? 1 : 0) : st.cs ? 1 : 0;
+    reportMissingPics(st);
     const game = buildGame(st, parsed, cs);
     const link = ZG.gameLink(game);
     const res = saveGame(game);

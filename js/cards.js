@@ -704,7 +704,8 @@
   }
 
   /* ---------- paywall ---------- */
-  function paywall(el, feature, game) {
+  /* onOk — що зробити, коли Pro відкрито (пробний період або код); без нього — повернення на гру/головну */
+  function paywall(el, feature, game, onOk) {
     if (!el) return;
     const titles = { sim: T("Симулятор контрольної"), boss: T("Бос теми"), speed: T("Спідран"), weekly: T("Щотижневий звіт"), themes: T("Ігрові стилі") };
     const descs = {
@@ -716,7 +717,8 @@
     };
     const st = proStatus(), id = "pw" + Math.random().toString(36).slice(2, 7);
     if (st.on) { el.innerHTML = `<div class="zc-pw"><p class="ok">${E(st.text)}</p></div>`; return; }
-    const cf = codeForm(() => ZG.go(location.search.includes("g=") ? "play" : "home"));
+    const back = () => (onOk ? onOk() : ZG.go(location.search.includes("g=") ? "play" : "home"));
+    const cf = codeForm(back);
     el.innerHTML = `<div class="zc-pw" id="${id}">
       <p class="zc-pw-tag">Pro</p>
       <h3>${E(titles[feature] || T("Функція Pro"))}</h3>
@@ -731,7 +733,7 @@
     </div>`;
     const root = document.getElementById(id), q = (k) => ZG.$('[data-p="' + k + '"]', root);
     const tb = q("trial");
-    if (tb) tb.onclick = () => { ZG.pro.startTrial(); ZG.haptic("success"); ZG.toast(T("Пробний період почався: 14 днів Pro")); ZG.go(location.search.includes("g=") ? "play" : "home"); };
+    if (tb) tb.onclick = () => { ZG.pro.startTrial(); ZG.haptic("success"); ZG.toast(T("Пробний період почався: 14 днів Pro")); back(); };
     q("tell").onclick = (e) => {
       const b = e.currentTarget;
       ZG.share(T("Я тренуюся в «Зграї» — це гра з моїм навчальним матеріалом. Там є Pro: симулятор контрольної, боси й звіт для батьків. Можна спробувати 14 днів безкоштовно. Подробиці й ціни:"), ZG.base + "#pro");

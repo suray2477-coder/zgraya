@@ -734,6 +734,8 @@
     tick = setInterval(up, 100);
   }
 
+  /** Багато картинок у питанні малечі (ряд «що далі?», герої казки) — менший розмір, щоб ряд уміщався. */
+  const kqMany = (emo) => { const n = (String(emo).match(/\{[^}]+\}|\p{Extended_Pictographic}/gu) || []).length; return n >= 5 ? " s-kq-n5" : n >= 3 ? " s-kq-n3" : ""; };
   /** Варіант для малечі: картинка велика, слово (якщо є) — дрібно під нею. */
   function kidOpt(o, i) {
     /* картинка Зграї без слів → підпис її назвою (рішення власника 05.12: «у грі теж підписи картинок») */
@@ -743,7 +745,11 @@
     }
     if (ZG.emojiOnly(o)) return `<button class="s-opt s-opt-emo s-kopt" data-i="${i}">${ZG.fmt(o)}</button>`;
     const x = ZG.splitEmo(o);
-    if (!x.emo) return `<button class="s-opt s-kopt${lenCls(o)}" data-i="${i}">${ZG.fmt(o)}</button>`;
+    if (!x.emo) {
+      /* слова: переносимо лише між словами; довге слово — дрібніший шрифт (не рвемо «Рукави|чка») */
+      const lw = Math.max(...ZG.plain(o).split(/[\s-]+/).map((w) => w.length), 0);
+      return `<button class="s-opt s-kopt s-ktxt${lw > 13 ? " s-kw3" : lw > 10 ? " s-kw2" : ""}" data-i="${i}">${ZG.fmt(o)}</button>`;
+    }
     return `<button class="s-opt s-kopt s-kopt2" data-i="${i}"><span class="s-ko-emo">${ZG.fmt(x.emo)}</span><span class="s-ko-txt">${E(x.text)}</span></button>`;
   }
   function renderQ(S) {
@@ -774,8 +780,8 @@
       ${hudHtml(S)}
       <div class="s-flashbox">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}</div>
       <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
-        <div class="s-from"><span>${E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
-        ${kid && !ZG.emojiOnly(v.prompt) && ZG.splitEmo(v.prompt).emo ? `<div class="s-prompt s-kq"><div class="s-kq-emo">${ZG.fmt(ZG.splitEmo(v.prompt).emo)}</div><div class="s-kq-txt">${E(ZG.splitEmo(v.prompt).text)}</div></div>`
+        <div class="s-from${kid ? " s-from-kid" : ""}"><span>${kid ? "" : E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
+        ${kid && !ZG.emojiOnly(v.prompt) && ZG.splitEmo(v.prompt).emo ? `<div class="s-prompt s-kq"><div class="s-kq-emo${kqMany(ZG.splitEmo(v.prompt).emo)}">${ZG.fmt(ZG.splitEmo(v.prompt).emo)}</div><div class="s-kq-txt">${E(ZG.splitEmo(v.prompt).text)}</div></div>`
           : `<div class="s-prompt${ZG.emojiOnly(v.prompt) ? " emo-only" : lenCls(v.prompt)}">${ZG.fmt(v.prompt)}</div>`}
         ${ZG.canSpeak() || ZG.API ? `<button class="btn ghost sm s-say" id="s-say" aria-label="${E(ZG.t("Послухати"))}">🔊 ${E(ZG.t("Послухати"))}</button>` : ""}
         ${choice && kid ? (ZG.emojiOnly(v.prompt) ? `<div class="s-ask s-kask">${E(kidTask())}</div>` : "") : choice ? `<div class="s-ask">${E(ZG.t("Обери: {0}", v.label))}</div>` : `<label class="s-ask" for="s-in">${E(ZG.t("Напиши: {0}", v.label))}</label>`}
