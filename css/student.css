@@ -330,6 +330,8 @@ body.zg-kb .s-actions{margin-top:10px}
 
 /* ===== емодзі-картинки (ігри для малечі) ===== */
 .emo{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:1.15em;line-height:1;font-weight:400;letter-spacing:0;vertical-align:-.06em}
+.emo.pic{display:inline-block;width:1.3em;height:1.3em;vertical-align:-.28em;font-size:1.15em}
+.emo.pic svg{display:block;width:100%;height:100%;overflow:visible}
 .s-prompt.emo-only{font-size:clamp(38px,11vw,64px);line-height:1.25;letter-spacing:.04em;text-align:center}
 .s-prompt.emo-only .emo{font-size:1em}
 .s-opt.s-opt-emo{font-size:52px;min-height:88px;line-height:1;padding:8px}
@@ -368,3 +370,39 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-hub.kid .s-rbox,.s-hub.kid .s-stats,.s-hub.kid .s-next,.s-hub.kid .s-prost{display:none}
 .s-kstars{font-size:52px;letter-spacing:4px;line-height:1.2}
 .s-repwrap{margin-top:12px}.s-repbox{margin-top:8px}
+
+/* малеча 4–6, яка ще не читає (05.12): завдання голосом, велика картинка-питання, великі картинки-варіанти 2×2 */
+.s-introcard{text-align:center;padding:28px 18px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.s-introsay{width:96px;height:96px;border-radius:50%;border:0;background:var(--accent);color:var(--bg);font-size:46px;line-height:1;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.15);animation:s-pulse 1.6s ease-in-out infinite}
+@keyframes s-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.s-introsay{animation:none}}
+.s-introtxt{font:600 clamp(20px,5.5vw,28px)/1.3 var(--display);color:var(--ink);margin:0;max-width:30ch}
+.s-introgo{min-width:200px;font-size:22px}
+.s-prompt.s-kq{text-align:center;margin:10px 0 4px}
+.s-kq-emo{font-size:clamp(56px,16vw,88px);line-height:1.1;letter-spacing:.04em}
+.s-kq-emo .emo{font-size:1em}
+.s-kq-txt{font:500 clamp(18px,5vw,24px)/1.3 var(--body);color:var(--ink);opacity:.85;margin-top:6px}
+.s-kask{text-align:center;font-size:17px}
+.s-opts.s-kid{grid-template-columns:1fr 1fr}
+.s-opts.s-kid .s-opt.s-opt-emo{font-size:clamp(52px,15vw,72px);min-height:clamp(104px,28vw,140px);line-height:1;padding:8px}
+.s-opts.s-kid .s-opt.s-opt-emo .emo{font-size:1em}
+.s-kopt2{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:clamp(104px,28vw,140px)}
+.s-ko-emo{font-size:clamp(44px,13vw,64px);line-height:1}
+.s-ko-emo .emo{font-size:1em}
+.s-ko-txt{font-size:15px;line-height:1.2;opacity:.85}
+.s-opts.s-kid .s-optw{position:relative}
+.s-opts.s-kid .s-hear{position:absolute;right:4px;top:4px;width:40px;height:40px;border-radius:50%;background:var(--panel)}
+.s-opts.s-kid .s-hear::before{left:10px}.s-opts.s-kid .s-hear::after{left:22px;height:14px;width:8px}
+.s-opt.gone{opacity:.35;transform:scale(.92);transition:opacity .25s,transform .25s}
+.s-kidok{font:700 clamp(22px,6vw,30px)/1.2 var(--display);color:var(--ok);text-align:center;margin-top:8px}
+.s-kidtry{font:600 20px/1.3 var(--display);text-align:center;margin-top:8px}
+.s-kidtry .emo{font-size:1.6em}
+.s-kidexpl{text-align:center;font-size:17px;margin-top:6px;color:var(--ink)}
+
+/* 05.12: власні картинки Зграї (js/pics.js) у варіантах малечі — трохи більші за емодзі, з легкою «підскочкою» */
+.s-opts.s-kid .s-opt .emo.pic{width:1.45em;height:1.45em}
+.s-opts.s-kid .s-kopt2 .s-ko-emo .emo.pic{width:1.75em;height:1.75em}
+.s-opts.s-kid .s-kopt2 .s-ko-txt{font-weight:600}
+.s-kq-emo .emo.pic{width:1.45em;height:1.45em}
+.s-opts.s-kid .s-opt:not(.gone):active .emo.pic{transform:scale(.94)}
+@media (hover:hover){.s-opts.s-kid .s-opt:not(.gone):hover .emo.pic{transform:translateY(-3px) rotate(-2deg);transition:transform .15s}}

@@ -66,3 +66,7 @@
 .sh-qr.big{width:24mm;height:24mm}
 .sh-page table,.sh-page th,.sh-page td{font-size:inherit}.sh-topic td.a{font-size:11.5pt}.sh-page[data-fit="3"] td.a{font-size:10pt}.sh-page[data-fit="4"] td.a{font-size:9pt}.sh-topic th{font-size:7.5pt}
 .sh-cols.two{column-count:auto;display:grid;grid-template-columns:1fr 1fr;gap:0 6mm;align-items:start}
+/* 05.12: картинки Зграї (js/pics.js) у шпаргалці */
+.sh-page .emo.pic{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.25em}
+.sh-page .emo.pic svg{display:block;width:100%;height:100%}
+.sh-kc .ka .emo.pic{width:16mm;height:16mm;vertical-align:middle}
