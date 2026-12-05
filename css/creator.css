@@ -249,3 +249,20 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .home-vid.vid-min{padding:10px 16px}
 .vid-open{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;background:none;border:0;color:var(--ink);font:600 16px var(--body);cursor:pointer;text-align:left;padding:0}
 .vid-open span{color:var(--mute);font-weight:500;font-size:14px}
+
+/* 05.12: «Фото аркуша → гра» (js/photo.js) */
+.cr-photo{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px}
+.cr-photo .cr-phbtn{justify-content:center;font-size:18px;min-height:56px}
+.cr-photo small{font-size:13px;line-height:1.35}
+.cr-or{margin:12px 0 0;font-size:14px;color:var(--mute)}
+.cr-how.ph-flash{animation:phflash 1.6s ease}
+@keyframes phflash{0%,60%{background:color-mix(in srgb,var(--accent) 18%,transparent);border-radius:12px}100%{background:transparent}}
+.ph-ov{position:fixed;inset:0;z-index:90;background:rgba(10,12,24,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.ph-box{background:var(--panel);color:var(--ink,inherit);border:1px solid var(--line);border-radius:18px;padding:22px 18px 14px;max-width:380px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
+.ph-ic{font-size:40px;line-height:1}
+.ph-msg{margin:0;font-size:16px;line-height:1.45}
+.ph-msg small{color:var(--mute)}
+.ph-x{align-self:center;margin-top:2px}
+.ph-spin{width:44px;height:44px;margin:4px auto;border-radius:50%;border:4px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:phspin .9s linear infinite}
+@keyframes phspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ph-spin{animation-duration:3s}.cr-how.ph-flash{animation:none}}
