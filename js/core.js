@@ -23,8 +23,34 @@
   /* ---------- емодзі-картинки ----------
      Емодзі в тексті картки збільшуються (span.emo); картка лише з емодзі (і «?») — це «картинка». */
   const EMO = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
-  ZG.emoWrap = (html) => String(html).replace(EMO, (m) => '<span class="emo">' + m + "</span>");
-  ZG.emojiOnly = (s) => { s = String(s == null ? "" : s); return s.search(EMO) >= 0 && !s.replace(EMO, "").replace(/[\s?❓.,…]/g, ""); };
+  /* Власні картинки Зграї для малечі (js/pics.js): у тексті картки «{будка}», «{морква}». Поводяться як емодзі:
+     показуються великими, голос читає назву. Невідома назва в дужках — просто слово. */
+  const PIC = /\{([^{}\n]{1,30})\}/g;
+  const unent = (n) => n.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const picOf = (n) => (ZG.PICS ? ZG.PICS.find(unent(n)) : null);
+  ZG.picId = picOf;
+  ZG.hasPic = (s) => { let f = false; String(s == null ? "" : s).replace(PIC, (m, n) => { if (picOf(n)) f = true; return m; }); return f; };
+  /** Текст без картинок: «{будка}» → «будка» (для голосу, підказок, звітів). */
+  ZG.plain = (s) => String(s == null ? "" : s).replace(PIC, (m, n) => { const id = picOf(n); return id ? ZG.PICS.name(id) : n; });
+  /** Невідомі назви в дужках, що трапились у тексті (для попередження в конструкторі). */
+  ZG.unknownPics = (s) => { const out = new Set(); String(s || "").replace(PIC, (m, n) => { if (!picOf(n)) out.add(n.trim()); return m; }); return [...out]; };
+  ZG.emoWrap = (html) => String(html).replace(EMO, (m) => '<span class="emo">' + m + "</span>").replace(PIC, (m, n) => {
+    const id = picOf(n);
+    return id ? '<span class="emo pic" role="img" aria-label="' + ZG.esc(ZG.PICS.name(id)) + '">' + ZG.PICS.svg(id) + "</span>" : n;
+  });
+  const picToEmo = (s) => String(s == null ? "" : s).replace(PIC, (m, n) => (picOf(n) ? "\u{1F5BC}" : n));
+  ZG.emojiOnly = (s) => { s = picToEmo(s); return s.search(EMO) >= 0 && !s.replace(EMO, "").replace(/[\s?❓.,…]/g, ""); };
+  /** Картка для малечі: «🐦 Де живе пташка?» → { emo: "🐦", text: "Де живе пташка?" } (картинку показуємо великою, слова — дрібно й читаємо вголос).
+      «{гніздо} Хто тут живе?» → { emo: "{гніздо}", … }. */
+  const TOK = new RegExp("\\{([^{}\\n]{1,30})\\}|" + EMO.source, "gu");
+  ZG.splitEmo = (s) => {
+    s = String(s == null ? "" : s); const emo = [];
+    const text = s.replace(TOK, (m, n) => { if (n !== undefined) { if (picOf(n)) { emo.push("{" + n + "}"); return " "; } return n; } emo.push(m); return " "; });
+    return { emo: emo.join(" "), text: text.replace(/\s+/g, " ").replace(/^[\s,.:;—–-]+/, "").trim() };
+  };
+  /** Емодзі новіші за Unicode 13 (2020): на старих Android/iOS показуються квадратиками — для малечі їх уникаємо. */
+  ZG.NEW_EMO = /[\u{1FAE0}-\u{1FAFF}\u{1FAD7}-\u{1FADF}\u{1FAC3}-\u{1FACF}\u{1FAB7}-\u{1FABF}\u{1FAA9}-\u{1FAAF}\u{1FA87}-\u{1FA8F}\u{1FA75}-\u{1FA7C}\u{1F6DD}-\u{1F6DF}\u{1F7F0}\u{1F979}\u{1F9CC}]/gu;
+  ZG.newEmoji = (s) => [...new Set(String(s || "").match(ZG.NEW_EMO) || [])];
 
   /* ---------- сховище (localStorage з захистом) ---------- */
   ZG.store = {
@@ -63,18 +89,65 @@
     return { NL: "nl-NL", DE: "de-DE", PL: "pl-PL", CZ: "cs-CZ" }[cc] || "en-US";
   };
   ZG.canSpeak = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
-  /* Якісний голос: сервер Зграї озвучує фразу голосом Gemini й кешує її (одна фраза — один раз для всіх).
-     Немає сервера/ключа/інтернету → голос браузера, як раніше. */
+  /* Якісний голос: сервер Зграї озвучує фразу голосом Google Cloud Chirp 3 HD і кешує її (одна фраза — один раз для всіх).
+     Голос залежить від скіна (стилю гри); для малечі 4–6 — лише теплі голоси, ніколи Kore (рішення власника 05.12).
+     Немає сервера/ключа/інтернету → голос браузера, як раніше. Таблицю й причини див. у claude/voices-by-skin.md. */
+  /* 05.12 21:37: власник поміняв місцями основний і запасний голос у candy, arena, pixel, anime, cyber, field */
+  ZG.VOICES = {
+    kids: ["Sulafat", "Vindemiatrix"],      /* Яскрава: теплий / лагідний жіночий */
+    forest: ["Vindemiatrix", "Sulafat"],    /* Казковий ліс: лагідна казкарка */
+    ocean: ["Achernar", "Aoede"],           /* Підводний світ: м'який, спокійний */
+    dino: ["Achird", "Sadachbia"],          /* Динозаври: дружній чоловічий */
+    candy: ["Leda", "Laomedeia"],           /* Цукерковий світ: бадьорий, молодий жіночий */
+    arena: ["Puck", "Zephyr"],              /* Неон-арена (за замовч. 12+): яскравий */
+    blocks: ["Achird", "Callirrhoe"],       /* Кубічний світ: дружній, невимушений */
+    royale: ["Alnilam", "Orus"],            /* Королівська битва: твердий, впевнений */
+    brawl: ["Sadachbia", "Laomedeia"],      /* Мультяшний бій: жвавий */
+    racing: ["Puck", "Fenrir"],             /* Гонки: бадьорий, драйвовий */
+    pixel: ["Umbriel", "Zubenelgenubi"],    /* Ретро-аркада: невимушений, «свійський» */
+    fantasy: ["Gacrux", "Schedar"],         /* Фентезі-RPG: зрілий оповідач */
+    anime: ["Autonoe", "Leda"],             /* Аніме: молодий, яскравий */
+    cyber: ["Erinome", "Iapetus"],          /* Кіберпанк: чіткий, «системний» */
+    field: ["Puck", "Fenrir"],              /* Стадіон: емоційний коментатор */
+    space: ["Charon", "Erinome"],           /* Космос: спокійний, інформативний */
+  };
+  ZG.KID_VOICE = ["Sulafat", "Achernar"];   /* малеча 4–6 у «дорослому» скіні: теплий / м'який */
+  ZG.KID_SKINS = ["kids", "forest", "ocean", "dino", "candy"];
+  ZG.voiceAge = "";                          /* вік поточної гри (student.js ставить G.ag) */
+  /** [основний, запасний] голос для поточного скіна й віку. Kore не повертається ніколи. */
+  ZG.voiceFor = (theme, age) => {
+    const th = theme || (document.body && document.body.dataset.theme) || "";
+    const ag = age == null ? ZG.voiceAge : age;
+    let v = ag === "k" ? (ZG.KID_SKINS.indexOf(th) >= 0 ? ZG.VOICES[th] : ZG.KID_VOICE) : ZG.VOICES[th] || ZG.KID_VOICE;
+    if (!v || v[0] === "Kore") v = ZG.KID_VOICE;
+    return v;
+  };
   const ttsMem = new Map();
   let ttsAudio = null, ttsSeq = 0;
   ZG.ttsServer = true;
+  const ttsUrl = (lang, clean, voice) => ZG.API + "/api/tts?l=" + encodeURIComponent(lang) + "&v=" + encodeURIComponent(voice) + "&t=" + encodeURIComponent(clean);
+  /* голос із кешу пам'яті (ключ — URL, тож голос у ньому); основний голос не вдався → запасний */
+  const ttsGet = (lang, clean) => {
+    const [v1, v2] = ZG.voiceFor();
+    const one = (voice) => {
+      const url = ttsUrl(lang, clean, voice);
+      if (!ttsMem.has(url)) ttsMem.set(url, fetch(url).then((r) => {
+        if (r.status === 503 || r.status === 404) ZG.ttsServer = false; /* сервер без голосу — більше не питаємо в цій сесії */
+        if (!r.ok) throw new Error("tts " + r.status);
+        return r.blob();
+      }).then((b) => URL.createObjectURL(b)).catch((e) => { ttsMem.delete(url); throw e; }));
+      return ttsMem.get(url);
+    };
+    return one(v1).catch((e) => (v2 && v2 !== v1 && ZG.ttsServer ? one(v2) : Promise.reject(e)));
+  };
   const browserSpeak = (clean, o) => {
     try {
-      if (!ZG.canSpeak()) return;
+      if (!ZG.canSpeak()) { if (o.onend) o.onend(); return; }
       const u = new SpeechSynthesisUtterance(clean), lang = o.lang || ZG.ttsLang(clean, o.cc);
       u.lang = lang; u.rate = o.rate || 0.9; u.pitch = 1.05;
       const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
       if (v) u.voice = v;
+      if (o.onend) u.onend = u.onerror = () => o.onend();
       if (!o.queue) speechSynthesis.cancel();
       speechSynthesis.speak(u);
     } catch (e) {}
@@ -82,35 +155,27 @@
   ZG.speak = (text, opts) => {
     try {
       if (!text) return;
-      const o = opts || {}, clean = String(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      const o = opts || {}, clean = ZG.plain(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
       if (!clean) return;
       const lang = o.lang || ZG.ttsLang(clean, o.cc), my = ++ttsSeq;
       if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} ttsAudio = null; }
       try { if (ZG.canSpeak()) speechSynthesis.cancel(); } catch (e) {}
       if (!ZG.API || !ZG.ttsServer || clean.length > 240 || !navigator.onLine) return browserSpeak(clean, o);
-      const url = ZG.API + "/api/tts?l=" + encodeURIComponent(lang) + "&t=" + encodeURIComponent(clean);
-      const got = ttsMem.get(url) || fetch(url).then((r) => {
-        if (r.status === 503 || r.status === 404) ZG.ttsServer = false; /* сервер без голосу — більше не питаємо в цій сесії */
-        if (!r.ok) throw new Error("tts " + r.status);
-        return r.blob();
-      }).then((b) => URL.createObjectURL(b));
-      ttsMem.set(url, got);
-      got.then((src) => {
+      ttsGet(lang, clean).then((src) => {
         if (my !== ttsSeq) return;
         const a = new Audio(src); ttsAudio = a;
+        if (o.onend) a.onended = () => o.onend();
         a.play().catch(() => browserSpeak(clean, o));
-      }).catch(() => { ttsMem.delete(url); if (my === ttsSeq) browserSpeak(clean, o); });
+      }).catch(() => { if (my === ttsSeq) browserSpeak(clean, o); });
     } catch (e) {}
   };
   /** Підготувати озвучку заздалегідь (щоб наступне питання звучало без затримки). */
   ZG.speakPrefetch = (text, cc) => {
     try {
       if (!ZG.API || !ZG.ttsServer || !navigator.onLine) return;
-      const clean = String(text || "").replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      const clean = ZG.plain(text || "").replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
       if (!clean || clean.length > 240) return;
-      const url = ZG.API + "/api/tts?l=" + encodeURIComponent(ZG.ttsLang(clean, cc)) + "&t=" + encodeURIComponent(clean);
-      if (!ttsMem.has(url)) ttsMem.set(url, fetch(url).then((r) => { if (r.status === 503 || r.status === 404) ZG.ttsServer = false; if (!r.ok) throw 0; return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => { ttsMem.delete(url); throw 0; }));
-      ttsMem.get(url).catch(() => {});
+      ttsGet(ZG.ttsLang(clean, cc), clean).catch(() => {});
     } catch (e) {}
   };
   /* ---------- звертання (гендер) ----------
@@ -347,7 +412,10 @@
   };
   ZG.parseMaterial = (text) => {
     const pairs = [], eqs = [], bad = [], heads = [];
-    let title = "";
+    let title = "", task = "";
+    const seenQ = new Set();
+    /* картинки: синоніми (en/ru, «конюшня») → українська назва з набору, щоб відповіді й хибні варіанти збігалися */
+    text = String(text || "").replace(PIC, (m, n) => { const id = picOf(n); return id ? "{" + ZG.PICS.uk(id) + "}" : m; });
     const src = String(text || "").split(/\r?\n/).flatMap((l) => (l.trim() && !l.trim().startsWith("#") ? ZG.explodeLine(l.trim()) : [l]));
     src.forEach((raw, i) => {
       const line = raw.trim();
@@ -355,6 +423,9 @@
       /* «Назва: …» — назва гри від AI (перший такий рядок) */
       const tm = line.replace(/\*+/g, "").match(/^(?:назва|название|title|titel|naam|tytuł|název)(?:\s+гри|\s+игры)?\s*[:：]\s*(.+)$/i);
       if (tm) { if (!title) title = tm[1].replace(/^["«„“]|["»“”]$/g, "").trim().slice(0, 60); return; }
+      /* «Завдання: …» — що зробити дитині (гра читає вголос перед раундом) */
+      const tk = line.replace(/\*+/g, "").match(/^(?:завдання|задание|task|opdracht|aufgabe|zadanie|úkol)\s*[:：]\s*(.+)$/i);
+      if (tk) { if (!task) task = tk[1].replace(/^["«„“]|["»“”]$/g, "").trim().slice(0, 200); return; }
       if (/^##\s+\S/.test(line)) { const t = line.replace(/^##\s+/, "").trim().slice(0, 60); if (heads.length && heads[heads.length - 1][0] === pairs.length) heads[heads.length - 1][1] = t; else heads.push([pairs.length, t]); return; }
       if (!line || line.startsWith("#")) return;
       if (/->|→|=>/.test(line)) {
@@ -377,16 +448,18 @@
             .filter((x) => { const n = ZG.norm(x); if (!x || own.has(n) || seen.has(n)) return false; seen.add(n); return true; }).slice(0, 3).join(" | ");
           rest = parts.slice(2, -1);
         }
+        /* та сама картка двічі (питання й відповідь збігаються) — лишаємо першу */
+        const qn = ZG.norm(parts[0]) + "\u0001" + ZG.norm(parts[1]); if (seenQ.has(qn)) return; seenQ.add(qn);
         const card = [parts[0], parts[1], rest.join(" ").trim()];
         if (d) card.push(d);
         pairs.push(card);
       } else bad.push(i + 1);
     });
-    return { pairs, eqs, bad, title, heads: heads.filter((h) => h[0] < pairs.length) };
+    return { pairs, eqs, bad, title, task, heads: heads.filter((h) => h[0] < pairs.length) };
   };
 
   /* ---------- гра з посилання ----------
-     GAME = { v:2, t:назва, au:автор, r:'teacher'|'parent'|'student'|'tutor', ag:вікова група, cc:країна,
+     GAME = { v:2, t:назва, tk:завдання для малечі (читається вголос), au:автор, r:'teacher'|'parent'|'student'|'tutor', ag:вікова група, cc:країна,
               ex:тип контрольної, q:підпис колонки 1, a:підпис колонки 2, cs:1|0 регістр важливий,
               p:[[питання, відповідь, пояснення, «хибна1 | хибна2 | хибна3»?]], e:[[[ліва частина],[права частина]]] } */
   ZG.loadGame = () => {

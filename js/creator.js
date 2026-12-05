@@ -620,7 +620,169 @@
   });
   /** Мова завдань за замовчуванням — мова школи. */
   const defTaskLang = (cc) => ({ NL: ZG.t("нідерландська"), DE: ZG.t("німецька"), PL: ZG.t("польська"), CZ: ZG.t("чеська"), UA: ZG.t("українська") }[cc] || ZG.t("та сама, що в матеріалі"));
+  /* ---------- запит v3 для малечі 4–6 (ще не читає): гра читає все вголос, дитина торкається картинки ---------- */
+  /* Власні картинки Зграї для запиту малечі: «Житла: {будка} {курник} …» — AI пише назву у фігурних дужках. */
+  const picList = (l) => (ZG.PICS ? ZG.PICS.cats.map(([c, uk, en, ru]) => "- " + ({ uk, en, ru }[l] || uk) + ": " + ZG.PICS.names(c, "uk").map((n) => "{" + n + "}").join(" ")) : []);
+  const KIDS_PROMPT = {
+    uk: (o) => [
+      "Ти — помічник, який робить навчальні ігри «Зграя» для дітей 4–6 років, які ще НЕ ВМІЮТЬ ЧИТАТИ. Гра читає дитині все вголос, а дитина лише торкається картинки.",
+      "Перетвори матеріал нижче (фото аркуша, малюнок або текст) на таку гру.",
+      "",
+      "КРОК 1. ЗРОЗУМІЙ ЗАВДАННЯ АРКУША і обери тип гри:",
+      "- Пари «хто де живе», «хто що їсть», «що для чого» → картка на кожну пару: у питанні тварина, у відповіді житло чи їжа.",
+      "- «Мама і дитинча» → «{корова} Де дитинча корови?», відповідь — дитинча з розділу «Дитинчата», хибні — дитинчата інших тварин.",
+      "- «Одяг за погодою» → «{дощ} Що вдягнути, коли йде дощ?», відповідь — одяг для цієї погоди, хибні — одяг для іншої погоди.",
+      "- «Овоч чи фрукт» → «Де фрукт?» або «Де овоч?», відповідь — одна картинка потрібного виду, хибні — три іншого.",
+      "- «Порахуй» → картка на кожен ряд предметів, відповідь — цифра.",
+      "- «Що далі?» (закономірність) → у питанні ряд із 4–6 емодзі і «?» у кінці.",
+      "- «Що зайве?» → у питанні 4 емодзі, відповідь — зайве емодзі.",
+      "- «Якого кольору / якої форми» → відповідь — кольоровий кружечок чи квадратик або фігура: 🔴 🟢 🔵 🟡 🟥 🔺 ⚪.",
+      "- Інше → прості питання з відповіддю-картинкою.",
+      "",
+      "КРОК 2. ПЕРШІ ДВА РЯДКИ:",
+      "Назва: 2–4 слова, як на аркуші (наприклад: Назва: Житла тварин).",
+      "Завдання: 1–2 коротких речення до дитини — що робити в усій грі. Гра прочитає їх уголос на початку. Наприклад: Завдання: Допоможи тваринам знайти їхній дім. Слухай питання і торкнись правильної картинки.",
+      "",
+      "КРОК 3. КАРТКИ, кожна з нового рядка:",
+      "емодзі і коротке питання ; відповідь-картинка ; пояснення ; хибна1 | хибна2 | хибна3",
+      "- Питання: спершу картинка Зграї чи емодзі того, про кого питаєш, далі 3–6 простих слів: «🐦 Де живе пташка?», «🍎 🍎 🍎 Скільки яблук?», «🚌 🚗 🚌 🚗 ? Що далі?». Гра покаже емодзі великим і прочитає слова. Ніколи не пиши питання без слів.",
+      "- Відповідь — ОДНА картинка (для лічби — цифра): картинка Зграї у фігурних дужках, наприклад {будка}, або поширене емодзі. Не давай кількох правильних відповідей через «|».",
+      "- Картинка-відповідь показує саму річ чи місце, а не тварину чи людину: на «Де живе собака?» — {будка}, а не собака (🐕‍🦺 — це теж собака). Тварина чи людина в питанні, річ чи місце — у відповіді й хибних варіантах. Виняток — «мама і дитинча»: там відповідь і хибні варіанти — дитинчата.",
+      "- КАРТИНКИ ЗГРАЇ — намальовані спеціально для малечі. Для житла, їжі, тварин і дитинчат, овочів, фруктів, погоди, одягу й транспорту бери ЛИШЕ їх (емодзі там неоднозначні: курник, хлів і стайню емодзі не розрізнити); емодзі — тільки коли потрібної картинки в списку немає. Пиши назву точно як у списку, у фігурних дужках, без інших слів поруч:",
+      ...picList("uk"),
+      "- Пояснення — одне коротке речення, яке гра прочитає після відповіді: «Пташка живе в гнізді на дереві.»",
+      "- Хибні варіанти — 3 картинки того самого типу (теж житла, теж їжа, теж числа), які точно НЕПРАВИЛЬНІ саме для цієї картки. Не давай хибним те, що теж підходить (якщо собака може жити в будинку — будинок не можна давати хибним для собаки).",
+      "- Кожна картинка в грі має одне значення: різні картки не можуть мати однакову відповідь (кіт і собака не можуть обидва відповідати 🏠).",
+      "- Лише поширені емодзі, які є на всіх телефонах. НЕ використовуй нові: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
+      "- Для решти (предмети, кольори, фігури) — поширені емодзі.",
+      "- 7–8 карток (якщо на аркуші менше пар — стільки, скільки є). Без підсумкових і повторних рядків, без заголовків ##, без стрілок.",
+      "",
+      "ПАРАМЕТРИ:",
+      "- Вік гравця: " + o.age + ", дитина ще не читає.",
+      "- Мова назви, завдання, питань і пояснень: " + o.taskLang + ".",
+      "",
+      "ПРИКЛАД ФОРМАТУ (не з твого матеріалу):",
+      "Назва: Хто що їсть",
+      "Завдання: Нагодуй тваринок! Слухай питання і торкнись правильної їжі.",
+      "🐰 Що їсть зайчик? ; {морква} ; Зайчик любить хрумтіти морквою. ; {кістка} | {риба} | {сир}",
+      "🐶 Що гризе песик? ; {кістка} ; Песик любить гризти кісточку. ; {морква} | {банан} | {мед}",
+      "🐴 Де живе коник? ; {стайня} ; Коник живе у стайні. ; {вулик} | {гніздо} | {акваріум}",
+      "{корова} Де дитинча корови? ; {теля} ; У корови — телятко. ; {лоша} | {порося} | {курча}",
+      "{сніг} Що вдягнути, коли йде сніг? ; {пуховик} ; Узимку вдягаємо теплий пуховик. ; {футболка} | {шорти} | {купальник}",
+      "🍎 🍎 🍎 Скільки яблук? ; 3 ; Рахуємо: один, два, три. ; 2 | 4 | 5",
+      "",
+      "Без нумерації і будь-якого іншого тексту — тільки рядки «Назва:», «Завдання:» і рядки карток.",
+      "",
+      "Матеріал:",
+      (o.material || "").trim() || "[встав сюди текст або прикріпи фото аркуша]",
+    ],
+    en: (o) => [
+      "You are an assistant who makes learning games for “Zgraya” for children aged 4–6 who CANNOT READ yet. The game reads everything aloud and the child only taps a picture.",
+      "Turn the material below (a worksheet photo, a picture or text) into such a game.",
+      "",
+      "STEP 1. UNDERSTAND THE WORKSHEET TASK and choose the game type:",
+      "- Pairs “who lives where”, “who eats what”, “what is it for” → one card per pair: an animal in the question, a home or food in the answer.",
+      "- “Mother and baby” → “{корова} Where is the cow’s baby?”, the answer is a baby from the “Baby animals” list, wrong options are babies of other animals.",
+      "- “Clothes for the weather” → “{дощ} What do we wear when it rains?”, the answer is clothing for that weather, wrong options are clothes for other weather.",
+      "- “Vegetable or fruit” → “Where is the fruit?” or “Where is the vegetable?”, one picture of the right kind, three of the other kind.",
+      "- “Count” → one card per row of objects, the answer is a digit.",
+      "- “What comes next?” (pattern) → the question is a row of 4–6 emoji with “?” at the end.",
+      "- “Odd one out” → 4 emoji in the question, the answer is the odd emoji.",
+      "- “What colour / what shape” → the answer is a coloured circle or square or a shape: 🔴 🟢 🔵 🟡 🟥 🔺 ⚪.",
+      "- Anything else → simple questions with a picture answer.",
+      "",
+      "STEP 2. THE FIRST TWO LINES:",
+      "Title: 2–4 words, as on the worksheet (for example: Title: Animal homes).",
+      "Task: 1–2 short sentences to the child — what to do in the whole game. The game reads them aloud at the start. For example: Task: Help the animals find their home. Listen to the question and tap the right picture.",
+      "",
+      "STEP 3. CARDS, each on a new line:",
+      "emoji and a short question ; picture answer ; explanation ; wrong1 | wrong2 | wrong3",
+      "- Question: first a Zgraya picture or emoji of who you ask about, then 3–6 simple words: “🐦 Where does the bird live?”, “🍎 🍎 🍎 How many apples?”, “🚌 🚗 🚌 🚗 ? What comes next?”. The game shows the emoji big and reads the words. Never write a question without words.",
+      "- Answer — ONE picture (a digit for counting): a Zgraya picture in curly braces, for example {будка}, or a common emoji. Do not give several correct answers with “|”.",
+      "- The answer picture shows the thing or place itself, not an animal or a person: for “Where does the dog live?” — {будка}, not a dog (🐕‍🦺 is also a dog). Animals and people go in the question; things and places go in the answer and the wrong options. Exception — “mother and baby”: there the answer and the wrong options are baby animals.",
+      "- ZGRAYA PICTURES are drawn especially for little kids. For homes, food, animals and babies, vegetables, fruit, weather, clothes and transport use ONLY them (emoji are ambiguous there); use emoji only when the list has no such picture. Write the name exactly as in the list (in Ukrainian), in curly braces, with no other words next to it:",
+      ...picList("en"),
+      "- Explanation — one short sentence the game reads after the answer: “The bird lives in a nest in a tree.”",
+      "- Wrong options — 3 pictures of the same kind (also homes, also food, also numbers) that are definitely WRONG for this card. Never use as wrong something that also fits.",
+      "- Each picture has one meaning in the game: different cards cannot have the same answer.",
+      "- Only common emoji that exist on all phones. Do NOT use new ones: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
+      "- For everything else (objects, colours, shapes) use common emoji.",
+      "- 7–8 cards (fewer if the worksheet has fewer pairs). No summary or repeated lines, no ## headings, no arrows.",
+      "",
+      "PARAMETERS:",
+      "- Player age: " + o.age + ", the child cannot read yet.",
+      "- Language of the title, task, questions and explanations: " + o.taskLang + ".",
+      "",
+      "FORMAT EXAMPLE (not from your material):",
+      "Title: Who eats what",
+      "Task: Feed the animals! Listen to the question and tap the right food.",
+      "🐰 What does the bunny eat? ; {морква} ; The bunny loves crunching carrots. ; {кістка} | {риба} | {сир}",
+      "🐶 What does the puppy chew? ; {кістка} ; The puppy loves chewing a bone. ; {морква} | {банан} | {мед}",
+      "🐴 Where does the horse live? ; {стайня} ; The horse lives in a stable. ; {вулик} | {гніздо} | {акваріум}",
+      "{корова} Where is the cow’s baby? ; {теля} ; The cow’s baby is a calf. ; {лоша} | {порося} | {курча}",
+      "{сніг} What do we wear when it snows? ; {пуховик} ; In winter we wear a warm coat. ; {футболка} | {шорти} | {купальник}",
+      "🍎 🍎 🍎 How many apples? ; 3 ; Let's count: one, two, three. ; 2 | 4 | 5",
+      "",
+      "No numbering and no other text — only the “Title:” and “Task:” lines and the card lines.",
+      "",
+      "Material:",
+      (o.material || "").trim() || "[paste the text here or attach a worksheet photo]",
+    ],
+    ru: (o) => [
+      "Ты — помощник, который делает обучающие игры «Зграя» для детей 4–6 лет, которые ещё НЕ УМЕЮТ ЧИТАТЬ. Игра читает ребёнку всё вслух, а ребёнок только касается картинки.",
+      "Преврати материал ниже (фото листа, рисунок или текст) в такую игру.",
+      "",
+      "ШАГ 1. ПОЙМИ ЗАДАНИЕ ЛИСТА и выбери тип игры:",
+      "- Пары «кто где живёт», «кто что ест», «что для чего» → карточка на каждую пару: в вопросе животное, в ответе жилище или еда.",
+      "- «Мама и детёныш» → «{корова} Где детёныш коровы?», ответ — детёныш из раздела «Детёныши», неверные — детёныши других животных.",
+      "- «Одежда по погоде» → «{дощ} Что надеть, когда идёт дождь?», ответ — одежда для этой погоды, неверные — одежда для другой погоды.",
+      "- «Овощ или фрукт» → «Где фрукт?» или «Где овощ?», ответ — одна картинка нужного вида, неверные — три другого.",
+      "- «Посчитай» → карточка на каждый ряд предметов, ответ — цифра.",
+      "- «Что дальше?» (закономерность) → в вопросе ряд из 4–6 эмодзи и «?» в конце.",
+      "- «Что лишнее?» → в вопросе 4 эмодзи, ответ — лишнее эмодзи.",
+      "- «Какого цвета / какой формы» → ответ — цветной кружок или квадратик или фигура: 🔴 🟢 🔵 🟡 🟥 🔺 ⚪.",
+      "- Другое → простые вопросы с ответом-картинкой.",
+      "",
+      "ШАГ 2. ПЕРВЫЕ ДВЕ СТРОКИ:",
+      "Название: 2–4 слова, как на листе (например: Название: Жилища животных).",
+      "Задание: 1–2 коротких предложения ребёнку — что делать во всей игре. Игра прочитает их вслух в начале. Например: Задание: Помоги животным найти их дом. Слушай вопрос и коснись правильной картинки.",
+      "",
+      "ШАГ 3. КАРТОЧКИ, каждая с новой строки:",
+      "эмодзи и короткий вопрос ; ответ-картинка ; пояснение ; неверный1 | неверный2 | неверный3",
+      "- Вопрос: сначала картинка Зграи или эмодзи того, о ком спрашиваешь, затем 3–6 простых слов: «🐦 Где живёт птичка?», «🍎 🍎 🍎 Сколько яблок?», «🚌 🚗 🚌 🚗 ? Что дальше?». Игра покажет эмодзи крупно и прочитает слова. Никогда не пиши вопрос без слов.",
+      "- Ответ — ОДНА картинка (для счёта — цифра): картинка Зграи в фигурных скобках, например {будка}, или распространённое эмодзи. Не давай нескольких правильных ответов через «|».",
+      "- Картинка-ответ показывает саму вещь или место, а не животное или человека: на «Где живёт собака?» — {будка}, а не собака (🐕‍🦺 — это тоже собака). Животное или человек — в вопросе, вещь или место — в ответе и неверных вариантах. Исключение — «мама и детёныш»: там ответ и неверные варианты — детёныши.",
+      "- КАРТИНКИ ЗГРАИ — нарисованы специально для малышей. Для жилищ, еды, животных и детёнышей, овощей, фруктов, погоды, одежды и транспорта бери ТОЛЬКО их (эмодзи там неоднозначны); эмодзи — только если нужной картинки в списке нет. Пиши название точно как в списке (по-украински), в фигурных скобках, без других слов рядом:",
+      ...picList("ru"),
+      "- Пояснение — одно короткое предложение, которое игра прочитает после ответа: «Птичка живёт в гнезде на дереве.»",
+      "- Неверные варианты — 3 картинки того же типа (тоже жилища, тоже еда, тоже числа), которые точно НЕПРАВИЛЬНЫ именно для этой карточки. Не давай неверным то, что тоже подходит.",
+      "- Каждая картинка в игре имеет одно значение: разные карточки не могут иметь одинаковый ответ.",
+      "- Только распространённые эмодзи, которые есть на всех телефонах. НЕ используй новые: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
+      "- Для остального (предметы, цвета, фигуры) — распространённые эмодзи.",
+      "- 7–8 карточек (если на листе меньше пар — сколько есть). Без итоговых и повторных строк, без заголовков ##, без стрелок.",
+      "",
+      "ПАРАМЕТРЫ:",
+      "- Возраст игрока: " + o.age + ", ребёнок ещё не читает.",
+      "- Язык названия, задания, вопросов и пояснений: " + o.taskLang + ".",
+      "",
+      "ПРИМЕР ФОРМАТА (не из твоего материала):",
+      "Название: Кто что ест",
+      "Задание: Накорми зверят! Слушай вопрос и коснись правильной еды.",
+      "🐰 Что ест зайчик? ; {морква} ; Зайчик любит хрустеть морковкой. ; {кістка} | {риба} | {сир}",
+      "🐶 Что грызёт щенок? ; {кістка} ; Щенок любит грызть косточку. ; {морква} | {банан} | {мед}",
+      "🐴 Где живёт лошадка? ; {стайня} ; Лошадка живёт в конюшне. ; {вулик} | {гніздо} | {акваріум}",
+      "{корова} Где детёныш коровы? ; {теля} ; У коровы — телёнок. ; {лоша} | {порося} | {курча}",
+      "{сніг} Что надеть, когда идёт снег? ; {пуховик} ; Зимой надеваем тёплый пуховик. ; {футболка} | {шорти} | {купальник}",
+      "🍎 🍎 🍎 Сколько яблок? ; 3 ; Считаем: один, два, три. ; 2 | 4 | 5",
+      "",
+      "Без нумерации и любого другого текста — только строки «Название:», «Задание:» и строки карточек.",
+      "",
+      "Материал:",
+      (o.material || "").trim() || "[вставь сюда текст или прикрепи фото листа]",
+    ],
+  };
   function buildMaterialPrompt(o) {
+    if (o.kid) return (KIDS_PROMPT[ZG.lang] || KIDS_PROMPT.uk)(o).join("\n");
     const count = { few: ZG.t("8–10 питань — по одному на кожен ключовий пункт матеріалу"), std: ZG.t("15–20 питань — рівномірно по всій темі"), many: ZG.t("25–30 питань — детально, включно з дрібними фактами") }[o.pc];
     const diff = { easy: ZG.t("легше — прості формулювання і базові поняття"), norm: ZG.t("як у темі — ключові поняття, зв'язки і приклади, як на контрольній"), hard: ZG.t("складніше — каверзні питання, типові помилки учнів і пастки на уважність") }[o.pd];
     const trim = { full: ZG.t("без скорочень — збережи всі важливі деталі й терміни"), short: ZG.t("коротко й по суті — прибери воду, залиш головне"), min: ZG.t("мінімум тексту — дуже короткі питання й відповіді для швидкої гри") }[o.pt];
@@ -842,8 +1004,11 @@
       $("#cr-stats").innerHTML = `<span class="st ok">${E(nCards(n)).replace(/^(\d+)/, "<b>$1</b>")}</span><span class="st">${E(nEqs(m)).replace(/^(\d+)/, "<b>$1</b>")}</span>
         ${b ? `<span class="st bad">${E(ZG.t("Не розпізнано рядки: {0}", parsed.bad.slice(0, 8).join(", ") + (b > 8 ? "…" : "")))}</span>` : ""}
         ${total > 60 ? `<span class="st warn">${E(ZG.t("Більше 60 рядків: краще розбити на дві гри"))}</span>` : total && total < 5 ? `<span class="st warn">${E(ZG.t("Мало карток: додай хоча б 8–10"))}</span>` : ""}
+        ${parsed.task ? `<span class="st ok">🔊 ${E(ZG.t("Завдання: {0}", parsed.task))}</span>` : st.ag === "k" && n ? `<span class="st warn">${E(ZG.t("Для малечі додай рядок «Завдання: …» — гра прочитає його дитині на початку"))}</span>` : ""}
+        ${ZG.unknownPics && ZG.unknownPics(st.text).length ? `<span class="st warn">${E(ZG.t("Немає такої картинки: {0} — буде просто слово", ZG.unknownPics(st.text).slice(0, 6).map((x) => "{" + x + "}").join(" ")))}</span>` : ""}
+        ${st.ag === "k" && ZG.newEmoji(st.text).length ? `<span class="st warn">${E(ZG.t("Ці емодзі можуть не показатися на старих телефонах: {0}", ZG.newEmoji(st.text).join(" ")))}</span>` : ""}
         ${n && noHint === n ? `<span class="st warn">${E(ZG.t("Додай пояснення після другої крапки з комою — це найкраще допомагає після помилки"))}</span>` : ""}`;
-      const cards = parsed.pairs.slice(0, 5).map((p) => `<div class="pv-card"><span class="pv-q">${ZG.fmt(p[0])}</span><span class="pv-a">${ZG.fmt(p[1])}</span>${p[2] ? `<span class="pv-h">${E(p[2])}</span>` : `<span class="pv-h none">${E(ZG.t("без пояснення"))}</span>`}${p[3] ? `<span class="pv-d">${E(ZG.t("Хибні варіанти: {0}", p[3]))}</span>` : ""}</div>`).join("");
+      const cards = parsed.pairs.slice(0, 5).map((p) => `<div class="pv-card"><span class="pv-q">${ZG.fmt(p[0])}</span><span class="pv-a">${ZG.fmt(p[1])}</span>${p[2] ? `<span class="pv-h">${E(p[2])}</span>` : `<span class="pv-h none">${E(ZG.t("без пояснення"))}</span>`}${p[3] ? `<span class="pv-d">${E(ZG.t("Хибні варіанти: {0}", "\u0001")).replace("\u0001", ZG.fmt(p[3]))}</span>` : ""}</div>`).join("");
       const eqs = parsed.eqs.slice(0, 4).map(([Lf, R]) => {
         const c = ZG.solveEq(Lf, R) || [];
         const side = (arr, off) => arr.map((f, i) => (c[off + i] > 1 ? `<b>${c[off + i]}</b>` : "") + ZG.fmt(f)).join(" + ");
@@ -856,7 +1021,7 @@
     const makePrompt = () => buildMaterialPrompt({
       age: ZG.t(ZG.AGES[st.ag] || ZG.AGES.m), taskLang: (st.tl || "").trim() || defTaskLang(st.cc),
       explLang: ZG.lang === "custom" ? ZG.customPack().name || ZG.LANGS.uk : ZG.LANGS[ZG.lang] || ZG.LANGS.uk,
-      pc: st.pc, pd: st.pd, pt: st.pt, pi: piOf(st), material: st.src || "",
+      pc: st.pc, pd: st.pd, pt: st.pt, pi: piOf(st), material: st.src || "", kid: st.ag === "k",
     });
     const refreshPrompt = () => { $("#cr-prompt").value = makePrompt(); };
 
@@ -904,6 +1069,7 @@
       q: (st.q || "").trim() || ZG.t("Питання"), a: (st.a || "").trim() || ZG.t("Відповідь"), cs };
     if (st.th && ZG.THEMES[st.th]) game.th = st.th;
     if (st.ul) game.ul = st.ul;
+    if (parsed.task) game.tk = parsed.task;
     game.p = parsed.pairs; game.e = parsed.eqs;
     return game;
   }
