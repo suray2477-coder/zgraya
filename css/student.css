@@ -416,3 +416,13 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-kq-emo.s-kq-n3{font-size:clamp(44px,12vw,64px)}
 .s-kq-emo.s-kq-n5{font-size:clamp(40px,11.5vw,56px);letter-spacing:0;line-height:1}
 .s-kq-emo.s-kq-n5 .emo.pic{width:1.15em;height:1.15em}
+.s-hubtop{justify-content:flex-start;margin-bottom:6px}
+.s-resume{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-color:var(--accent)}
+.s-resume .row{gap:8px;flex-wrap:wrap}
+.s-qt{display:flex;align-items:center;gap:8px;margin:-4px 0 10px}.s-qti{font-size:14px;opacity:.8}
+.s-qtbar{flex:1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.s-qtbar i{display:block;height:100%;width:100%;border-radius:inherit;background:var(--accent2,var(--accent));transition:width .1s linear}
+.s-qt b{min-width:3.5ch;text-align:right;font:600 15px var(--display);font-variant-numeric:tabular-nums}
+.s-qt.low .s-qtbar i{background:var(--warn,#f5a524)}
+.s-qt.out{opacity:.55}.s-qt.out b{color:var(--mute)}
+.s-rhy{background:none;border:1px solid var(--line);border-radius:999px;min-width:40px;min-height:36px;font-size:16px;cursor:pointer;color:inherit}
