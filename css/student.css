@@ -424,5 +424,14 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-qtbar i{display:block;height:100%;width:100%;border-radius:inherit;background:var(--accent2,var(--accent));transition:width .1s linear}
 .s-qt b{min-width:3.5ch;text-align:right;font:600 15px var(--display);font-variant-numeric:tabular-nums}
 .s-qt.low .s-qtbar i{background:var(--warn,#f5a524)}
-.s-qt.out{opacity:.55}.s-qt.out b{color:var(--mute)}
+.s-qtbar{position:relative;overflow:visible}.s-qtbar i{overflow:hidden}
+.s-qte{display:none;position:absolute;top:50%;left:0;transform:translate(-50%,-50%);font-size:22px;line-height:1;transition:left .1s linear;pointer-events:none}
+.s-qt.over .s-qte{display:block;animation:qte 1s ease-in-out infinite alternate}
+.s-qt.over .s-qtbar{margin:0 12px}
+@keyframes qte{to{transform:translate(-50%,-62%)}}
+.s-qtm{display:none}
+.s-qt.out .s-qti,.s-qt.out .s-qtbar,.s-qt.out b{display:none}
+.s-qt.out .s-qtm{display:block;flex:1;text-align:center;font:600 15px var(--body);color:var(--mute);animation:qtm .4s ease both}
+@keyframes qtm{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){.s-qt.over .s-qte,.s-qt.out .s-qtm{animation:none}}
 .s-rhy{background:none;border:1px solid var(--line);border-radius:999px;min-width:40px;min-height:36px;font-size:16px;cursor:pointer;color:inherit}
