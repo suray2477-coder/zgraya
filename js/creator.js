@@ -153,10 +153,12 @@
       stats = `<span class="lib-new">${E(ZG.gt("Ще не грав", "Ще не грала", "Ще без гри"))}</span>`;
     }
     const isSample = sids.indexOf(x.id) >= 0, dir = isSample ? sampleDir(x.id) : "";
+    const sb = ZG.subjectInfo(ZG.subjectOf(x.id, g));
+    const sbSel = `<select class="lib-sb" data-sb="${E(x.id)}" aria-label="${E(ZG.t("Предмет"))}"><option value="">${E(sb ? sb.emo + " " + sb.name : ZG.t("＋ предмет"))}</option>${ZG.SUBJECTS.map((s) => `<option value="${s[0]}">${s[2]} ${E(ZG.t(s[1]))}</option>`).join("")}</select>`;
     return `<div class="lib-item" data-id="${E(x.id)}"><a class="lib-row" href="${E(href)}">
       <span class="lib-main"><b>${E(g.t || x.t || "")}</b><small class="mute">${isSample ? `<i class="lib-chip">${E(ZG.t("приклад"))}${dir && ZG.SAMPLE_DIRS ? " · " + E(ZG.t(ZG.SAMPLE_DIRS[dir])) : ""}</i>` : ""}${E(nCards(n))}${g.au ? " · " + E(g.au) : ""} · ${E(ago(x.ts))}</small></span>
       <span class="lib-stats">${stats}</span><span class="lib-go" aria-hidden="true"></span></a>
-      <div class="lib-act"><a class="lib-del lib-sheet" href="${E(ZG.link({ g: x.raw, sheet: 1 }))}">📄 ${E(ZG.t("Шпаргалка"))}</a><button type="button" class="lib-del" data-del="${E(x.id)}">${E(ZG.t("Видалити"))}</button></div></div>`;
+      <div class="lib-act">${isSample ? "" : sbSel}<a class="lib-del lib-sheet" href="${E(ZG.link({ g: x.raw, sheet: 1 }))}">📄 ${E(ZG.t("Шпаргалка"))}</a><button type="button" class="lib-del" data-del="${E(x.id)}">${E(ZG.t("Видалити"))}</button></div></div>`;
   }
 
   /** Розбирає вставлене посилання, «сирий» код гри або код/посилання Pro. */
@@ -559,11 +561,45 @@
       $(".lib-no", act).onclick = () => renderLib();
       $(".lib-yes", act).onclick = () => { removeGame(id); renderLib(); ZG.toast(ZG.t("Гру видалено")); };
     }));
+    ZG.$$("[data-sb]", sec).forEach((s) => (s.onchange = () => { if (s.value) { ZG.setSubject(s.dataset.sb, s.value); renderLib(); ZG.toast(ZG.t("Предмет збережено")); } }));
     if ($("#h-smp")) $("#h-smp").onclick = () => { const h = !ZG.store.get("zg2:samplehide", 0); ZG.store.set("zg2:samplehide", h ? 1 : 0); if (!h) addSamples(); renderLib(); };
     if ($("#h-restore")) $("#h-restore").onclick = () => { addSamples(); renderLib(); ZG.toast(ZG.t("Приклади повернуто")); };
     if ($("#h-first")) $("#h-first").onclick = () => { const m = $("#h-make"); if (m) { try { m.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} m.classList.add("pulse"); setTimeout(() => m.classList.remove("pulse"), 1200); } };
   }
-  function renderLib() { const s = $("#h-lib"); if (!s) return; s.outerHTML = libHTML(); bindLib(); }
+  function renderLib() { const s = $("#h-lib"); if (!s) return; s.outerHTML = libHTML(); bindLib(); const sj = $("#h-subj"); if (sj) sj.outerHTML = subjHTML(); }
+
+  /* ---------- «Мої предмети»: рівень за опановані теми ----------
+     Тема (гра від 5 карток) опанована, коли ≥ 80% її карток на «Знаю» чи «Майстер». Повтор однієї гри рівень не піднімає. */
+  const SUBJ_LV = [[0, "Старт"], [1, "Учень"], [2, "Знавець"], [4, "Досвідчений"], [7, "Експерт"], [10, "Майстер предмета"]];
+  function subjStats() {
+    const by = {};
+    ZG.library.list().forEach((x) => {
+      const g = ZG.dec(x.raw); if (!g || !Array.isArray(g.p)) return;
+      const k = ZG.subjectOf(x.id, g); if (!k) return;
+      const has = ZG.store.get(ZG.progress.key(x.id), null); if (!has) return;
+      const s = ZG.progress.summary(g, ZG.progress.load(x.id));
+      const b = by[k] || (by[k] = { k, played: 0, done: 0 });
+      b.played++;
+      if (s.total >= 5 && s.known / s.total >= 0.8) b.done++;
+    });
+    return Object.keys(by).map((k) => by[k]).sort((a, b) => b.done - a.done || b.played - a.played);
+  }
+  function subjHTML() {
+    const list = subjStats();
+    if (!list.length) return `<div id="h-subj" hidden></div>`;
+    const rows = list.map((b) => {
+      const info = ZG.subjectInfo(b.k) || { emo: "📘", name: b.k };
+      let i = 0; SUBJ_LV.forEach((l, j) => { if (b.done >= l[0]) i = j; });
+      const nx = SUBJ_LV[i + 1], cur = SUBJ_LV[i];
+      const pct = nx ? Math.round((b.done / nx[0]) * 100) : 100;
+      return `<div class="subj-row"><div class="subj-h"><b>${info.emo} ${E(info.name)}</b><span class="subj-lv">${E(ZG.t(cur[1]))}</span></div>
+        <div class="bar"><i style="width:${Math.max(3, pct)}%"></i></div>
+        <small class="mute">${E(ZG.t("Опановано тем: {0}", b.done))}${nx ? " · " + E(ZG.t("до «{0}» — ще {1}", ZG.t(nx[1]), nx[0] - b.done)) : ""}</small></div>`;
+    }).join("");
+    return `<section class="panel home-subj" id="h-subj"><div class="sec-h"><h2>${E(ZG.t("Мої предмети"))}</h2></div>
+      <div class="subj-list">${rows}</div>
+      <p class="mute small subj-note">${E(ZG.t("Рівень у предметі росте, коли опановуєш нові теми: тема зараховується, коли 80% її карток на «Знаю». Повтор однієї гри рівень не піднімає."))}</p></section>`;
+  }
 
   /* ---------- низ сторінки ---------- */
   function extraHTML() {
@@ -604,7 +640,7 @@
     ZG.setTheme(myTheme());
     proChip();
     seedSamples();
-    $("#app").innerHTML = `<div class="zg-home" data-route="home">${profileHTML()}${makeHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
+    $("#app").innerHTML = `<div class="zg-home" data-route="home">${profileHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
     bindProfile(); bindMake(); bindVideo(); bindLib(); bindExtra();
   }
   ZG.route("home", () => { ui.linkOpen = false; ui.themeOpen = false; renderHome(); });
@@ -821,6 +857,7 @@
       "- " + ZG.t("Якщо типи змішані — обробляй кожну частину за своїм правилом."),
       "",
       ZG.t("КРОК 2. НАЗВА ГРИ. Першим рядком напиши «Назва: …» — 2–6 слів про предмет і тему з матеріалу (наприклад: Назва: Прості й складні речовини). Без лапок і без слова «гра»."),
+      ZG.t("Другим рядком напиши «Предмет: …» — шкільний предмет за назвою з української програми (Українська мова, Українська література, Зарубіжна література, Англійська мова, Математика, Алгебра, Геометрія, Я досліджую світ, Пізнаємо природу, Біологія, Хімія, Фізика, Географія, Історія, Громадянська освіта, Інформатика, Мистецтво або Інше)."),
       "",
       ZG.t("КРОК 3. ЛАКОНІЧНО, ПО СУТІ ТЕМИ:"),
       "- " + ZG.t("Одна картка — один факт або одне вміння."),
@@ -840,6 +877,7 @@
       "",
       ZG.t("ФОРМАТ — ПЕРШИЙ РЯДОК НАЗВА, ДАЛІ КОЖНА КАРТКА З НОВОГО РЯДКА:"),
       ZG.t("Назва: назва гри"),
+      ZG.t("Предмет: шкільний предмет"),
       ZG.t("питання ; відповідь ; пояснення ; хибна1 | хибна2 | хибна3"),
       "- " + ZG.t("Розділювач частин — крапка з комою (;). Усередині питання чи відповіді крапки з комою не став."),
       "- " + ZG.t("Кожна картка — ОКРЕМИЙ РЯДОК рівно з чотирма частинами. Після хибних варіантів — Enter. Не склеюй картки в один абзац і не став «;» у кінці рядка."),
@@ -864,6 +902,7 @@
       "",
       ZG.t("ПРИКЛАД ФОРМАТУ (не з твого матеріалу):"),
       ZG.t("Назва: Річки України"),
+      ZG.t("Предмет: Географія"),
       ZG.t("Найдовша річка України ; Дніпро ; Тече через усю країну з півночі на південь. ; Дністер | Десна | Південний Буг"),
       ZG.t("Площа квадрата зі стороною 5 см ; 25 см² ; S = a · a = 5 · 5. ; 20 см² | 10 см² | 30 см²"),
       "",
@@ -917,6 +956,8 @@
       <section class="panel cr-title">
         <label class="f cr-tl" for="cr-t">${E(ZG.t("Назва гри"))}</label>
         <input id="cr-t" maxlength="60" placeholder="${E(ZG.t("Напр.: Тема 5, контрольна в п'ятницю"))}">
+        <label class="f cr-tl" for="cr-sb">${E(ZG.t("Предмет"))}</label>
+        <select id="cr-sb"><option value="">${E(ZG.t("— визначиться з матеріалу —"))}</option>${ZG.SUBJECTS.map((s) => `<option value="${s[0]}">${s[2]} ${E(ZG.t(s[1]))}</option>`).join("")}</select>
       </section>
 
       <section class="panel cr-aibox">
@@ -1009,7 +1050,7 @@
     };
     const fillTL = () => { const el = $("#cr-tlang"); el.placeholder = defTaskLang(st.cc); el.value = st.tl || ""; };
     const fillForm = () => {
-      ta.value = st.text; $("#cr-t").value = st.t; $("#cr-au").value = st.au; $("#cr-ag").value = st.ag; $("#cr-cc").value = st.cc;
+      ta.value = st.text; $("#cr-t").value = st.t; $("#cr-sb").value = st.sb || ""; $("#cr-au").value = st.au; $("#cr-ag").value = st.ag; $("#cr-cc").value = st.cc;
       $("#cr-q").value = st.q; $("#cr-a").value = st.a; $("#cr-ul").value = st.ul;
       fillEx(); fillTh(); fillTL(); setRole(st.role);
     };
@@ -1020,6 +1061,11 @@
       if (parsed.title && (!(st.t || "").trim() || st.tAuto)) {
         st.t = parsed.title; st.tAuto = 1; save();
         const ti = $("#cr-t"); if (ti && document.activeElement !== ti) ti.value = st.t;
+      }
+      /* предмет: від AI або здогадка, якщо людина не обрала сама */
+      if (!st.sb || st.sbAuto) {
+        const sb = parsed.subject || ZG.guessSubject(parsed.title || st.t, parsed.pairs);
+        if (sb !== (st.sb || "")) { st.sb = sb; st.sbAuto = 1; save(); const se = $("#cr-sb"); if (se) se.value = sb; }
       }
       const n = parsed.pairs.length, m = parsed.eqs.length, b = parsed.bad.length;
       $("#cr-cs").checked = st.cs == null ? looksChem(parsed) : !!st.cs;
@@ -1063,7 +1109,8 @@
     let tmr = 0;
     ta.oninput = () => { st.text = ta.value; clearTimeout(tmr); tmr = setTimeout(() => { save(); if (ta.isConnected) renderParse(); }, 150); };
     const bindField = (id, key, after) => { const el = $(id); el.oninput = el.onchange = () => { st[key] = el.value; save(); if (after) after(); }; };
-    bindField("#cr-t", "t", () => { st.tAuto = 0; }); bindField("#cr-au", "au"); bindField("#cr-q", "q"); bindField("#cr-a", "a"); bindField("#cr-ex", "ex"); bindField("#cr-th", "th"); bindField("#cr-ul", "ul");
+    bindField("#cr-t", "t", () => { st.tAuto = 0; });
+    { const se = $("#cr-sb"); se.onchange = () => { st.sb = se.value; st.sbAuto = se.value ? 0 : 1; save(); }; } bindField("#cr-au", "au"); bindField("#cr-q", "q"); bindField("#cr-a", "a"); bindField("#cr-ex", "ex"); bindField("#cr-th", "th"); bindField("#cr-ul", "ul");
     const agSync = () => ZG.$$("[data-agv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agv === st.ag)));
     agSync();
     ZG.$$("[data-agv]").forEach((b) => (b.onclick = () => { const sel = $("#cr-ag"); sel.value = b.dataset.agv; sel.dispatchEvent(new Event("change")); agSync(); }));
@@ -1096,6 +1143,7 @@
     if (st.th && ZG.THEMES[st.th]) game.th = st.th;
     if (st.ul) game.ul = st.ul;
     if (parsed.task) game.tk = parsed.task;
+    if (st.sb) game.sb = st.sb;
     game.p = parsed.pairs; game.e = parsed.eqs;
     return game;
   }

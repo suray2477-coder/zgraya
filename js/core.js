@@ -410,9 +410,65 @@
     if (L === b) return L[i] === L[i - 1] || L[i] === L[i + 1] || near(L[i], L[i - 1] || "") || near(L[i], L[i + 1] || "");
     return a.length >= 5;
   };
+  /* ---------- предмети (рішення власника 06.12) ----------
+     Гра має предмет (game.sb): AI пише «Предмет: …», або сайт вгадує за назвою й картками; людина може змінити.
+     Рівень у предметі росте за опановані теми (різні ігри), а не за повтор однієї гри. */
+  /* Предмети — за Типовою освітньою програмою НУШ (1–4 і 5–9 класи); ключі — як у каталозі «Шкільної програми» (shkola, напр. biology).
+     [ключ, назва, емодзі, освітня галузь] */
+  ZG.SUBJECTS = [
+    ["ukrainian", "Українська мова", "✍️", "lang"], ["ukr_lit", "Українська література", "📖", "lang"], ["world_lit", "Зарубіжна література", "📚", "lang"],
+    ["english", "Англійська мова", "🇬🇧", "lang"], ["foreign", "Інша іноземна мова", "🗣️", "lang"],
+    ["mathematics", "Математика", "➗", "math"], ["algebra", "Алгебра", "📈", "math"], ["geometry", "Геометрія", "📐", "math"],
+    ["explore_world", "Я досліджую світ", "🔎", "nature"], ["nature", "Пізнаємо природу", "🌱", "nature"], ["biology", "Біологія", "🌿", "nature"],
+    ["chemistry", "Хімія", "⚗️", "nature"], ["physics", "Фізика", "⚡", "nature"], ["geography", "Географія", "🌍", "nature"],
+    ["history", "Історія", "🏛️", "social"], ["civics", "Громадянська освіта й право", "⚖️", "social"], ["health", "Здоров'я, безпека та добробут", "🩺", "social"],
+    ["informatics", "Інформатика", "💻", "tech"], ["technology", "Технології", "🛠️", "tech"], ["arts", "Мистецтво", "🎨", "arts"], ["pe", "Фізична культура", "🏃", "pe"],
+    ["other", "Інше", "📘", ""],
+  ];
+  ZG.subjectInfo = (k) => { const s = ZG.SUBJECTS.find((x) => x[0] === k); return s ? { key: s[0], name: ZG.t(s[1]), emo: s[2], area: s[3] } : null; };
+  const B = "(?<![\\p{L}])";
+  /* порядок важливий: вужчі предмети перед ширшими */
+  const SUBJ_RX = [
+    ["other", "філософ|philosoph"],
+    ["algebra", "алгебр|algebra"],
+    ["geometry", "геометр|трикутник|чотирикутник|geometr"],
+    ["mathematics", "математ|арифмет|множенн|ділення|дроб|рівнянн|обчисл|площ[аі]|периметр|відсот|що (буде )?далі|закономірн|math|times table|fraction|what comes next|wiskunde|rekenen"],
+    ["chemistry", "хімі|хими|елемент|речовин|реакці|кислот|оксид|молекул|chemi|element|scheikunde|symbolentaal"],
+    ["physics", "фізик|физик|енергі|швидкіст|реактор|ядерн|двигун|електр|physics|si units|natuurkunde"],
+    ["geography", "географ|" + B + "країн|столиц|річк|материк|клімат|geograph|capital|countries|aardrijkskunde"],
+    ["civics", "конституц|громадянськ|правознав|права людини|фінансов|гроші|money|civic"],
+    ["history", "істор|истор|ключові дати|війн|століт|history|key dates|geschiedenis"],
+    ["informatics", "інформат|информат|програмуван|алгоритм|комп'ютер|computer|informatic"],
+    ["english", "англ|english|engels"],
+    ["foreign", "німецьк|французьк|іспанськ|польськ|нідерланд|deutsch|french|spanish|polish|dutch|nederlands|frans|duits"],
+    ["ukr_lit", "українськ(а|ої) літератур|укр\\. літ"],
+    ["world_lit", "зарубіжн|світов(а|ої) літератур|literature|who wrote"],
+    ["ukrainian", "українськ(а|ої|у) мов|укр\\. мов|орфограф|антонім|синонім|частин[аи] мови|відмін|правопис|читанн|казк|загадк"],
+    ["arts", "мистецт|искусств|музик|музичн|музыч|картин|художн|кіно|колір|кольор|architect|paint|music|art movement|colou?r"],
+    ["explore_world", "досліджую світ|житла тварин|хто де живе|погод|овоч|фрукт|who lives where"],
+    ["nature", "пізнаємо природу|природознав"],
+    ["biology", "біолог|биолог|клітин|клетк|рослин|тварин|органі|водорост|гриб|мох|папорот|насінн|травленн|biolog|cell|plant|animal"],
+    ["health", "здоров|безпек|харчуванн|гігієн|safety|health"],
+    ["ukr_lit", "літератур|литератур|вірш|поем|роман|письменник"],
+  ].map(([k, r]) => [k, new RegExp(r, "iu")]);
+  /** Ключ предмета з назви, яку написав AI чи людина. */
+  ZG.subjectKey = (name) => {
+    const n = String(name || "").toLowerCase().trim(); if (!n) return "";
+    const ex = ZG.SUBJECTS.find((s) => s[1].toLowerCase() === n || ZG.t(s[1]).toLowerCase() === n); if (ex) return ex[0];
+    const hit = SUBJ_RX.find((x) => x[1].test(n)); return hit ? hit[0] : "other";
+  };
+  /** Вгадати предмет за назвою й першими картками (якщо AI не написав «Предмет:»). */
+  ZG.guessSubject = (title, pairs) => {
+    const t = String(title || ""), body = (pairs || []).slice(0, 6).map((p) => p[0] + " " + p[1]).join(" ");
+    const a = SUBJ_RX.find((x) => x[1].test(t)) || SUBJ_RX.find((x) => x[1].test(body));
+    return a ? a[0] : "";
+  };
+  /** Предмет гри: вибір людини в «Моїх іграх» → поле гри → здогадка за назвою. */
+  ZG.subjectOf = (id, g) => { const m = ZG.store.get("zg2:sbj", {}) || {}; return m[id] || (g && g.sb) || (g ? ZG.guessSubject(g.t, g.p) : ""); };
+  ZG.setSubject = (id, k) => { const m = ZG.store.get("zg2:sbj", {}) || {}; if (k) m[id] = k; else delete m[id]; ZG.store.set("zg2:sbj", m); };
   ZG.parseMaterial = (text) => {
     const pairs = [], eqs = [], bad = [], heads = [];
-    let title = "", task = "";
+    let title = "", task = "", subject = "";
     const seenQ = new Set();
     /* картинки: синоніми (en/ru, «конюшня») → українська назва з набору, щоб відповіді й хибні варіанти збігалися */
     text = String(text || "").replace(PIC, (m, n) => { const id = picOf(n); return id ? "{" + ZG.PICS.uk(id) + "}" : m; });
@@ -423,6 +479,9 @@
       /* «Назва: …» — назва гри від AI (перший такий рядок) */
       const tm = line.replace(/\*+/g, "").match(/^(?:назва|название|title|titel|naam|tytuł|název)(?:\s+гри|\s+игры)?\s*[:：]\s*(.+)$/i);
       if (tm) { if (!title) title = tm[1].replace(/^["«„“]|["»“”]$/g, "").trim().slice(0, 60); return; }
+      /* «Предмет: …» — шкільний предмет від AI */
+      const sm = line.replace(/\*+/g, "").match(/^(?:предмет|subject|vak|fach|przedmiot|předmět)\s*[:：]\s*(.+)$/i);
+      if (sm) { if (!subject) subject = ZG.subjectKey(sm[1].replace(/^["«„“]|["»“”]$/g, "")); return; }
       /* «Завдання: …» — що зробити дитині (гра читає вголос перед раундом) */
       const tk = line.replace(/\*+/g, "").match(/^(?:завдання|задание|task|opdracht|aufgabe|zadanie|úkol)\s*[:：]\s*(.+)$/i);
       if (tk) { if (!task) task = tk[1].replace(/^["«„“]|["»“”]$/g, "").trim().slice(0, 200); return; }
@@ -455,7 +514,7 @@
         pairs.push(card);
       } else bad.push(i + 1);
     });
-    return { pairs, eqs, bad, title, task, heads: heads.filter((h) => h[0] < pairs.length) };
+    return { pairs, eqs, bad, title, task, subject, heads: heads.filter((h) => h[0] < pairs.length) };
   };
 
   /* ---------- гра з посилання ----------
@@ -499,25 +558,29 @@
 
   /* ---------- майстерність і інтервальні повтори ----------
      Рівні картки: 0 Нова, 1 Вчу, 2 Майже знаю, 3 Знаю, 4 Майстер.
-     Підвищення лише при правильній відповіді, коли настав час повтору (due).
-     Інтервали: до рівня 2 — одразу; 3 — через 1 день; 4 — через 3 дні після 3; Майстер тримається 7 днів, потім повтор. */
+     Рівень росте за досягнення, без календаря (рішення власника 06.12):
+       перша правильна відповідь → «Майже знаю»; кожна наступна правильна в новому раунді поспіль → +1 («Знаю», «Майстер»);
+       за один раунд — не більше одного кроку; правильна одразу після помилки в тому ж раунді рівень не піднімає;
+       помилка → на рівень нижче (не нижче «Вчу»). Вибір із варіантів (крім малечі) піднімає лише до «Майже знаю».
+     due (інтервали WAIT) лишився тільки для черги: які картки показати першими. */
   ZG.LEVELS = ["Нова", "Вчу", "Майже знаю", "Знаю", "Майстер"];
   const WAIT = [0, 0, ZG.DAY, 3 * ZG.DAY, 7 * ZG.DAY];
   ZG.mastery = {
     blank: () => ({ lvl: 0, due: 0, lapses: 0, seen: 0, right: 0, last: 0 }),
     /** Оновлює стан картки. hinted=true — відповідь з підказкою/вибором (росте максимум до 2). */
-    answer(st, correct, hinted) {
+    answer(st, correct, hinted, rid) {
       const t = ZG.now();
       st.seen++; st.last = t;
       if (correct) {
         st.right++;
         const cap = hinted ? 2 : 4;
         /* одразу після помилки (той самий раунд) правильна відповідь рівень не піднімає — інакше помилкова картка обганяє ті, що вгадали з першого разу */
-        const fresh = st.lapseT && t - st.lapseT < 15 * 60000;
-        if (t >= st.due && st.lvl < cap && !fresh) st.lvl++;
+        const fresh = rid != null ? st.lapseR === rid : st.lapseT && t - st.lapseT < 15 * 60000;
+        const stepped = rid != null && st.upR === rid;
+        if (st.lvl < cap && !fresh && !stepped) { st.lvl = st.lvl === 0 ? Math.min(2, cap) : st.lvl + 1; if (rid != null) st.upR = rid; }
         st.due = t + WAIT[st.lvl];
       } else {
-        st.lapses++; st.lapseT = t;
+        st.lapses++; st.lapseT = t; if (rid != null) st.lapseR = rid;
         st.lvl = Math.max(1, st.lvl - 1);
         st.due = t;
       }
@@ -536,6 +599,8 @@
     key: (gid) => "zg2:p:" + gid,
     load(gid) {
       const p = ZG.store.get(ZG.progress.key(gid), null) || {};
+      /* до 06.12 перша правильна відповідь давала лише «Вчу»: картки без помилок піднімаємо до «Майже знаю» */
+      if (p.cards && !p.lvfix) { Object.keys(p.cards).forEach((k) => { const c = p.cards[k]; if (c && c.lvl === 1 && !c.lapses && c.right > 0) c.lvl = 2; }); p.lvfix = 1; }
       return Object.assign({ theta: 0, answers: 0, items: {}, cards: {}, best: {}, sessions: [], sims: [], badges: {}, nick: ZG.profile.get().nick || "" }, p);
     },
     save(gid, p) { ZG.store.set(ZG.progress.key(gid), p); ZG.library.touch(gid); },
@@ -549,6 +614,40 @@
                masteryPct: keys.length ? (lv[2] * 0.4 + lv[3] * 0.75 + lv[4]) / keys.length : 0 };
     },
     award(p, id) { if (!p.badges[id]) { p.badges[id] = ZG.now(); return true; } return false; },
+    /** Остання активність у прогресі гри (для зведення з іншим пристроєм). */
+    stamp(p) {
+      let m = 0; if (!p || typeof p !== "object") return 0;
+      (Array.isArray(p.sessions) ? p.sessions : []).forEach((s) => { if (s && s.ts > m) m = s.ts; });
+      (Array.isArray(p.sims) ? p.sims : []).forEach((s) => { if (s && s.ts > m) m = s.ts; });
+      Object.values(p.cards && typeof p.cards === "object" ? p.cards : {}).forEach((c) => { if (c && c.last > m) m = c.last; });
+      return m;
+    },
+    /** Звести прогрес однієї гри з двох пристроїв без втрат: картка — за останньою відповіддю,
+        сесії, контрольні й бейджі — об'єднати, рекорди — кращий; рейтинг — з пристрою, де грали пізніше. local — цей пристрій. */
+    merge(local, inc) {
+      if (!inc || typeof inc !== "object" || typeof inc.cards !== "object") return local;
+      if (!local) return inc;
+      const S = ZG.progress.stamp, nw = S(inc) > S(local) ? inc : local, old = nw === inc ? local : inc;
+      const out = Object.assign({}, old, nw);
+      out.nick = local.nick || inc.nick || "";
+      out.cards = {};
+      new Set(Object.keys(local.cards || {}).concat(Object.keys(inc.cards || {}))).forEach((k) => {
+        const a = (local.cards || {})[k], b = (inc.cards || {})[k];
+        out.cards[k] = !a ? b : !b ? a : (b.last || 0) > (a.last || 0) || ((b.last || 0) === (a.last || 0) && (b.lvl || 0) > (a.lvl || 0)) ? b : a;
+      });
+      const uni = (x, y, key, cap) => { const seen = new Set(), r = []; (x || []).concat(y || []).forEach((e) => { if (!e) return; const id = key(e); if (seen.has(id)) return; seen.add(id); r.push(e); }); return r.sort((p, q) => (p.ts || 0) - (q.ts || 0)).slice(-cap); };
+      out.sessions = uni(local.sessions, inc.sessions, (e) => e.ts + "|" + e.mode, 60);
+      out.sims = uni(local.sims, inc.sims, (e) => e.ts + "|" + e.ex, 20);
+      out.badges = Object.assign({}, inc.badges || {}, local.badges || {});
+      Object.keys(inc.badges || {}).forEach((b) => { if (local.badges && local.badges[b]) out.badges[b] = Math.min(local.badges[b], inc.badges[b]); });
+      const bl = local.best || {}, bi = inc.best || {}, best = Object.assign({}, bi, bl);
+      Object.keys(bi).forEach((k) => { if (bl[k] == null) return; best[k] = k === "speed" ? Math.min(bl[k], bi[k]) : Math.max(bl[k], bi[k]); });
+      out.best = best;
+      if ((local.eq && local.eq.solved) || (inc.eq && inc.eq.solved)) out.eq = { solved: Array.from(new Set(((local.eq || {}).solved || []).concat((inc.eq || {}).solved || []))) };
+      out.answers = Math.max(local.answers || 0, inc.answers || 0);
+      if (local.lvfix || inc.lvfix) out.lvfix = 1;
+      return out;
+    },
   };
   /** Бейджі (рідкість для показу — орієнтовна, поки немає сервера). */
   ZG.BADGES = {
@@ -740,7 +839,7 @@
     teacher: { name: "Вчитель Pro", priceUA: "149 грн/міс", priceEU: "€6,99/міс", perks: ["Кабінет класу", "Залученість учнів і батьків", "Експорт звітів"] },
   };
   ZG.PAY_LINKS = { UA: "", EU: "" };           // ← вставити посилання на оплату
-  ZG.PRO_FEATURES = ["sim", "boss", "speed", "weekly", "themes", "sheetpro"];
+  ZG.PRO_FEATURES = ["sim", "boss", "speed", "weekly", "themes", "sheetpro", "sync"];
   ZG.pro = {
     state: () => ZG.store.get("zg2:pro", { trialStart: 0, until: 0, plan: "" }),
     isPro() { const s = ZG.pro.state(); return s.until > ZG.now() || (s.trialStart && ZG.now() - s.trialStart < ZG.PLANS.family.trialDays * ZG.DAY); },

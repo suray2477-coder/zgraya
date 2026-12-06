@@ -166,6 +166,9 @@
       lib.forEach((x) => { const p = ZG.store.get(ZG.progress.key(x.id), null); if (p) prog[x.id] = slim(p); });
       const prof = Object.assign({}, ZG.profile.get());
       const d = { v: 1, k: "zgx", ts: ZG.now(), lib, prog, prof, app: getCfg() };
+      /* предмети, обрані вручну, і незавершені раунди */
+      const sbj = ZG.store.get("zg2:sbj", null); if (sbj && Object.keys(sbj).length) d.sbj = sbj;
+      const run = {}; lib.forEach((x) => { const r = ZG.store.get("zg2:run:" + x.id, null); if (r) run[x.id] = r; }); if (Object.keys(run).length) d.run = run;
       const tch = ZG.store.get(TKEY, null);
       if (tch && ((tch.r && tch.r.length) || (tch.a && tch.a.length))) d.tch = { r: tch.r || [], a: tch.a || [] };
       return d;
@@ -184,7 +187,7 @@
       const have = new Set(ZG.library.list().map((x) => x.id));
       const games = d.lib.filter((x) => x && x.id && x.raw);
       const prog = Object.keys(d.prog || {});
-      const newer = prog.filter((gid) => { const loc = ZG.store.get(ZG.progress.key(gid), null); return !loc || stamp(d.prog[gid]) > stamp(loc); });
+      const newer = prog.filter((gid) => { const loc = ZG.store.get(ZG.progress.key(gid), null); return !loc || JSON.stringify(ZG.progress.merge(loc, d.prog[gid])) !== JSON.stringify(loc); });
       const rep = d.tch ? (d.tch.r || []).length + (d.tch.a || []).length : 0;
       return { games: games.length, fresh: games.filter((x) => !have.has(x.id)).length, prog: prog.length, newer: newer.length, prof: !!d.prof, app: d.app && d.app.name ? d.app : null, rep };
     },
@@ -198,8 +201,12 @@
         const inc = d.prog[gid];
         if (!/^[0-9a-z]{1,13}$/.test(gid) || !inc || typeof inc !== "object" || typeof inc.cards !== "object") return;
         const loc = ZG.store.get(ZG.progress.key(gid), null);
-        if (!loc || stamp(inc) > stamp(loc)) { ZG.store.set(ZG.progress.key(gid), inc); np++; }
+        /* зводимо по картках: нічого не губиться ні з того, ні з цього пристрою */
+        const m = ZG.progress.merge(loc, inc);
+        if (JSON.stringify(m) !== JSON.stringify(loc)) { ZG.store.set(ZG.progress.key(gid), m); np++; }
       });
+      if (d.sbj && typeof d.sbj === "object") { const cur = ZG.store.get("zg2:sbj", {}) || {}; Object.keys(d.sbj).forEach((k) => { if (!cur[k] && typeof d.sbj[k] === "string" && ZG.subjectInfo && ZG.subjectInfo(d.sbj[k])) cur[k] = d.sbj[k]; }); ZG.store.set("zg2:sbj", cur); }
+      if (d.run && typeof d.run === "object") Object.keys(d.run).forEach((gid) => { const r = d.run[gid], cur = ZG.store.get("zg2:run:" + gid, null); if (r && r.v === 1 && /^[0-9a-z]{1,13}$/.test(gid) && (!cur || (r.ts || 0) > (cur.ts || 0))) ZG.store.set("zg2:run:" + gid, r); });
       /* профіль: на «чистому» пристрої — весь, інакше доповнюємо лише порожні поля */
       if (d.prof && typeof d.prof === "object") {
         const cur = ZG.profile.get(), inc = {};
@@ -234,6 +241,107 @@
     },
   };
   ZG.transfer = X;
+
+  /* ================= «Зв'язати пристрої» — автосинхронізація без реєстрації (Pro, 06.12.2026) =================
+     «Ключ родини» (20 випадкових байтів) знають лише зв'язані пристрої. Пакет (як для перенесення + Pro-доступ)
+     стискається й шифрується на пристрої AES-GCM; сервер бачить лише шифротекст під id = SHA-256(ключ|id).
+     Зведення — X.merge (по картках), тож одночасна гра на двох пристроях нічого не губить. */
+  const SK = "zg2:sync";
+  const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  const sy = { busy: false, timer: 0, last: 0 };
+  const sGet = () => ZG.store.get(SK, null);
+  const sSet = (v) => (v ? ZG.store.set(SK, v) : ZG.store.del(SK));
+  function newKey() { const b = crypto.getRandomValues(new Uint8Array(20)); let bits = 0, val = 0, out = ""; b.forEach((x) => { val = (val << 8) | x; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } }); return out; }
+  const fmtKey = (k) => k.match(/.{1,4}/g).join("-");
+  /** Ключ з будь-якого тексту: посилання #sync=…, «ABCD-EFGH-…», малі літери, O→0, I/L→1. */
+  function readKey(s) {
+    s = String(s || ""); const m = s.match(/#sync=([0-9A-Za-z-]+)/); if (m) s = m[1];
+    s = s.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    return /^[0-9A-HJKMNP-TV-Z]{32}$/.test(s) ? s : "";
+  }
+  const shaHex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((x) => x.toString(16).padStart(2, "0")).join("");
+  async function keys(k) {
+    const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(k + "|enc"));
+    return { id: await shaHex(k + "|id"), wt: await shaHex(k + "|w"), aes: await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]) };
+  }
+  const b64u = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  const unb64u = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  async function pipe(u8, stream) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer()); }
+  async function seal(K, obj) {
+    const z = await pipe(new TextEncoder().encode(JSON.stringify(obj)), new CompressionStream("gzip"));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, K.aes, z));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64u(out);
+  }
+  async function unseal(K, s) {
+    const u = unb64u(s), pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12) }, K.aes, u.subarray(12));
+    return JSON.parse(new TextDecoder().decode(await pipe(new Uint8Array(pt), new DecompressionStream("gzip"))));
+  }
+  /** Що синхронізується: усе, що й при перенесенні, + Pro-доступ родини. */
+  function syncPack() { const d = X.collect(); d.pro = ZG.store.get("zg2:pro", null); delete d.app; return d; }
+  function syncMerge(d) {
+    if (!d || d.k !== "zgx") return null;
+    const r = X.merge(Object.assign({}, d, { app: null }));
+    if (d.pro && typeof d.pro === "object") {
+      const cur = ZG.pro.state(), inc = d.pro, next = Object.assign({}, cur);
+      if ((+inc.until || 0) > (cur.until || 0)) { next.until = +inc.until; next.plan = String(inc.plan || cur.plan || ""); }
+      if (!cur.trialStart && +inc.trialStart) next.trialStart = +inc.trialStart;
+      next.codes = Array.from(new Set((cur.codes || []).concat(Array.isArray(inc.codes) ? inc.codes.filter((c) => typeof c === "string") : [])));
+      ZG.store.set("zg2:pro", next);
+    }
+    return r;
+  }
+  const SYNC_API = () => (ZG.API ? ZG.API + "/api/sync/" : "");
+  /** Один цикл: забрати → звести → віддати. Повертає {ok, changed} або {error}. */
+  async function syncNow(opt) {
+    const st = sGet(); if (!st || !st.k || !SYNC_API() || !navigator.onLine) return { error: "off" };
+    if (!ZG.pro.isPro() && !(opt && opt.force)) return { error: "pro" };
+    if (sy.busy) return { error: "busy" };
+    if (typeof CompressionStream === "undefined" || !crypto.subtle) return { error: "old" };
+    sy.busy = true;
+    try {
+      const K = await keys(st.k);
+      let changed = false;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const g = await fetch(SYNC_API() + K.id, { cache: "no-store" });
+        let ver = 0;
+        if (g.ok) {
+          const j = await g.json(); ver = j.ver;
+          if (ver !== st.ver || opt && opt.pull) { const d = await unseal(K, j.data); const before = JSON.stringify(syncPack()); syncMerge(d); changed = changed || JSON.stringify(syncPack()) !== before; }
+        } else if (g.status !== 404) throw new Error("get " + g.status);
+        const pack = syncPack(), h = await shaHex(JSON.stringify(Object.assign({}, pack, { ts: 0 })));
+        if (g.ok && h === st.h && ver === st.ver) { st.last = ZG.now(); sSet(st); return { ok: true, changed }; }
+        const p = await fetch(SYNC_API() + K.id, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: await seal(K, pack), ver, wt: K.wt }) });
+        if (p.status === 409) continue;
+        if (p.status === 429) { schedule(3000); return { ok: true, changed }; }
+        if (p.status === 403) return { error: "key" };
+        if (!p.ok) throw new Error("post " + p.status);
+        const j2 = await p.json();
+        Object.assign(st, { ver: j2.ver, h, last: ZG.now() }); sSet(st);
+        return { ok: true, changed };
+      }
+      return { error: "conflict" };
+    } catch (e) { return { error: "net" }; }
+    finally { sy.busy = false; }
+  }
+  function schedule(ms) {
+    clearTimeout(sy.timer);
+    sy.timer = setTimeout(async () => {
+      const r = await syncNow();
+      /* на головній одразу показати ігри й прогрес, що прийшли з іншого пристрою */
+      if (r.changed && (ZG.curRoute === "home" || !ZG.curRoute) && !location.hash && !ZG.params.get("g") && document.querySelector("#h-lib")) ZG.go("home");
+    }, ms);
+  }
+  ZG.sync = { now: syncNow, schedule, state: sGet, readKey };
+  /* коли синхронізувати: при відкритті, після збереження прогресу (раунд, відповідь), при поверненні у вкладку */
+  if (ZG.progress && !ZG.progress.save.__sy) {
+    const sv = ZG.progress.save;
+    ZG.progress.save = function (gid, p) { sv.call(this, gid, p); if (sGet()) schedule(8000); };
+    ZG.progress.save.__sy = 1;
+  }
+  document.addEventListener("visibilitychange", () => { if (!sGet()) return; if (document.hidden) syncNow(); else schedule(800); });
+  window.addEventListener("online", () => { if (sGet()) schedule(1500); });
+  if (sGet()) schedule(2000);
 
   /* ---------- QR: одне посилання або кілька кадрів по черзі ---------- */
   const CHUNK = 600;
@@ -303,11 +411,14 @@
     $("#app").innerHTML = `<div class="zg-transfer" data-route="transfer">
       <div class="cr-top"><button class="btn ghost sm" id="tx-back">← ${E(T("Назад"))}</button></div>
       <h2>📲 ${E(T("Перенести ігри й прогрес"))}</h2>
+      <div id="sy-box"></div>
+      <h3 class="tx-h">${E(T("Разове перенесення"))}</h3>
       <p class="mute">${E(T("Без сервера й без інтернету: дані йдуть у QR-коді, посиланні чи коді, який ти передаєш сам(-а). Ім'я з цього пристрою не переноситься."))}</p>
       <div class="seg ap-tabs" role="tablist"><button data-tx="send" aria-pressed="${txTab === "send"}">📤 ${E(T("Віддати"))}</button><button data-tx="get" aria-pressed="${txTab === "get"}">📥 ${E(T("Отримати"))}</button></div>
       <div id="tx-body"></div></div>`;
     $("#tx-back").onclick = () => { stopTx(); history.length > 1 && location.hash === "#transfer" ? history.back() : goHome(); };
     $$("[data-tx]").forEach((b) => (b.onclick = () => { txTab = b.dataset.tx; renderTransfer(); }));
+    renderSyncBox();
     const body = $("#tx-body");
     if (txTab === "send") {
       if (empty) { body.innerHTML = `<section class="panel"><p><b>${E(T("На цьому пристрої ще немає ігор."))}</b></p><p class="mute">${E(T("Створи гру або отримай ігри з іншого пристрою."))}</p></section>`; return; }
@@ -359,13 +470,74 @@
       };
     }
   }
+  /* ---------- панель «Зв'язати пристрої» ---------- */
+  let syView = "";
+  function renderSyncBox() {
+    const box = $("#sy-box"); if (!box) return;
+    const st = sGet(), pro = ZG.pro.isPro(), pend = sessionStorage.getItem("zg:pairkey") || "";
+    const ago = (t) => { if (!t) return "—"; const d = new Date(t), hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); return new Date().toDateString() === d.toDateString() ? hm : d.toLocaleDateString() + " " + hm; };
+    let html;
+    if (pend && !st) {
+      html = `<h3>🔗 ${E(T("Зв'язати цей пристрій?"))}</h3>
+        <p class="mute small">${E(T("Ігри й прогрес цього пристрою зведуться з іншими пристроями родини й далі синхронізуватимуться самі."))}</p>
+        <div class="row"><button class="btn" id="sy-join">${E(T("Так, зв'язати"))}</button><button class="btn ghost" id="sy-cancel">${E(T("Скасувати"))}</button></div>`;
+    } else if (!st) {
+      html = `<h3>🔗 ${E(T("Зв'язати пристрої"))} <span class="pill">Pro</span></h3>
+        <p class="mute small">${E(T("Прогрес сам синхронізується між телефоном, планшетом і комп'ютером. Без реєстрації: пристрої об'єднує «ключ родини», дані шифруються на пристрої."))}</p>
+        ${syView === "enter" ? `<textarea id="sy-in" rows="2" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH-… / https://zgraya.org/#sync=…"></textarea>
+          <div class="row"><button class="btn" id="sy-use">${E(T("Зв'язати"))}</button><button class="btn ghost" id="sy-scan">📷 ${E(T("Сканувати QR"))}</button></div><div class="ap-cam" id="sy-cam"></div>`
+          : `<div class="row"><button class="btn" id="sy-new">${E(T("Створити ключ родини"))}</button><button class="btn ghost" id="sy-have">${E(T("У мене є ключ"))}</button></div>`}
+        ${pro ? "" : `<p class="mute small">${E(T("Це функція Pro. Якщо Pro є на іншому пристрої родини, після зв'язування він діятиме і тут."))}</p>`}`;
+    } else {
+      const link = ROOT + "#sync=" + st.k;
+      html = `<h3>🔗 ${E(T("Пристрої зв'язані"))} <span class="pill">Pro</span></h3>
+        <p class="mute small" id="sy-stat">${E(T("Остання синхронізація: {0}", ago(st.last)))}</p>
+        ${pro ? "" : `<p class="mute small">${E(T("Pro на цьому пристрої закінчився — синхронізація на паузі."))}</p>`}
+        <div class="row"><button class="btn" id="sy-now">🔄 ${E(T("Синхронізувати зараз"))}</button><button class="btn ghost" id="sy-show">${E(syView === "key" ? T("Сховати ключ") : T("Додати пристрій"))}</button></div>
+        ${syView === "key" ? `<div class="ap-qr"><img id="sy-qr" alt="${E(T("QR-код ключа родини"))}"></div>
+          <p class="sy-key"><b>${E(fmtKey(st.k))}</b></p>
+          <p class="mute small">${E(T("На новому пристрої: «Перенести» → «У мене є ключ» → сканувати QR або ввести ключ. Ключ — як пароль: хто його має, бачить прогрес. Збережи його собі; без ключа відновити синхронізацію не вийде."))}</p>
+          <div class="row"><button class="btn ghost" id="sy-copy">📋 ${E(T("Копіювати ключ"))}</button><button class="btn ghost" id="sy-send">${E(T("Надіслати собі"))}</button></div>` : ""}
+        <p class="mute small"><button type="button" class="linkbtn" id="sy-off">${E(T("Від'єднати цей пристрій"))}</button></p>`;
+    }
+    box.innerHTML = `<section class="panel sy-panel">${html}</section>`;
+    const stopCam = () => { if (txScan) { try { txScan.stop(); } catch (e) {} txScan = null; } };
+    let joining = false;
+    const join = async (k) => {
+      if (joining) return;
+      if (!k) { ZG.toast(T("Ключ не схожий на ключ родини. Перевір літери й цифри."), true); ZG.haptic("error"); return; }
+      joining = true; stopCam(); sessionStorage.removeItem("zg:pairkey");
+      sSet({ k, ver: -1, h: "", last: 0 }); syView = "";
+      box.querySelector("section").innerHTML = `<p class="mute">${E(T("Зв'язую…"))}</p>`;
+      const r = await syncNow({ force: true, pull: true });
+      if (r.error) { sSet(null); ZG.toast(r.error === "net" ? T("Немає зв'язку з сервером. Спробуй ще раз.") : T("Не вдалося зв'язати пристрій."), true); return renderSyncBox(); }
+      track("sync_pair", { kind: "join" }); ZG.haptic("success"); play("level_up");
+      ZG.toast(T("Пристрій зв'язано — прогрес зведено")); renderTransfer();
+    };
+    const g = (id) => box.querySelector("#" + id);
+    if (g("sy-join")) { g("sy-join").onclick = () => join(readKey(pend)); g("sy-cancel").onclick = () => { sessionStorage.removeItem("zg:pairkey"); renderSyncBox(); }; }
+    if (g("sy-have")) g("sy-have").onclick = () => { syView = "enter"; renderSyncBox(); };
+    if (g("sy-new")) g("sy-new").onclick = async () => {
+      if (!pro) { location.hash = "#pro"; return; }
+      sSet({ k: newKey(), ver: -1, h: "", last: 0 }); syView = "key";
+      const r = await syncNow({ force: true });
+      if (r.error) { sSet(null); syView = ""; ZG.toast(r.error === "net" ? T("Немає зв'язку з сервером. Спробуй ще раз.") : T("Не вдалося створити ключ."), true); return renderSyncBox(); }
+      track("sync_pair", { kind: "new" }); renderSyncBox();
+    };
+    if (g("sy-use")) g("sy-use").onclick = () => join(readKey(g("sy-in").value));
+    if (g("sy-scan")) g("sy-scan").onclick = async () => { txScan = await scanner(g("sy-cam"), (txt) => { const k = readKey(txt); if (k) join(k); }); if (!txScan) g("sy-cam").innerHTML = `<p class="mute">${E(T("Камера недоступна — введи ключ вручну."))}</p>`; };
+    if (g("sy-now")) g("sy-now").onclick = async () => { g("sy-stat").textContent = T("Синхронізую…"); const r = await syncNow({ pull: true }); if (r.error === "pro") ZG.toast(T("Синхронізація — функція Pro"), true); else if (r.error) ZG.toast(T("Не вдалося синхронізувати. Перевір інтернет."), true); else ZG.toast(r.changed ? T("Синхронізовано — є нове з інших пристроїв") : T("Усе вже синхронізовано")); renderSyncBox(); };
+    if (g("sy-show")) g("sy-show").onclick = () => { syView = syView === "key" ? "" : "key"; renderSyncBox(); };
+    if (g("sy-qr")) { const link = ROOT + "#sync=" + st.k; g("sy-qr").src = ZG.qr(link, 4); g("sy-copy").onclick = () => ZG.copy(fmtKey(st.k)); g("sy-send").onclick = () => ZG.share(T("Ключ родини «Зграя» — відкрий на своєму пристрої, щоб зв'язати його. Нікому не пересилай."), link); }
+    if (g("sy-off")) g("sy-off").onclick = () => { sSet(null); syView = ""; ZG.toast(T("Пристрій від'єднано. Ігри й прогрес лишаються на ньому.")); renderSyncBox(); };
+  }
   function confirmImport(d, how) {
     stopTx();
     const s = X.summary(d);
     $("#app").innerHTML = `<div class="zg-transfer" data-route="transfer"><section class="panel ap-imp">
       <h2>📥 ${E(T("Перенести на цей пристрій?"))}</h2>
       <p class="ap-sum">${E(summaryLine(s, true))}</p>
-      <p class="mute small">${E(T("Наявні ігри не зникнуть. Для кожної гри лишається новіший прогрес."))}</p>
+      <p class="mute small">${E(T("Наявні ігри не зникнуть. Прогрес зводиться по кожній картці: з обох пристроїв зберігається все."))}</p>
       <div class="row"><button class="btn" id="im-yes">${E(T("Так, перенести"))}</button><button class="btn ghost" id="im-no">${E(T("Скасувати"))}</button></div></section></div>`;
     const clean = () => { if (/[?&]imp=/.test(location.search)) { try { history.replaceState(null, "", ROOT + location.hash); } catch (e) {} ZG.params = new URLSearchParams(""); } };
     $("#im-no").onclick = () => { clean(); goHome(); };
@@ -376,9 +548,22 @@
       ZG.haptic("success"); play("level_up");
       ZG.toast(T("Перенесено: ігор {0}, прогрес {1}", r.games, r.prog) + (r.rep ? " · " + T("звітів {0}", r.rep) : ""));
       applyChrome();
-      goHome();
+      /* «обмінятися»: тепер цей пристрій має все — можна віддати зведене назад */
+      $("#app").innerHTML = `<div class="zg-transfer" data-route="transfer"><section class="panel ap-imp">
+        <h2>✅ ${E(T("Перенесено"))}</h2>
+        <p class="mute">${E(T("Щоб і той пристрій мав усе разом — покажи йому код із цього пристрою."))}</p>
+        <div class="row"><button class="btn" id="im-back">📤 ${E(T("Показати код для іншого пристрою"))}</button><button class="btn ghost" id="im-home">${E(T("На головну"))}</button></div></section></div>`;
+      $("#im-back").onclick = () => { txTab = "send"; renderTransfer(); };
+      $("#im-home").onclick = goHome;
     };
   }
+  /** Посилання «ключ родини» (#sync=…): ключ не йде на сервер (хеш адреси), прибираємо його з адреси й показуємо запрошення. */
+  function openPair() {
+    sessionStorage.setItem("zg:pairkey", location.hash.slice(6));
+    try { history.replaceState(null, "", ROOT + location.search + "#transfer"); } catch (e) {}
+    return renderTransfer();
+  }
+  window.addEventListener("hashchange", () => { if (/^#sync=/.test(location.hash) && !(ZG.consent && ZG.consent.ok && !ZG.consent.ok())) openPair(); });
   function goHome() { if (location.hash) { try { history.replaceState(null, "", ROOT + location.search); } catch (e) {} } ZG.go("home"); }
 
   /* ================= «Розробник додатку» ================= */
@@ -711,7 +896,7 @@
     sec.className = "panel ap-entry"; sec.id = "h-app";
     sec.innerHTML = `${appMode() ? `<button class="btn ghost sm ap-backapp" id="h-backapp">← ${E(cfg ? cfg.name : T("Мій додаток"))}</button>` : ""}
       <button class="ap-entryb" id="h-appb"><span class="ap-entryi" aria-hidden="true">🛠️</span><span><b>${E(T("Розробник додатку"))}</b><small>${E(sub)}</small></span></button>
-      <button class="linkbtn" id="h-tr">📲 ${E(T("Перенести ігри на інший пристрій"))}</button>`;
+      <button class="linkbtn" id="h-tr">📲 ${E(T(ZG.sync && ZG.sync.state() ? "Інші пристрої: зв'язано" : "Перенести ігри на інший пристрій або зв'язати пристрої"))}</button>`;
     /* «Розробник додатку» — не головна дія: ставимо перед нижнім блоком ролей/тарифів */
     const extra = $("#h-extra", home), make = $("#h-make", home);
     if (extra) extra.before(sec); else if (make) make.after(sec); else home.prepend(sec);
@@ -752,6 +937,7 @@
     if (/[?&]imp=/.test(location.search)) { const d = X.parse(location.search); if (d) return confirmImport(d, "link"); }
     if (location.hash === "#app") return renderBuilder();
     if (location.hash === "#transfer") return renderTransfer();
+    if (/^#sync=/.test(location.hash)) return openPair();
     if (ss.get("zg:backto") === "app" && ZG.store.get(DRAFT, null)) { ss.set("zg:backto", null); B = null; return nav("app"); }
     if (appMode() && !fullHome()) { const c = getCfg(); if (c && c.type === "teacher") return nav("teacher"); return renderAppHome(); }
     if (origHome) origHome(arg);

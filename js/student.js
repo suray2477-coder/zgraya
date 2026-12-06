@@ -546,7 +546,7 @@
       <div class="s-kicker">${E(ZG.t("Реванш"))}</div>
       <h3>${E(ZG.t("Помилки контрольної: {0}/{1} закріплено", ok, ks.length))}</h3>
       <div class="bar"><i style="width:${ks.length ? Math.round((ok / ks.length) * 100) : 0}%"></i></div>
-      <p class="mute s-revp">${E(ZG.t("Кожна картка має дійти до «Знаю». Рівень росте, коли повторюєш через день-два. Тож реванш триває кілька днів — зате до контрольної не забудеш."))}</p>
+      <p class="mute s-revp">${E(ZG.t("Кожна картка має дійти до «Знаю»: дай правильну відповідь у двох раундах поспіль — і помилку закрито."))}</p>
     </div>`;
   }
   function historyHtml() {
@@ -625,7 +625,6 @@
         const rv = P.revenge || { keys: [] };
         const ks = rv.keys.filter((k) => BY[k] && lvl(k) < 3);
         if (!ks.length) { ZG.toast(ZG.t("Реванш завершено")); return; }
-        if (!ks.some((k) => ZG.mastery.isDue(st(k)))) ZG.toast(ZG.t("Рівень сьогодні вже не зросте — повтор завтра. Але потренуватись можна."));
         return session({ mode: "revenge", keys: ZG.shuf(ks), retry: 2, typed: true });
       }
       case "challenge": {
@@ -973,7 +972,7 @@
     const k = c.it.k;
     const card = ZG.progress.card(P, k);
     const lvBefore = card.lvl;
-    ZG.mastery.answer(card, ok, !!viaChoice && !idk && G.ag !== "k" && !(S.cur && S.cur.forced)); /* малеча завжди обирає з варіантів — їй вибір не обмежує рівень */
+    ZG.mastery.answer(card, ok, !!viaChoice && !idk && G.ag !== "k" && !(S.cur && S.cur.forced), S.t0); /* малеча завжди обирає з варіантів — їй вибір не обмежує рівень */
     const d = ZG.elo.update(P, k, ok);
     S.dRating += d; S.total++;
     S.lastOk[k] = ok;
@@ -1161,7 +1160,7 @@
       bestMs = ms;
     } else if (S.mode === "revenge") {
       title = ZG.t("Реванш: раунд завершено");
-      sub = ZG.t("Картка зараховується, коли дійде до «Знаю». Повертайся завтра.");
+      sub = ZG.t("Картка зараховується, коли дійде до «Знаю». Зіграй ще раунд реваншу.");
     } else if (S.mode === "train") {
       const nWrong = uniq(S.wrong).length;
       if (!S.right && S.total) { title = kidAge() ? ZG.t("Перше знайомство з картками") : ZG.t("Раунд не вдався — буває"); sub = ZG.gt("Тепер ти бачив правильні відповіді. Ще раунд — і буде краще.", "Тепер ти бачила правильні відповіді. Ще раунд — і буде краще.", "Тепер правильні відповіді відомі. Ще раунд — і буде краще."); }
@@ -1285,7 +1284,7 @@
         ${R.mode !== "sim" && R.mode !== "eq" ? "" : ""}
       </div>
       ${R.nb.length ? `<div class="panel s-newb"><div class="s-kicker">${E(ZG.t("Нові бейджі"))}</div><div class="s-bgrid">${R.nb.map((id) => { const b = badgeInfo(id); return `<div class="s-badge got new"><span class="s-medal"></span><b>${E(b.name)}</b><small>${E(b.desc)}${b.rare ? " · " + E(b.rare) : ""}</small></div>`; }).join("")}</div></div>` : ""}
-      ${R.up.length ? `<div class="panel s-ups"><div class="s-kicker">${E(ZG.t("Картки піднялися: {0}", R.up.length))}</div><p class="s-micro s-lvlpath">${E(ZG.t("Шлях картки: {0}", L.join(" → ")))}<br>${E(ZG.t("«Знаю» — після правильної відповіді в наступний день, «Майстер» — ще через 3 дні."))}${G.ag !== "k" ? " " + E(ZG.t("Вибір із варіантів піднімає до «Майже знаю»; щоб вище — напиши відповідь сам.")) : ""}</p>${R.up.map((k) => `<div class="s-up"><span>${ZG.fmt(BY[k][0])}</span><span class="s-lvl l${lvl(k)}">${E(L[lvl(k)])}</span></div>`).join("")}</div>` : ""}
+      ${R.up.length ? `<div class="panel s-ups"><div class="s-kicker">${E(ZG.t("Картки піднялися: {0}", R.up.length))}</div><p class="s-micro s-lvlpath">${E(ZG.t("Шлях картки: {0}", L.join(" → ")))}<br>${E(ZG.t("Перша правильна відповідь — «Майже знаю». Кожен наступний раунд без помилки на картці — крок вище: «Знаю», потім «Майстер»."))}${G.ag !== "k" ? " " + E(ZG.t("Вибір із варіантів піднімає до «Майже знаю»; щоб вище — напиши відповідь сам.")) : ""}</p>${R.up.map((k) => `<div class="s-up"><span>${ZG.fmt(BY[k][0])}</span><span class="s-lvl l${lvl(k)}">${E(L[lvl(k)])}</span></div>`).join("")}</div>` : ""}
       ${R.wrongHtml || ""}
       <div class="row s-endbtns">${R.fix ? `<button class="btn s-big" id="s-fix">${E(ZG.t("Потренувати помилки ({0})", R.fixN))}</button><button class="btn ghost" id="s-again">${E(ZG.t("Ще раз"))}</button>` : `<button class="btn s-big" id="s-again">${E(ZG.t("Ще раунд"))}</button>`}<button class="btn ghost" id="s-hub">${E(ZG.t("До меню гри"))}</button></div>
       <div id="s-cards"></div>
