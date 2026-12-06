@@ -6,7 +6,7 @@
   const E = ZG.esc;
   const $ = (s, r) => ZG.$(s, r);
   const KEY = "zg2:teacher:reports";
-  const ACK_RE = /ZGP1:([A-Za-z0-9+\-$_]+)/g;
+  const ACK_RE = /(?:ZGP1:|[?&]ack=)([A-Za-z0-9+\-$_]+)/g;
 
   const load = () => { const d = ZG.store.get(KEY, null) || {}; return { r: Array.isArray(d.r) ? d.r : [], a: Array.isArray(d.a) ? d.a : [] }; };
   const save = (d) => ZG.store.set(KEY, d);
@@ -30,6 +30,19 @@
     }
     return { r, a };
   }
+
+  /** Додає звіти й підтвердження з тексту в кабінет. → {found, nr, na, dup} */
+  function importText(text) {
+    const got = parse(text), cur = load();
+    const seenR = new Set(cur.r.map(uid)), seenA = new Set(cur.a.map(uid));
+    let nr = 0, na = 0;
+    got.r.forEach((x) => { if (!seenR.has(uid(x))) { seenR.add(uid(x)); cur.r.push(x); nr++; } });
+    got.a.forEach((x) => { if (!seenA.has(uid(x))) { seenA.add(uid(x)); cur.a.push(x); na++; } });
+    if (nr + na) save(cur);
+    if (ZG.track && nr + na) ZG.track("teacher_import", { n: nr + na });
+    return { found: got.r.length + got.a.length, nr, na, dup: got.r.length + got.a.length - nr - na };
+  }
+  ZG.teacherImport = importText;
 
   const reactLabel = (k) => ({ respect: ZG.t("Повага"), proud: ZG.t("Пишаюся"), keep: ZG.t("Так тримати"), help: ZG.t("Потрібна допомога") }[k] || "");
   const daysAgo = (ts) => (ZG.now() - ts) / ZG.DAY;
@@ -173,12 +186,12 @@
     $("#app").innerHTML = `<div class="zg-teacher" data-route="teacher">
       <div class="cr-top"><button class="btn ghost sm" id="tc-home">← ${E(ZG.t("Головна"))}</button><button class="btn ghost sm" id="tc-new">${E(ZG.t("Нова гра для класу"))}</button></div>
       <h2>${E(ZG.t("Кабінет класу"))}</h2>
-      <p class="tc-lead">${E(ZG.t("Учні після тренування натискають «Звіт вчителю» і надсилають вам повідомлення з кодом ZG1:…"))}<br>
-      <span class="mute">${E(ZG.t("Батьки можуть надіслати підтвердження з кодом ZGP1:… Вставте сюди будь-які повідомлення — коди знайдуться самі."))}</span></p>
+      <p class="tc-lead">${E(ZG.t("Учні після тренування натискають «Звіт вчителю» й надсилають вам посилання. Відкрийте його — звіт сам додасться сюди."))}<br>
+      <span class="mute">${E(ZG.t("Або вставте сюди повідомлення учнів і батьків (можна кілька одразу) — звіти знайдуться самі."))}</span></p>
 
       <section class="panel">
         <label class="f" for="tc-in">${E(ZG.t("Вставте повідомлення учнів і батьків"))}</label>
-        <textarea id="tc-in" rows="5" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ZG1:… / ZGP1:…"></textarea>
+        <textarea id="tc-in" rows="5" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${E(ZG.t("Вставте повідомлення зі звітом"))}"></textarea>
         <div class="row"><button class="btn" id="tc-add">${E(ZG.t("Додати звіти"))}</button><span class="mute small" id="tc-cnt">${E(ZG.t("Збережено: звітів {0}, реакцій батьків {1}", d.r.length, d.a.length))}</span></div>
       </section>
 
@@ -215,20 +228,16 @@
     $("#tc-home").onclick = () => ZG.creator ? ZG.creator.nav("home") : (location.href = ZG.base);
     $("#tc-new").onclick = () => { ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: "teacher" })); ZG.creator ? ZG.creator.nav("create") : (location.hash = "#create"); };
     $("#tc-pro").onclick = (e) => { e.preventDefault(); ZG.creator ? ZG.creator.nav("pro") : (location.hash = "#pro"); };
-    $("#tc-add").onclick = () => {
-      const got = parse($("#tc-in").value);
-      if (!got.r.length && !got.a.length) { ZG.toast(ZG.t("Не знайшов жодного коду ZG1: чи ZGP1:. Скопіюйте повідомлення повністю."), true); ZG.haptic("error"); return; }
-      const cur = load();
-      const seenR = new Set(cur.r.map(uid)), seenA = new Set(cur.a.map(uid));
-      let nr = 0, na = 0;
-      got.r.forEach((x) => { if (!seenR.has(uid(x))) { seenR.add(uid(x)); cur.r.push(x); nr++; } });
-      got.a.forEach((x) => { if (!seenA.has(uid(x))) { seenA.add(uid(x)); cur.a.push(x); na++; } });
-      save(cur);
-      if (ZG.track && nr + na) ZG.track("teacher_import", { n: nr + na });
+    $("#tc-add").onclick = async () => {
+      const btn = $("#tc-add"); btn.disabled = true;
+      let text = $("#tc-in").value;
+      try { text = await ZG.report.expandText(text); } catch (e) {}
+      btn.disabled = false;
+      const res = importText(text);
+      if (!res.found) { ZG.toast(ZG.t("Не знайшов жодного звіту. Скопіюйте повідомлення повністю — з посиланням або кодом."), true); ZG.haptic("error"); return; }
       ZG.haptic("success");
-      const dup = got.r.length + got.a.length - nr - na;
       ZG.go("teacher");
-      ZG.toast(ZG.t("Додано: звітів {0}, реакцій {1}", nr, na) + (dup ? " · " + ZG.t("повторів пропущено: {0}", dup) : ""));
+      ZG.toast(ZG.t("Додано: звітів {0}, реакцій {1}", res.nr, res.na) + (res.dup ? " · " + ZG.t("повторів пропущено: {0}", res.dup) : ""));
     };
     if (!d.r.length && !d.a.length) return;
 

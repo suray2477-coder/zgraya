@@ -89,8 +89,8 @@
     /* короткі посилання (?s=ID) розгортаємо в довгі, щоб зрозуміти, чим поділилися */
     s = s.replace(/https?:\/\/[^\s]+[?&]s=[0-9A-Za-z]+/g, (u) => (ZG.shortMap && ZG.shortMap[u]) || u);
     let m;
-    if (/ZGP1:/.test(s)) { m = s.match(/ZGP1:([A-Za-z0-9+\-$_]+)/); const o = m && ZG.dec(m[1]); return { kind: "parent_ack", gid: o && o.gid ? String(o.gid) : "" }; }
-    if ((m = s.match(/ZG1:([A-Za-z0-9+\-$_]+)/))) { const o = ZG.dec(m[1]); return { kind: "report", gid: o && o.gid ? String(o.gid) : "" }; }
+    if (/ZGP1:|[?&]ack=/.test(s)) { m = s.match(/(?:ZGP1:|[?&]ack=)([A-Za-z0-9+\-$_]+)/); const o = m && ZG.dec(m[1]); return { kind: "parent_ack", gid: o && o.gid ? String(o.gid) : "" }; }
+    if ((m = s.match(/(?:ZG1:|[?&]rep=)([A-Za-z0-9+\-$_]+)/))) { const o = ZG.dec(m[1]); return { kind: "report", gid: o && o.gid ? String(o.gid) : "" }; }
     if ((m = s.match(/[?&]card=([A-Za-z0-9+\-$_]+)/))) { const o = ZG.dec(m[1]); return { kind: "parent_card", gid: o && o.gid ? String(o.gid) : "" }; }
     if ((m = s.match(/[?&]g=([A-Za-z0-9+\-$_ ]+)/))) {
       const gid = ZG.statsGid(m[1]);

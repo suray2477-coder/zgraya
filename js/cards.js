@@ -368,9 +368,11 @@
     lines.push(T("Рейтинг знань: {0} ({1})", rep.rating, leagueName(rep.league)));
     if (rep.sim && rep.sim.pred != null) lines.push(rep.sim.real != null ? T("Симулятор: прогноз {0}, реальна оцінка {1}", gradeTxt(rep.sim.pred, rep.cc), gradeTxt(rep.sim.real, rep.cc)) : T("Симулятор: прогноз {0}", gradeTxt(rep.sim.pred, rep.cc)));
     lines.push("");
-    lines.push(T("Код для кабінету вчителя: ") + ZG.report.code(rep));
+    lines.push(T("Відкрити звіт у кабінеті вчителя:"));
     return lines.join("\n");
   }
+  /** Посилання на звіт для кабінету вчителя (замість довгого коду, 06.12). */
+  const reportLink = (game, prog) => ZG.report.link(ZG.report.make(game, prog));
 
   function mount(el, game, prog, ctx) {
     if (!el || !game) return;
@@ -454,11 +456,11 @@
     }
     const cp = $k("cp"); if (cp) cp.onclick = () => ZG.copy(withLink(dareText(), dareLink()));
     $k("rep").onclick = () => {
-      const box = ZG.$(".zc-rep", root), txt = reportText(game, prog), sid = id + "-rep";
+      const box = ZG.$(".zc-rep", root), txt = reportText(game, prog), lnk = reportLink(game, prog), sid = id + "-rep";
       box.hidden = false;
-      box.innerHTML = `<p class="mute">${E(T("Надішли вчителю або репетитору — він вставить код у своєму кабінеті. Більше нічого про тебе не передається."))}</p>
-        ${ZG.shareButtons(sid, txt, "", { noTelegram: game.cc !== "UA", main: T("Надіслати звіт") })}`;
-      ZG.bindShare(sid, txt, "");
+      box.innerHTML = `<p class="mute">${E(T("Надішли вчителю або репетитору — він відкриє посилання, і звіт з’явиться в його кабінеті. Більше нічого про тебе не передається."))}</p>
+        ${ZG.shareButtons(sid, txt, lnk, { noTelegram: game.cc !== "UA", main: T("Надіслати звіт") })}`;
+      ZG.bindShare(sid, txt, lnk);
     };
   }
 
@@ -628,7 +630,7 @@
     }));
     ZG.$("#zc-ack").onclick = () => {
       const ack = { v: 1, gid: card.gid || (card.gl ? ZG.hash(card.gl) : ""), t, n, ts: ZG.now(), react: react || "respect" };
-      ZG.share(T("Батьки переглянули результат: {0}, тема «{1}».", n, t) + "\n" + T("Код для кабінету вчителя: ") + "ZGP1:" + ZG.enc(ack));
+      ZG.share(T("Батьки переглянули результат: {0}, тема «{1}».", n, t) + "\n" + T("Відкрити в кабінеті вчителя:"), ZG.link({ ack: ZG.enc(ack) }));
     };
   }
   function perkList() {
@@ -743,7 +745,7 @@
     q("code").onclick = () => { ZG.$(".zc-pw-code", root).hidden = false; cf.bind(); q("code").hidden = true; };
   }
 
-  ZG.cards = { mount, buildCard, render, reportText };
+  ZG.cards = { mount, buildCard, render, reportText, reportLink };
   ZG.paywall = paywall;
   ZG.route("card", cardPage);
   ZG.route("pro", proPage);

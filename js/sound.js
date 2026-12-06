@@ -315,8 +315,10 @@
   }
   const fmtKB = (n) => (n >= 1024 * 100 ? (n / 1048576).toFixed(1) + " " + ZG.t("МБ") : Math.max(1, Math.round(n / 1024)) + " " + ZG.t("КБ"));
 
-  function settingsUI(el) {
+  /** opts.noCustom — без «Власної озвучки» (профіль); opts.customOnly — лише «Власна озвучка», розгорнута (розширені налаштування). */
+  function settingsUI(el, opts) {
     if (!el) return;
+    opts = opts || {};
     const mood0 = moodForTheme();
     el.innerHTML = `<div class="snd${S.enabled ? "" : " muted"}">
       <div class="snd-row">
@@ -342,6 +344,8 @@
     </div>`;
     const root = el.querySelector(".snd");
     const list = el.querySelector(".snd-list");
+    if (opts.noCustom) el.querySelector(".snd-custom").style.display = "none";
+    if (opts.customOnly) { el.querySelector(".snd-row").style.display = "none"; root.classList.add("snd-only"); }
     const draw = () => {
       el.querySelector(".snd-noidb").hidden = idbOK;
       list.innerHTML = mainEvents().map(([ev, name]) => {

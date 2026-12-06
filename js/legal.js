@@ -46,7 +46,8 @@
         ["Ваші права", `Ви можете будь-коли видалити всі дані з цього пристрою кнопкою нижче. З питань щодо даних: ${O.email}.`],
       ],
       wipe: "Видалити всі дані з цього пристрою", wipeQ: "Усі ігри, прогрес і налаштування на цьому пристрої буде видалено. Продовжити?", yes: "Так, видалити", no: "Скасувати", wiped: "Дані видалено", agreed: "Ви погодилися", home: "На головну", statsOpt: "Надсилати анонімну статистику використання", statsDnt: "Ваш браузер передає сигнал «Не відстежувати», тому статистика не надсилається.",
-      welcome: "Ласкаво просимо до «Зграї»", intro: "Коротко: прогрес зберігається лише на цьому пристрої, реклами немає, імені й телефону ми не просимо.", introSrv: " Ми рахуємо лише анонімну статистику використання — її можна вимкнути.",
+      welcome: "Ласкаво просимо до «Зграї»!", intro: "Це гра-тренажер, що доповнює навчальну програму, а не замінює її.",
+      pts: ["Створюй ігри з навчального матеріалу — фото, скриншота, файлу чи тексту. Проходь рівні й отримуй прогрес!", "Аркуш із підручника, параграф чи частина тексту за хвилину стають грою, яка допомагає запам’ятати.", "Прогрес зберігається лише на цьому або прив’язаному пристрої. Реклами немає, телефону чи пошти ми не просимо, ім’я — за бажанням."], introSrv: " Ми рахуємо лише анонімну статистику використання — її можна вимкнути.",
       ck1a: "Я ознайомлений(-а) з", ck1b: "Умовами користування", ck1c: "та", ck1d: "Політикою конфіденційності", ck1e: "і погоджуюсь",
       ck2: "Мені виповнилося 16 років <b>або</b> мої батьки знають і погоджуються", go: "Погоджуюсь і продовжую", back: "Повернутися до згоди", foot: "Умови та конфіденційність", pricing: "Тарифи",
     },
@@ -78,7 +79,8 @@
         ["Your rights", `You can delete all data from this device at any time with the button below. Data questions: ${O.email}.`],
       ],
       wipe: "Delete all data from this device", wipeQ: "All games, progress and settings on this device will be deleted. Continue?", yes: "Yes, delete", no: "Cancel", wiped: "Data deleted", agreed: "You agreed on", home: "Home", statsOpt: "Send anonymous usage statistics", statsDnt: "Your browser sends a Do Not Track signal, so no statistics are sent.",
-      welcome: "Welcome to Zgraya", intro: "In short: progress stays on this device, there are no ads, and we never ask for your name or phone.", introSrv: " We only count anonymous usage statistics, and you can turn them off.",
+      welcome: "Welcome to Zgraya!", intro: "A training game that supports the school curriculum rather than replacing it.",
+      pts: ["Make games from study material — a photo, a screenshot, a file or text. Clear levels and watch your progress grow!", "A textbook page, a paragraph or a piece of text becomes a game in a minute, and the game helps you remember.", "Progress stays only on this device or a linked one. No ads, we never ask for a phone number or email, and your name is optional."], introSrv: " We only count anonymous usage statistics, and you can turn them off.",
       ck1a: "I have read the", ck1b: "Terms of Use", ck1c: "and the", ck1d: "Privacy Policy", ck1e: "and I agree",
       ck2: "I am 16 or older <b>or</b> my parents know and agree", go: "Agree and continue", back: "Back to consent", foot: "Terms & privacy", pricing: "Pricing",
     },
@@ -110,7 +112,8 @@
         ["Ваши права", `Вы можете в любой момент удалить все данные с этого устройства кнопкой ниже. Вопросы о данных: ${O.email}.`],
       ],
       wipe: "Удалить все данные с этого устройства", wipeQ: "Все игры, прогресс и настройки на этом устройстве будут удалены. Продолжить?", yes: "Да, удалить", no: "Отмена", wiped: "Данные удалены", agreed: "Вы согласились", home: "На главную", statsOpt: "Отправлять анонимную статистику использования", statsDnt: "Ваш браузер передаёт сигнал «Не отслеживать», поэтому статистика не отправляется.",
-      welcome: "Добро пожаловать в «Зграю»", intro: "Коротко: прогресс хранится только на этом устройстве, рекламы нет, имя и телефон мы не просим.", introSrv: " Мы считаем только анонимную статистику использования — её можно отключить.",
+      welcome: "Добро пожаловать в «Зграю»!", intro: "Это игра-тренажёр, которая дополняет учебную программу, а не заменяет её.",
+      pts: ["Создавай игры из учебного материала — фото, скриншота, файла или текста. Проходи уровни и получай прогресс!", "Лист из учебника, параграф или часть текста за минуту становятся игрой, которая помогает запомнить.", "Прогресс хранится только на этом или привязанном устройстве. Рекламы нет, телефон и почту мы не просим, имя — по желанию."], introSrv: " Мы считаем только анонимную статистику использования — её можно отключить.",
       ck1a: "Я ознакомлен(-а) с", ck1b: "Условиями использования", ck1c: "и", ck1d: "Политикой конфиденциальности", ck1e: "и соглашаюсь",
       ck2: "Мне исполнилось 16 лет <b>или</b> мои родители знают и согласны", go: "Соглашаюсь и продолжаю", back: "Вернуться к согласию", foot: "Условия и конфиденциальность", pricing: "Тарифы",
     },
@@ -141,7 +144,8 @@
     const t = T();
     ZG.$("#app").innerHTML = `<div class="panel consent">
       <div class="seg" id="cs-lang" style="margin-bottom:12px">${["uk", "en", "ru"].map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l}">${ZG.LANGS[l]}</button>`).join("")}</div>
-      <h2>${t.welcome}</h2><p>${t.intro}${ZG.API ? t.introSrv : ""}</p>
+      <div class="cs-hero"><h2>${t.welcome}</h2><p class="cs-sub">${t.intro}</p></div>
+      <ul class="cs-pts">${t.pts.map((x, i) => `<li><span aria-hidden="true">${["📸", "⚡", "🔒"][i]}</span><p>${x}</p></li>`).join("")}</ul>
       <label class="ck"><input type="checkbox" id="cs-1"> <span>${t.ck1a} <a href="#legal" class="cs-l">${t.ck1b}</a> ${t.ck1c} <a href="#legal" class="cs-l">${t.ck1d}</a> ${t.ck1e}</span></label>
       <label class="ck"><input type="checkbox" id="cs-2"> <span>${t.ck2}</span></label>
       <button class="btn wide" id="cs-go" disabled>${t.go}</button></div>`;

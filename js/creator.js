@@ -136,6 +136,20 @@
   const NAME_KEY = "zg2:myname";
   const myName = () => String(ZG.store.get(NAME_KEY, "") || "");
 
+  /* Улюблені ігри й предмети (06.12): на головній — лише вони, решта в повному списку */
+  const FAV = "zg2:fav";
+  const favs = () => { const f = ZG.store.get(FAV, null) || {}; return { g: Array.isArray(f.g) ? f.g : [], s: Array.isArray(f.s) ? f.s : [] }; };
+  const isFav = (kind, id) => favs()[kind].indexOf(id) >= 0;
+  const toggleFav = (kind, id) => { const f = favs(), i = f[kind].indexOf(id); if (i >= 0) f[kind].splice(i, 1); else f[kind].unshift(id); ZG.store.set(FAV, f); return i < 0; };
+  const starBtn = (kind, id, name) => { const on = isFav(kind, id); return `<button type="button" class="fav-star" data-fav="${kind}" data-fid="${E(id)}" aria-pressed="${on}" aria-label="${E(on ? ZG.t("Прибрати з улюблених: {0}", name) : ZG.t("В улюблені: {0}", name))}">${on ? "★" : "☆"}</button>`; };
+  /** «Українська мова: антоніми» → верхній рядок «Українська мова», назва «Антоніми» (06.12: назва гри нижче за предмет) */
+  function splitTitle(t, sbInfo) {
+    t = String(t || "").trim();
+    const m = t.match(/^(.{2,40}?)\s*[:—–]\s+(.{2,})$/);
+    if (m) return { top: m[1], name: m[2].charAt(0).toUpperCase() + m[2].slice(1) };
+    return { top: sbInfo ? sbInfo.name : "", name: t };
+  }
+
   function libRow(x, sids) {
     const g = ZG.dec(x.raw);
     if (!g || !Array.isArray(g.p)) return "";
@@ -155,8 +169,11 @@
     const isSample = sids.indexOf(x.id) >= 0, dir = isSample ? sampleDir(x.id) : "";
     const sb = ZG.subjectInfo(ZG.subjectOf(x.id, g));
     const sbSel = `<select class="lib-sb" data-sb="${E(x.id)}" aria-label="${E(ZG.t("Предмет"))}"><option value="">${E(sb ? sb.emo + " " + sb.name : ZG.t("＋ предмет"))}</option>${ZG.SUBJECTS.map((s) => `<option value="${s[0]}">${s[2]} ${E(ZG.t(s[1]))}</option>`).join("")}</select>`;
-    return `<div class="lib-item" data-id="${E(x.id)}"><a class="lib-row" href="${E(href)}">
-      <span class="lib-main"><b>${E(g.t || x.t || "")}</b><small class="mute">${isSample ? `<i class="lib-chip">${E(ZG.t("приклад"))}${dir && ZG.SAMPLE_DIRS ? " · " + E(ZG.t(ZG.SAMPLE_DIRS[dir])) : ""}</i>` : ""}${E(nCards(n))}${g.au ? " · " + E(g.au) : ""} · ${E(ago(x.ts))}</small></span>
+    const tt = splitTitle(g.t || x.t || "", sb);
+    return `<div class="lib-item" data-id="${E(x.id)}">${starBtn("g", x.id, g.t || x.t || "")}<a class="lib-row" href="${E(href)}">
+      <span class="lib-main">${tt.top ? `<span class="lib-top">${sb ? sb.emo + " " : ""}${E(tt.top)}</span>` : ""}<b>${E(tt.name)}</b>
+        ${isSample ? `<span class="lib-chips"><i class="lib-chip">${E(ZG.t("приклад"))}</i>${dir && ZG.SAMPLE_DIRS ? `<i class="lib-chip">${E(ZG.t(ZG.SAMPLE_DIRS[dir]))}</i>` : ""}</span>` : ""}
+        <small class="mute">${E(nCards(n))}${g.au ? " · " + E(g.au) : ""} · ${E(ago(x.ts))}</small></span>
       <span class="lib-stats">${stats}</span><span class="lib-go" aria-hidden="true"></span></a>
       <div class="lib-act">${isSample ? "" : sbSel}<a class="lib-del lib-sheet" href="${E(ZG.link({ g: x.raw, sheet: 1 }))}">📄 ${E(ZG.t("Шпаргалка"))}</a><button type="button" class="lib-del" data-del="${E(x.id)}">${E(ZG.t("Видалити"))}</button></div></div>`;
   }
@@ -395,7 +412,7 @@
     const langs = ["uk", "en", "ru", "custom"].map((l) => [l, langLabel(l)]);
     const ages = Object.keys(ZG.AGES).map((k) => [k, k === "a" ? "18+" : ZG.AGES[k].replace(/[^0-9–]/g, "")]);
     const roles = ROLE_KEYS.map((k) => [k, roleName(k)]);
-    const genders = [["m", ZG.t("Хлопець")], ["f", ZG.t("Дівчина")], ["", ZG.t("Не вказувати")]];
+    const genders = [["m", ZG.t("Хлопець")], ["f", ZG.t("Дівчина")]], g0 = ZG.gender();
     const hasSound = !!(ZG.sound && typeof ZG.sound.settingsUI === "function");
     return `<section class="panel prof" id="h-prof">
       <div class="pf-h"><h2>${E(pr.setup ? ZG.t("Про мене") : ZG.t("Привіт! Розкажи про себе"))}</h2>${pr.setup ? "" : `<p class="mute small">${E(ZG.t("Це займе 10 секунд. Можна змінити будь-коли."))}</p>`}</div>
@@ -403,14 +420,13 @@
       <div id="h-langc"></div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Вік"))}</span>${seg("age", ages, pr.age)}</div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Я"))}</span>${seg("role", roles, role)}</div>
-      <div class="pf-row"><span class="pf-l">${E(ZG.t("Звертання"))}</span>${seg("gender", genders, ZG.gender())}</div>
+      <div class="pf-blk"><div class="pf-lh"><span class="pf-l">${E(ZG.t("Звертання"))}</span><button type="button" class="pf-link pf-gnone" id="pf-gnone" aria-pressed="${!g0}">${E(ZG.t("Не вказувати"))}</button></div>${seg("gender", genders, g0)}</div>
       <div class="pf-names">
         <div><label class="f" for="pf-name">${E(ZG.t("Ім'я (можна не писати)"))}</label>
           <input id="pf-name" maxlength="30" autocomplete="off" value="${E(nm)}" placeholder="${E(ZG.t("Як тебе звати?"))}">
           <small class="pf-note">${E(ZG.t("Бачиш лише ти, нікуди не надсилається."))}</small></div>
-        <div><label class="f" for="pf-nick">${E(ZG.t("Нік у грі"))}</label>
-          <div class="pf-nickrow"><input id="pf-nick" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" value="${E(pr.nick || "")}" placeholder="${E(ZG.t("Напр.: ЗорянийЛис-27"))}">
-          <button type="button" class="btn alt sm" id="pf-rnd">${E(ZG.t("Згенерувати"))}</button></div>
+        <div><div class="pf-lh"><label class="f" for="pf-nick">${E(ZG.t("Нік у грі"))}</label><button type="button" class="pf-link" id="pf-rnd">${E(ZG.t("Згенерувати"))}</button></div>
+          <input id="pf-nick" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" value="${E(pr.nick || "")}" placeholder="${E(ZG.t("Напр.: ЗорянийЛис-27"))}">
           <small class="pf-note">${E(ZG.t("Його бачать друзі. Без справжнього імені й телефону."))}</small></div>
       </div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Стиль"))}</span>
@@ -433,7 +449,7 @@
         ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { ag: v }));
         ZG.setTheme(myTheme());
       }
-      if (kind === "gender") { ZG.profile.set({ gender: v === "m" || v === "f" ? v : "" }); renderLib(); }
+      if (kind === "gender") { ZG.profile.set({ gender: v === "m" || v === "f" ? v : "" }); const gn = $("#pf-gnone"); if (gn) gn.setAttribute("aria-pressed", "false"); renderLib(); }
       if (kind === "role") {
         ZG.profile.set({ role: v });
         ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: v }));
@@ -448,10 +464,11 @@
     const nk = $("#pf-nick");
     nk.oninput = () => ZG.profile.set({ nick: ZG.cleanNick(nk.value) });
     nk.onchange = () => { const c = ZG.cleanNick(nk.value); if (c !== nk.value) { nk.value = c; ZG.toast(ZG.t("Нік без телефонів, посилань і @")); } ZG.profile.set({ nick: c }); };
+    $("#pf-gnone").onclick = () => { ZG.profile.set({ gender: "" }); ZG.$$("[data-pf=gender] button").forEach((x) => x.setAttribute("aria-pressed", "false")); $("#pf-gnone").setAttribute("aria-pressed", "true"); renderLib(); };
     $("#pf-rnd").onclick = () => { const n = ZG.randomNick(); nk.value = n; ZG.profile.set({ nick: n }); };
     $("#pf-style").onclick = () => { ui.themeOpen = !ui.themeOpen; renderProfile(); };
     if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; renderProfile(); });
-    if ($("#pf-sound")) { try { ZG.sound.settingsUI($("#pf-sound")); } catch (e) { const r = $(".pf-sound"); if (r) r.remove(); } }
+    if ($("#pf-sound")) { try { ZG.sound.settingsUI($("#pf-sound"), { noCustom: true }); } catch (e) { const r = $(".pf-sound"); if (r) r.remove(); } }
     $("#pf-done").onclick = () => {
       const p = ZG.profile.get();
       if (!p.nick) ZG.profile.set({ nick: ZG.randomNick() });
@@ -468,12 +485,44 @@
   }
 
   /* ---------- «Зробити гру» ---------- */
+  /* Піктограми в стилі телефона (лінійні SVG): камера, документ, посилання */
+  const ICO = {
+    cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8c.3-.4.7-.7 1.2-.7h3c.5 0 .9.3 1.2.7L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h6.5L18 8v11a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M13.5 3.5V8H18M9 12h6M9 15.5h6"/></svg>',
+    link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  };
+  /** Налаштування «За Зграєю» (рішення власника 06.12): середня складність, стандартна кількість, картинки для малечі за змістом, звук увімкнено на максимум. */
+  function applyAutoSettings() {
+    const st = ZG.store.get("zg2:creator", {});
+    st.pc = "std"; st.pd = "norm"; st.pt = "short"; delete st.pi;
+    ZG.store.set("zg2:creator", st);
+    if (ZG.sound) { try { ZG.sound.setEnabled(true); ZG.sound.setVolume(1); } catch (e) {} }
+  }
   function makeHTML() {
+    const st = ZG.store.get("zg2:creator", {}), msb = st.msb === "own" ? "own" : "auto", mset = st.mset === "adv" ? "adv" : "auto";
+    const two = (k, cur, a, b) => `<div class="seg mk-seg" role="group" data-mk="${k}"><button type="button" data-v="${a[0]}" aria-pressed="${cur === a[0]}">${E(a[1])}</button><button type="button" data-v="${b[0]}" aria-pressed="${cur === b[0]}">${E(b[1])}</button></div>`;
+    const L = swLabels(), ag = st.ag || (ZG.profile.get().age || "m");
+    const sw = (key, vals, title) => `<div class="sw-row"><span class="sw-l">${E(title)}</span><div class="seg cr-sw" role="group" aria-label="${E(title)}" data-msw="${key}">${vals.map((v, i) =>
+      `<button type="button" data-v="${v}" aria-pressed="${(key === "pi" ? piOf(Object.assign({ ag }, st)) : st[key] || { pc: "std", pd: "norm", pt: "short" }[key]) === v}">${E(L[key][i][0])}${L[key][i][1] ? `<small>${E(L[key][i][1])}</small>` : ""}</button>`).join("")}</div></div>`;
     return `<section class="panel mk" id="h-make">
-      <button type="button" class="btn mk-main" id="mk-sheet"><span class="mk-mi" aria-hidden="true">📷</span><span class="mk-mt"><b>${E(ZG.t("Зробити гру з аркуша"))}</b><small>${E(ZG.t("Фото або текст із зошита — картки за хвилину"))}</small></span></button>
-      <div class="mk-alt">
-        <label class="mk-sub" for="mk-file" id="mk-filel"><span aria-hidden="true">📄</span> ${E(ZG.t("З файлу"))}</label>
-        <button type="button" class="mk-sub" id="mk-link" aria-expanded="${ui.linkOpen}"><span aria-hidden="true">🔗</span> ${E(ZG.t("За посиланням"))}</button>
+      <h2 class="mk-h">${E(ZG.t("Зробити гру"))}</h2>
+      <div class="mk-blk"><span class="mk-l">${E(ZG.t("Предмет"))}</span>${two("msb", msb, ["own", ZG.t("Свій вибір")], ["auto", ZG.t("За Зграєю")])}
+        <div class="mk-more" id="mk-sbbox"${msb === "own" ? "" : " hidden"}><select id="mk-sb" aria-label="${E(ZG.t("Предмет"))}"><option value="">${E(ZG.t("— обери предмет —"))}</option>${ZG.SUBJECTS.map((x) => `<option value="${x[0]}"${x[0] === st.sb ? " selected" : ""}>${x[2]} ${E(ZG.t(x[1]))}</option>`).join("")}</select></div>
+        <p class="mk-hint mute small" id="mk-sbh"${msb === "auto" ? "" : " hidden"}>${E(ZG.t("Зграя сама визначить предмет із матеріалу — потім можна виправити."))}</p></div>
+      <div class="mk-blk"><span class="mk-l">${E(ZG.t("Налаштування"))}</span>${two("mset", mset, ["adv", ZG.t("Розширені")], ["auto", ZG.t("За Зграєю")])}
+        <p class="mk-hint mute small" id="mk-seth"${mset === "auto" ? "" : " hidden"}>${E(ZG.t("Середня складність, озвучка на повну гучність, для малечі — малюнки там, де вони потрібні."))}</p>
+        <div class="mk-more mk-adv" id="mk-adv"${mset === "adv" ? "" : " hidden"}>
+          ${sw("pc", PC, ZG.t("Кількість питань"))}
+          ${sw("pd", PD, ZG.t("Складність"))}
+          ${sw("pt", PT, ZG.t("Скорочення тексту"))}
+          ${sw("pi", PI, ZG.t("Картинки"))}
+          <p class="mute small mk-advn">${E(ZG.t("Вік, мова завдань, роль, країна й стиль — на наступному екрані, у «Налаштуваннях» і «Розширених налаштуваннях»."))}</p>
+          ${ZG.sound && ZG.sound.settingsUI ? `<div id="mk-voice"></div>` : ""}
+        </div></div>
+      <div class="mk-ways">
+        <button type="button" class="btn mk-way mk-way1" id="mk-sheet"><span class="mk-ico">${ICO.cam}</span><b>${E(ZG.t("З аркуша"))}</b></button>
+        <label class="mk-way" for="mk-file" id="mk-filel"><span class="mk-ico">${ICO.doc}</span><b>${E(ZG.t("З файлу"))}</b></label>
+        <button type="button" class="mk-way" id="mk-link" aria-expanded="${ui.linkOpen}"><span class="mk-ico">${ICO.link}</span><b>${E(ZG.t("За посиланням"))}</b></button>
       </div>
       <input type="file" id="mk-file" class="vh" accept=".txt,.csv,.tsv,.xlsx,.docx,.odt,.doc,text/plain,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/msword">
       <p class="mk-busy mute small" id="mk-busy" aria-live="polite"></p>
@@ -482,7 +531,25 @@
         <button class="btn" id="h-open">${E(ZG.t("Відкрити"))}</button></div>
       </div></section>`;
   }
+  function renderMake() { const box = $("#h-make"); if (!box) return; box.outerHTML = makeHTML(); bindMake(); }
   function bindMake() {
+    ZG.$$("[data-mk] button").forEach((b) => (b.onclick = () => {
+      const k = b.parentNode.dataset.mk, v = b.dataset.v, st = ZG.store.get("zg2:creator", {});
+      st[k] = v;
+      if (k === "msb" && v === "auto") st.sb = "";
+      if (k === "msb" && v === "own" && $("#mk-sb")) st.sb = $("#mk-sb").value;
+      ZG.store.set("zg2:creator", st);
+      if (k === "mset" && v === "auto") applyAutoSettings();
+      ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      if (k === "msb") { $("#mk-sbbox").hidden = v !== "own"; $("#mk-sbh").hidden = v !== "auto"; }
+      if (k === "mset") { $("#mk-adv").hidden = v !== "adv"; $("#mk-seth").hidden = v !== "auto"; if (v === "auto") renderMake(); }
+    }));
+    if ($("#mk-sb")) $("#mk-sb").onchange = () => { const st = ZG.store.get("zg2:creator", {}); st.sb = $("#mk-sb").value; ZG.store.set("zg2:creator", st); };
+    ZG.$$("[data-msw] button").forEach((b) => (b.onclick = () => {
+      const st = ZG.store.get("zg2:creator", {}); st[b.parentNode.dataset.msw] = b.dataset.v; ZG.store.set("zg2:creator", st);
+      ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    }));
+    if ($("#mk-voice")) { try { ZG.sound.settingsUI($("#mk-voice"), { customOnly: true }); } catch (e) { $("#mk-voice").remove(); } }
     $("#mk-sheet").onclick = () => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.src) { delete s0.src; delete s0.srcName; ZG.store.set("zg2:creator", s0); } nav("create"); };
     $("#mk-link").onclick = () => {
       ui.linkOpen = !ui.linkOpen;
@@ -537,21 +604,36 @@
     const lib = ZG.library.list(), sids = allSampleIds(), cur = sampleIds(), hide = !!ZG.store.get("zg2:samplehide", 0);
     const own = lib.filter((x) => sids.indexOf(x.id) < 0);
     const smp = cur.map((id) => lib.find((x) => x.id === id)).filter(Boolean);
-    const shown = own.concat(hide ? [] : smp);
+    const all = own.concat(hide ? [] : smp), fv = favs().g;
+    const favList = all.filter((x) => fv.indexOf(x.id) >= 0).sort((a, b) => fv.indexOf(a.id) - fv.indexOf(b.id));
+    const useFav = favList.length > 0 && favList.length < all.length;
+    const shown = useFav && !ui.libAll ? favList : all;
     const rows = shown.map((x) => libRow(x, sids)).filter(Boolean).join("");
+    const more = useFav ? `<p class="lib-restore"><button type="button" class="linkbtn" id="h-liball" aria-expanded="${!!ui.libAll}">${E(ui.libAll ? ZG.t("Лише улюблені") : ZG.t("Усі ігри ({0})", all.length))}</button></p>`
+      : all.length > 2 && !favList.length ? `<p class="mute small fav-hint">${E(ZG.t("Познач ☆ улюблені ігри — на головній лишаться лише вони, решта — у повному списку."))}</p>` : "";
     const missing = !hide && smp.length < cur.length;
     const restore = missing ? `<p class="lib-restore"><button type="button" class="linkbtn" id="h-restore">${E(ZG.t("Повернути приклади"))}</button></p>` : "";
     const tog = hide ? `<p class="lib-restore"><button type="button" class="linkbtn" id="h-smp">${E(ZG.t("Показати приклади"))}</button></p>`
       : smp.length ? `<button type="button" class="linkbtn" id="h-smp">${E(ZG.t("Сховати приклади"))}</button>` : "";
     return `<section class="panel home-lib" id="h-lib">
-      <div class="sec-h"><h2>${E(ZG.t("Мої ігри"))}</h2>${rows ? `<span class="pill">${shown.length}</span>` : ""}${hide ? "" : tog}</div>
+      <div class="sec-h"><h2>${E(ZG.t("Мої ігри"))}</h2>${rows ? `<span class="pill">${all.length}</span>` : ""}${hide ? "" : tog}</div>
       ${rows ? `<div class="lib-list">${rows}</div>` : `<div class="lib-empty"><p><b>${E(ZG.t("Тут поки порожньо."))}</b></p>
         <p class="mute">${E(ZG.t("Зроби першу гру з аркуша, файлу чи посилання — це хвилина."))}</p>
         <button class="btn wide" id="h-first">${E(ZG.t("Зробити гру"))}</button></div>`}
-      ${restore}${hide ? tog : ""}</section>`;
+      ${more}${restore}${hide ? tog : ""}</section>`;
+  }
+  function bindFav(root, rerender) {
+    ZG.$$("[data-fav]", root).forEach((b) => (b.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const on = toggleFav(b.dataset.fav, b.dataset.fid);
+      ZG.haptic("success"); ZG.toast(on ? ZG.t("Додано в улюблені") : ZG.t("Прибрано з улюблених"));
+      rerender();
+    }));
   }
   function bindLib() {
     const sec = $("#h-lib"); if (!sec) return;
+    bindFav(sec, renderLib);
+    if ($("#h-liball")) $("#h-liball").onclick = () => { ui.libAll = !ui.libAll; renderLib(); };
     ZG.$$("[data-del]", sec).forEach((b) => (b.onclick = () => {
       const id = b.dataset.del, item = b.closest(".lib-item"), act = $(".lib-act", item);
       const title = ($(".lib-main b", item) || {}).textContent || "";
@@ -566,7 +648,13 @@
     if ($("#h-restore")) $("#h-restore").onclick = () => { addSamples(); renderLib(); ZG.toast(ZG.t("Приклади повернуто")); };
     if ($("#h-first")) $("#h-first").onclick = () => { const m = $("#h-make"); if (m) { try { m.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} m.classList.add("pulse"); setTimeout(() => m.classList.remove("pulse"), 1200); } };
   }
-  function renderLib() { const s = $("#h-lib"); if (!s) return; s.outerHTML = libHTML(); bindLib(); const sj = $("#h-subj"); if (sj) sj.outerHTML = subjHTML(); }
+  function renderSubj() { const sj = $("#h-subj"); if (!sj) return; sj.outerHTML = subjHTML(); bindSubj(); }
+  function bindSubj() {
+    const sj = $("#h-subj"); if (!sj) return;
+    bindFav(sj, renderSubj);
+    if ($("#h-subjall")) $("#h-subjall").onclick = () => { ui.subjAll = !ui.subjAll; renderSubj(); };
+  }
+  function renderLib() { const s = $("#h-lib"); if (!s) return; s.outerHTML = libHTML(); bindLib(); renderSubj(); }
 
   /* ---------- «Мої предмети»: рівень за опановані теми ----------
      Тема (гра від 5 карток) опанована, коли ≥ 80% її карток на «Знаю» чи «Майстер». Повтор однієї гри рівень не піднімає. */
@@ -585,19 +673,24 @@
     return Object.keys(by).map((k) => by[k]).sort((a, b) => b.done - a.done || b.played - a.played);
   }
   function subjHTML() {
-    const list = subjStats();
-    if (!list.length) return `<div id="h-subj" hidden></div>`;
+    const all = subjStats();
+    if (!all.length) return `<div id="h-subj" hidden></div>`;
+    const fv = favs().s, favList = all.filter((b) => fv.indexOf(b.k) >= 0);
+    const useFav = favList.length > 0 && favList.length < all.length;
+    const list = useFav && !ui.subjAll ? favList : all;
+    const more = useFav ? `<p class="lib-restore"><button type="button" class="linkbtn" id="h-subjall" aria-expanded="${!!ui.subjAll}">${E(ui.subjAll ? ZG.t("Лише улюблені") : ZG.t("Усі предмети ({0})", all.length))}</button></p>`
+      : all.length > 2 && !favList.length ? `<p class="mute small fav-hint">${E(ZG.t("Познач ☆ улюблені предмети — на головній лишаться лише вони."))}</p>` : "";
     const rows = list.map((b) => {
       const info = ZG.subjectInfo(b.k) || { emo: "📘", name: b.k };
       let i = 0; SUBJ_LV.forEach((l, j) => { if (b.done >= l[0]) i = j; });
       const nx = SUBJ_LV[i + 1], cur = SUBJ_LV[i];
       const pct = nx ? Math.round((b.done / nx[0]) * 100) : 100;
-      return `<div class="subj-row"><div class="subj-h"><b>${info.emo} ${E(info.name)}</b><span class="subj-lv">${E(ZG.t(cur[1]))}</span></div>
+      return `<div class="subj-row"><div class="subj-h"><b>${info.emo} ${E(info.name)}</b><span class="subj-lv">${E(ZG.t(cur[1]))}</span>${starBtn("s", b.k, info.name)}</div>
         <div class="bar"><i style="width:${Math.max(3, pct)}%"></i></div>
         <small class="mute">${E(ZG.t("Опановано тем: {0}", b.done))}${nx ? " · " + E(ZG.t("до «{0}» — ще {1}", ZG.t(nx[1]), nx[0] - b.done)) : ""}</small></div>`;
     }).join("");
     return `<section class="panel home-subj" id="h-subj"><div class="sec-h"><h2>${E(ZG.t("Мої предмети"))}</h2></div>
-      <div class="subj-list">${rows}</div>
+      <div class="subj-list">${rows}</div>${more}
       <p class="mute small subj-note">${E(ZG.t("Рівень у предметі росте, коли опановуєш нові теми: тема зараховується, коли 80% її карток на «Знаю». Повтор однієї гри рівень не піднімає."))}</p></section>`;
   }
 
@@ -641,7 +734,7 @@
     proChip();
     seedSamples();
     $("#app").innerHTML = `<div class="zg-home" data-route="home">${profileHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
-    bindProfile(); bindMake(); bindVideo(); bindLib(); bindExtra();
+    bindProfile(); bindMake(); bindVideo(); bindLib(); bindSubj(); bindExtra();
   }
   ZG.route("home", () => { ui.linkOpen = false; ui.themeOpen = false; renderHome(); });
   Object.assign(ZG.creator, { parseLinkInput, readMaterialFile, buildMaterialPrompt: (o) => buildMaterialPrompt(o) });
@@ -936,6 +1029,8 @@
     if (PC.indexOf(st.pc) < 0) st.pc = DEF.pc;
     if (PD.indexOf(st.pd) < 0) st.pd = DEF.pd;
     if (PT.indexOf(st.pt) < 0) st.pt = DEF.pt;
+    /* «Налаштування: За Зграєю» на головній (06.12) — стандартні значення запиту */
+    if (st.mset !== "adv") { st.pc = "std"; st.pd = "norm"; st.pt = "short"; delete st.pi; }
     /* після створення гри поле «Матеріал» і назва наступного разу порожні — не треба виділяти й стирати старе */
     /* після створення гри (і один раз після оновлення) поле «Матеріал», назва, підписи колонок і тип роботи
        знову порожні — щоб у нову гру не потрапили тексти з попередньої чи з прикладу */
@@ -1121,7 +1216,7 @@
     ZG.$$(".cr-roles button").forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
     ZG.$$("[data-sw] button").forEach((b) => (b.onclick = () => {
       const k = b.parentNode.dataset.sw;
-      st[k] = b.dataset.v; save();
+      st[k] = b.dataset.v; st.mset = "adv"; save();
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       refreshPrompt();
     }));

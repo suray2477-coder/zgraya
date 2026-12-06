@@ -456,17 +456,17 @@
     ZG.$("#s-style").onclick = () => { ui.themeOpen = !ui.themeOpen; hub(); };
     if (ui.themeOpen) {
       ZG.themePicker(ZG.$("#s-themes"), () => hub());
-      if (ZG.sound && ZG.$("#s-sound")) { try { ZG.sound.settingsUI(ZG.$("#s-sound")); } catch (e) {} }
+      if (ZG.sound && ZG.$("#s-sound")) { try { ZG.sound.settingsUI(ZG.$("#s-sound"), { noCustom: true }); } catch (e) {} }
       ZG.$("#s-thclose").onclick = () => { ui.themeOpen = false; hub(); };
     }
     ZG.$$("[data-l]").forEach((b) => (b.onclick = () => { ZG.setLang(b.dataset.l); hub(); }));
     ZG.$("#s-sheet").onclick = () => { snd("ui_click"); ZG.openSheet(G.raw, "1"); };
     const rb = ZG.$("#s-rep");
     if (rb) rb.onclick = () => {
-      const box = ZG.$("#s-repbox"), txt = ZG.cards.reportText(G, P);
+      const box = ZG.$("#s-repbox"), txt = ZG.cards.reportText(G, P), lnk = ZG.cards.reportLink(G, P);
       box.hidden = false;
-      box.innerHTML = `<p class="mute small">${E(ZG.t("Надішли вчителю або репетитору — він вставить код у своєму кабінеті. Більше нічого про тебе не передається."))}</p>${ZG.shareButtons("s-repsh", txt, "", { noTelegram: G.cc !== "UA", main: ZG.t("Надіслати звіт") })}`;
-      ZG.bindShare("s-repsh", txt, "");
+      box.innerHTML = `<p class="mute small">${E(ZG.t("Надішли вчителю або репетитору — він відкриє посилання, і звіт з’явиться в його кабінеті. Більше нічого про тебе не передається."))}</p>${ZG.shareButtons("s-repsh", txt, lnk, { noTelegram: G.cc !== "UA", main: ZG.t("Надіслати звіт") })}`;
+      ZG.bindShare("s-repsh", txt, lnk);
     };
     if (ch) ZG.$("#s-chal").onclick = () => { snd("ui_click"); startMode("challenge"); };
     ZG.$$(".s-tile").forEach((b) => (b.onclick = () => {
@@ -1337,9 +1337,9 @@
   function shareFallback(el, R) {
     const text = ZG.t("«{0}»: {1}/{2}, рейтинг {3} ({4}).", G.t, R.right, R.total, R.r1, leagueName(ZG.league(R.r1).name));
     el.innerHTML = `<div class="panel s-sharefb"><div class="s-kicker">${E(ZG.t("Поділитися"))}</div>
-      <p class="mute">${E(ZG.t("Надішли результат батькам або вчителю — код звіту вже всередині."))}</p>
+      <p class="mute">${E(ZG.t("Надішли результат батькам або вчителю — посилання на звіт уже всередині."))}</p>
       <button class="btn alt wide" id="s-share">${E(ZG.t("Поділитися результатом"))}</button></div>`;
-    ZG.$("#s-share").onclick = () => ZG.share(text + "\n" + ZG.report.code(ZG.report.make(G, P)));
+    ZG.$("#s-share").onclick = () => ZG.share(text + "\n" + ZG.t("Відкрити звіт у кабінеті вчителя:"), ZG.report.link(ZG.report.make(G, P)));
   }
 
   /* ---------- РІВНЯННЯ ---------- */

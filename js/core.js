@@ -204,7 +204,7 @@
      Довге посилання гри/картки зберігається на сервері, а в месенджер іде коротке. Якщо сервер недоступний — ділимося довгим. */
   const shortCache = {}, shortPending = {};
   ZG.shortMap = {}; // коротке → довге (для статистики)
-  ZG.shortable = (url) => typeof url === "string" && url.indexOf(ZG.base + "?") === 0 && url.length > 160 && /[?&](g|card)=/.test(url) && !/[?&](s|teacher|pro)=/.test(url);
+  ZG.shortable = (url) => typeof url === "string" && url.indexOf(ZG.base + "?") === 0 && url.length > 160 && /[?&](g|card|rep|ack)=/.test(url) && !/[?&](s|teacher|pro)=/.test(url);
   /** Promise<string>: коротке посилання або те саме довге, якщо скоротити не вдалося. */
   ZG.short = (url) => {
     if (!ZG.API || !ZG.shortable(url)) return Promise.resolve(url);
@@ -714,11 +714,21 @@
         badges: Object.keys(p.badges) }, extra || {});
     },
     code: (rep) => "ZG1:" + ZG.enc(rep),
-    /** Витягує всі звіти з довільного вставленого тексту */
+    /** Посилання на звіт (06.12): учитель відкриває — звіт сам додається в кабінет. Замість довгого коду в повідомленні. */
+    link: (rep) => ZG.link({ rep: ZG.enc(rep) }),
+    /** Витягує всі звіти з довільного вставленого тексту (код ZG1:… або посилання з rep=…) */
     parseAll(text) {
       const out = [];
-      for (const m of String(text).matchAll(/ZG1:([A-Za-z0-9+\-$_]+)/g)) { const r = ZG.dec(m[1]); if (r && r.v === 1) out.push(r); }
+      for (const m of String(text).matchAll(/(?:ZG1:|[?&]rep=)([A-Za-z0-9+\-$_]+)/g)) { const r = ZG.dec(m[1]); if (r && r.v === 1) out.push(r); }
       return out;
+    },
+    /** Розгортає короткі посилання zgraya.org/?s=… у вставленому тексті (щоб знайти в них rep=/ack=). */
+    async expandText(text) {
+      text = String(text || "");
+      const ids = [...new Set([...text.matchAll(/[?&]s=([0-9A-Za-z]+)/g)].map((m) => m[1]))].slice(0, 60);
+      if (!ids.length || !ZG.API) return text;
+      const got = await Promise.all(ids.map((id) => fetch(ZG.API + "/api/s/" + encodeURIComponent(id)).then((r) => (r.ok ? r.json() : null)).then((d) => (d && typeof d.q === "string" ? "?" + d.q : "")).catch(() => "")));
+      return text + "\n" + got.filter(Boolean).join("\n");
     },
   };
 
@@ -900,6 +910,14 @@
     }
     if (P.get("g")) return ZG.go(P.get("sheet") && ZG.routes.sheet ? "sheet" : "play");
     if (P.get("card")) return ZG.go("card");
+    if ((P.get("rep") || P.get("ack")) && ZG.teacherImport) {
+      const fx = (k) => String(P.get(k) || "").replace(/ /g, "+"); /* «+» у посиланні браузер читає як пробіл */
+      const res = ZG.teacherImport((P.get("rep") ? "ZG1:" + fx("rep") : "") + "\n" + (P.get("ack") ? "ZGP1:" + fx("ack") : ""));
+      try { history.replaceState(null, "", ZG.base + "#teacher"); } catch (e) {}
+      ZG.go("teacher");
+      setTimeout(() => ZG.toast(res.nr + res.na ? ZG.t("Звіт додано в кабінет вчителя") : res.dup ? ZG.t("Цей звіт уже є в кабінеті") : ZG.t("Посилання пошкоджене — попросіть надіслати звіт ще раз"), !(res.nr + res.na + res.dup)), 50);
+      return;
+    }
     if (P.get("teacher") != null || location.hash === "#teacher") return ZG.go("teacher");
     if (location.hash === "#create") return ZG.go("create");
     if (location.hash === "#pro") return ZG.go("pro");
