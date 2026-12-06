@@ -237,7 +237,10 @@
     const a = (c.v.alts || [])[0]; if (!a) return;
     const txt = ZG.splitEmo ? ZG.splitEmo(String(a)).text || String(a) : String(a);
     if (auto && ZG.sound && ZG.sound.isEnabled && !ZG.sound.isEnabled()) return;
-    ZG.speak(ZG.t("Правильно:") + " " + txt, { cc: G.cc, sb: gsb() });
+    /* спершу питання, потім правильна відповідь (уточнення власника 06.12) */
+    let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {}
+    if (q && !/[.!?…:]$/.test(q)) q += ".";
+    ZG.speak((q ? q + " " : "") + ZG.t("Правильно:") + " " + txt, { cc: G.cc, sb: gsb() });
   };
   const sayText = (v) => {
     if (!ZG.emojiOnly(v.prompt)) return pre() ? ZG.splitEmo(v.prompt).text || v.prompt : v.prompt;
@@ -1136,7 +1139,8 @@
     ZG.$("#s-act").innerHTML = `<button class="btn wide s-big" id="s-next">▶ ${E(ZG.t("Далі"))}</button>`;
     const nx = () => { snd("ui_click"); S.i++; renderQ(S); };
     ZG.$("#s-next").onclick = nx; onEnter = nx;
-    { const a = ZG.splitEmo(String(c.v.alts[0] || "")).text; ZG.speak(ZG.t("Ось правильна картинка.") + (a ? " " + a + "." : "") + " " + (c.v.expl || ""), { cc: G.cc, sb: gsb() }); }
+    { const a = ZG.splitEmo(String(c.v.alts[0] || "")).text; let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {} if (q && !/[.!?…:]$/.test(q)) q += ".";
+      ZG.speak((q ? q + " " : "") + ZG.t("Ось правильна картинка.") + (a ? " " + a + "." : "") + " " + (c.v.expl || ""), { cc: G.cc, sb: gsb() }); }
   }
 
   /* ---------- ПІДСУМОК ---------- */
