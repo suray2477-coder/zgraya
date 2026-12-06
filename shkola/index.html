@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="robots" content="noindex">
+<title>Зграя — шкільна програма</title>
+<link rel="stylesheet" href="../css/base.css?v=20261206j">
+<style>
+.sk{display:grid;gap:12px;padding-bottom:32px}
+.sk .panel{display:grid;gap:10px;margin:0}
+.sk h1,.sk h2{margin:0}
+.sk .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sk ul,.sk ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.sk a:not(.btn){color:inherit;text-decoration:underline}
+.sk .btn{text-align:center;text-decoration:none}
+</style>
+</head>
+<body data-theme="arena">
+<header class="topbar"><a class="logo" href="../"><i></i>Зграя</a></header>
+<main class="wrap sk">
+  <div class="panel">
+    <h1>Біологія, 7 клас</h1>
+    <p class="mute">Обирай будь-яку тему. Картки склала Зграя, це не текст підручника. Пілотна версія: звіряй із підручником.</p>
+  </div>
+  <div id="topics" class="sk"></div>
+  <div class="panel">
+    <h2>Де знайти матеріал</h2>
+    <ul>
+      <li>📘 Підручник: <a href="https://lib.imzo.gov.ua" target="_blank" rel="noopener">бібліотека ІМЗО</a> (клас → предмет → автор, як у твого підручника)</li>
+      <li>🎬 Урок і конспект: <a href="https://lms.e-school.net.ua" target="_blank" rel="noopener">Всеукраїнська школа онлайн</a> (безкоштовний акаунт, реєструйся разом з дорослими)</li>
+      <li>📒 Твій зошит, аркуш від учителя, паперовий підручник</li>
+    </ul>
+    <h2>Як зробити з цього гру</h2>
+    <ol>
+      <li>У Зграї натисни «📷 Зробити гру з аркуша».</li>
+      <li>Натисни «📷 Сфотографувати аркуш» і сфотографуй сторінку своєї теми (або обери знімок екрана).</li>
+      <li>Зачекай 10–20 секунд: картки з'являться самі. Перевір їх за підручником і грай.</li>
+    </ol>
+    <p class="mute">Не виходить з фото? Там же є «📋 Копіювати запит»: з дозволу дорослих встав його у свій AI-чат разом із фото, а відповідь скопіюй у Зграю.</p>
+    <p class="mute">Маєш файл Word, Excel або текст? Натисни «З файлу». PDF напряму поки не приймається, тому зроби знімок потрібної сторінки.</p>
+    <a class="btn wide" href="../#create">Додати свій матеріал</a>
+  </div>
+</main>
+<script src="../lib/lz-string.min.js?v=20261206j"></script>
+<script src="../js/core.js?v=20261206j"></script>
+<script src="sets.js?v=1"></script>
+<script>
+(function () {
+  var box = document.getElementById("topics"), root = new URL("../", location.href).pathname;
+  window.SHKOLA_SETS.forEach(function (text) {
+    var m = ZG.parseMaterial(text);
+    var game = { v: 2, t: m.title, r: "student", ag: "m", cc: "UA", p: m.pairs, e: [] };
+    var link = root + "?g=" + ZG.enc(game);
+    var el = document.createElement("div");
+    el.className = "panel";
+    el.innerHTML = "<h2></h2><p class='mute'>" + m.pairs.length + " карток</p><a class='btn wide'>Вчити і грати</a><a class='btn alt wide'>Шпаргалка</a>";
+    el.querySelector("h2").textContent = m.title;
+    var a = el.querySelectorAll("a");
+    a[0].href = link; a[1].href = link + "&sheet=1";
+    box.appendChild(el);
+  });
+})();
+</script>
+</body>
+</html>
