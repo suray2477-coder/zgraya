@@ -66,6 +66,12 @@ sub{font-size:.62em}
 @keyframes zgb{0%{opacity:0;transform:scale(1.25)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#zg-banner.go,#zg-toast.go{animation:none;opacity:1}.bar>i{transition:none}}
 .noscript{padding:20px}
+.consent .cs-hero{text-align:center;margin:4px 0 18px}.consent .cs-hero h2{margin:0 0 8px;text-wrap:balance}
+.consent .cs-sub{margin:0 auto;max-width:34ch;font-size:17px;line-height:1.45;color:var(--mute);text-wrap:balance}
+.consent .cs-pts{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
+.consent .cs-pts li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.03)}
+.consent .cs-pts li span{font-size:22px;line-height:1.2;flex:none}
+.consent .cs-pts li p{margin:0;font-size:16px;line-height:1.45;text-wrap:pretty}
 .consent label.ck,.ck{display:flex;gap:12px;align-items:flex-start;margin:14px 0;font-size:15px;line-height:1.45;cursor:pointer}
 .ck input{flex:none;margin-top:2px}
 .legal ol{padding-left:20px}.legal li{margin:8px 0}
