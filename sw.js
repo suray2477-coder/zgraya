@@ -5,7 +5,7 @@
    Особистий додаток («Розробник додатку»): сторінка кладе маніфест і іконки в кеш "zg-app",
    а тут вони віддаються замість стандартних (/manifest.webmanifest, /icons/app-*.png).
    ВЕРСІЯ: міняти VERSION, коли змінюється список SHELL; звичайні правки файлів підхоплюються й так. */
-const VERSION = "zg-v12";
+const VERSION = "zg-v13";
 const APP_CACHE = "zg-app";
 const FONT_CACHE = "zg-fonts";
 const SHELL = [
@@ -13,6 +13,7 @@ const SHELL = [
   "css/base.css", "css/student.css", "css/cards.css", "css/creator.css", "css/sound.css", "css/app.css", "css/sheet.css",
   "lib/lz-string.min.js", "lib/qrcode.min.js", "lib/jsqr.min.js",
   "js/core.js", "js/pics.js", "js/i18n.js", "js/sound.js", "js/student.js", "js/cards.js", "js/samples.js", "js/creator.js", "js/teacher.js", "js/legal.js", "js/app.js", "js/stats.js", "js/sheet.js", "js/photo.js", "js/feedback.js",
+  "shkola/index.html", "shkola/sets.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-192.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
   "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png",
 ];
@@ -109,6 +110,12 @@ self.addEventListener("fetch", (event) => {
   if (path === "/manifest.webmanifest") { event.respondWith(personal("manifest.json", req)); return; }
   const icon = path.match(/^\/icons\/(app-192|app-512|app-maskable-512)\.png$/);
   if (icon) { event.respondWith(personal(icon[1] + ".png", req)); return; }
+
+  /* «Шкільна програма» — окрема сторінка, не підміняти головною */
+  if (req.mode === "navigate" && /^\/shkola(\/(index\.html)?)?$/.test(path)) {
+    if (path === "/shkola") { event.respondWith(Response.redirect(abs("shkola/") + url.search, 301)); return; }
+    event.respondWith(fromShell(abs("shkola/index.html"), event)); return;
+  }
 
   if (req.mode === "navigate") { event.respondWith(fromShell(INDEX, event)); return; }
 
