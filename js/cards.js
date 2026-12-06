@@ -661,7 +661,7 @@
       [T("Чи є реклама або внутрішні покупки?"), T("Ні. Без реклами, без лутбоксів і без віртуальної валюти за гроші.")],
       [T("Що буде після пробного періоду?"), T("Pro-функції просто вимкнуться. Автоматичного списання немає: пробний період не вимагає картки.")],
     ];
-    app.innerHTML = `<div class="zc-propage" data-route="pro">
+    app.innerHTML = `<div class="zc-propage" data-route="pro"><div class="cr-top"><button class="btn ghost sm" id="pr-back">← ${E(T("Назад"))}</button></div>
       <div class="panel zc-hero">
         <h1>${E(T("Тарифи"))}</h1>
         <p class="mute">${E(T("Базове навчання безкоштовне. Pro додає перевірку перед контрольною й звіти для батьків."))}</p>
@@ -698,6 +698,7 @@
         <p class="mute zc-legal"><a href="#legal">${E(T("Умови користування й політика конфіденційності"))}</a></p>
       </div>
     </div>`;
+    { const bk = ZG.$("#pr-back"); if (bk) bk.onclick = () => ZG.leaveSection(); }
     cf.bind(); bindPay(app);
     ZG.$$("#zc-reg [data-g]").forEach((b) => (b.onclick = () => { ZG.store.set("zg2:region", b.dataset.g); proPage(); }));
     const tr = ZG.$("#zc-trial"); if (tr) tr.onclick = () => { ZG.pro.startTrial(); ZG.haptic("success"); ZG.toast(T("Пробний період почався: 14 днів Pro")); proPage(); };

@@ -118,11 +118,12 @@
   ZG.route("legal", () => {
     ZG.setTheme("arena");
     const t = T(), c = ZG.consent.get();
-    ZG.$("#app").innerHTML = `<div class="panel legal"><h2>${t.termsH}</h2><p class="mute">${t.ver} ${VERSION}</p>${list(t.terms)}</div>
+    ZG.$("#app").innerHTML = `<div class="cr-top"><button class="btn ghost sm" id="lg-back">← ${ZG.esc(ZG.t("Назад"))}</button></div><div class="panel legal"><h2>${t.termsH}</h2><p class="mute">${t.ver} ${VERSION}</p>${list(t.terms)}</div>
       <div class="panel legal"><h2>${t.privH}</h2><p class="mute">${t.ver} ${VERSION}</p>${list(t.priv)}
       ${ZG.stats && ZG.API ? `<label class="ck" style="margin-top:12px"><input type="checkbox" id="lg-stats"${ZG.stats.enabled() ? " checked" : ""}${ZG.stats.browserOptOut() ? " disabled" : ""}> <span>${t.statsOpt}</span></label>${ZG.stats.browserOptOut() ? `<p class="mute small">${t.statsDnt}</p>` : ""}` : ""}
       <div class="row" style="margin-top:12px"><button class="btn ghost" id="lg-wipe">${t.wipe}</button></div><div id="lg-wipe-c"></div></div>
       <p class="mute">${c ? t.agreed + " " + new Date(c.ts).toLocaleDateString() + "." : ""} <a href="./">${t.home}</a></p>`;
+    ZG.$("#lg-back").onclick = () => ZG.leaveSection();
     const st = ZG.$("#lg-stats");
     if (st) st.onchange = () => ZG.stats.setEnabled(st.checked);
     ZG.$("#lg-wipe").onclick = () => {

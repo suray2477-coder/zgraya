@@ -13,6 +13,7 @@
     const h = name === "home" ? "" : "#" + name;
     if (hasGameParam()) { location.href = ZG.base + h; return; }
     if (name === "home") {
+      if (location.hash && history.state && history.state.zgh) { history.back(); return; }
       if (location.hash) { try { history.pushState(null, "", ZG.base + location.search); } catch (e) {} }
       ZG.go("home"); return;
     }
@@ -117,7 +118,8 @@
     const key = sampleRegion() + ":" + sampleAge();
     if (ZG.store.get("zg2:samples:key", "") === key) return;
     const keep = sampleIds(), all = allSampleIds();
-    ZG.store.set("zg2:lib", ZG.library.list().filter((x) => all.indexOf(x.id) < 0 || keep.indexOf(x.id) >= 0 || ZG.store.get(ZG.progress.key(x.id), null)));
+    /* приклади іншого віку/мови прибираємо зі списку; прогрес лишається в пам'яті й повернеться разом із набором */
+    ZG.store.set("zg2:lib", ZG.library.list().filter((x) => all.indexOf(x.id) < 0 || keep.indexOf(x.id) >= 0));
     addSamples();
     ZG.store.set("zg2:samples:key", key);
   }
@@ -529,16 +531,22 @@
 
   /* ---------- «Мої ігри» ---------- */
   function libHTML() {
-    const lib = ZG.library.list(), sids = allSampleIds(), cur = sampleIds();
-    const rows = lib.map((x) => libRow(x, sids)).filter(Boolean).join("");
-    const have = lib.map((x) => x.id), missing = cur.some((id) => have.indexOf(id) < 0);
+    /* свої ігри — зверху (свіжі першими), 3 приклади поточного віку — під ними; приклади можна сховати */
+    const lib = ZG.library.list(), sids = allSampleIds(), cur = sampleIds(), hide = !!ZG.store.get("zg2:samplehide", 0);
+    const own = lib.filter((x) => sids.indexOf(x.id) < 0);
+    const smp = cur.map((id) => lib.find((x) => x.id === id)).filter(Boolean);
+    const shown = own.concat(hide ? [] : smp);
+    const rows = shown.map((x) => libRow(x, sids)).filter(Boolean).join("");
+    const missing = !hide && smp.length < cur.length;
     const restore = missing ? `<p class="lib-restore"><button type="button" class="linkbtn" id="h-restore">${E(ZG.t("Повернути приклади"))}</button></p>` : "";
+    const tog = hide ? `<p class="lib-restore"><button type="button" class="linkbtn" id="h-smp">${E(ZG.t("Показати приклади"))}</button></p>`
+      : smp.length ? `<button type="button" class="linkbtn" id="h-smp">${E(ZG.t("Сховати приклади"))}</button>` : "";
     return `<section class="panel home-lib" id="h-lib">
-      <div class="sec-h"><h2>${E(ZG.t("Мої ігри"))}</h2>${rows ? `<span class="pill">${lib.length}</span>` : ""}</div>
+      <div class="sec-h"><h2>${E(ZG.t("Мої ігри"))}</h2>${rows ? `<span class="pill">${shown.length}</span>` : ""}${hide ? "" : tog}</div>
       ${rows ? `<div class="lib-list">${rows}</div>` : `<div class="lib-empty"><p><b>${E(ZG.t("Тут поки порожньо."))}</b></p>
         <p class="mute">${E(ZG.t("Зроби першу гру з аркуша, файлу чи посилання — це хвилина."))}</p>
         <button class="btn wide" id="h-first">${E(ZG.t("Зробити гру"))}</button></div>`}
-      ${restore}</section>`;
+      ${restore}${hide ? tog : ""}</section>`;
   }
   function bindLib() {
     const sec = $("#h-lib"); if (!sec) return;
@@ -551,6 +559,7 @@
       $(".lib-no", act).onclick = () => renderLib();
       $(".lib-yes", act).onclick = () => { removeGame(id); renderLib(); ZG.toast(ZG.t("Гру видалено")); };
     }));
+    if ($("#h-smp")) $("#h-smp").onclick = () => { const h = !ZG.store.get("zg2:samplehide", 0); ZG.store.set("zg2:samplehide", h ? 1 : 0); if (!h) addSamples(); renderLib(); };
     if ($("#h-restore")) $("#h-restore").onclick = () => { addSamples(); renderLib(); ZG.toast(ZG.t("Приклади повернуто")); };
     if ($("#h-first")) $("#h-first").onclick = () => { const m = $("#h-make"); if (m) { try { m.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} m.classList.add("pulse"); setTimeout(() => m.classList.remove("pulse"), 1200); } };
   }
@@ -1052,7 +1061,7 @@
     if (st.src) setTimeout(() => { srcNote(); const b = $("#cr-ai"); if (b) b.scrollIntoView({ block: "center" }); }, 120);
 
     let tmr = 0;
-    ta.oninput = () => { st.text = ta.value; clearTimeout(tmr); tmr = setTimeout(() => { save(); renderParse(); }, 150); };
+    ta.oninput = () => { st.text = ta.value; clearTimeout(tmr); tmr = setTimeout(() => { save(); if (ta.isConnected) renderParse(); }, 150); };
     const bindField = (id, key, after) => { const el = $(id); el.oninput = el.onchange = () => { st[key] = el.value; save(); if (after) after(); }; };
     bindField("#cr-t", "t", () => { st.tAuto = 0; }); bindField("#cr-au", "au"); bindField("#cr-q", "q"); bindField("#cr-a", "a"); bindField("#cr-ex", "ex"); bindField("#cr-th", "th"); bindField("#cr-ul", "ul");
     const agSync = () => ZG.$$("[data-agv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agv === st.ag)));

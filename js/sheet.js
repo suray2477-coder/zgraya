@@ -169,7 +169,7 @@
     window.addEventListener("resize", fit);
     if (ZG.short && ZG.shortable && ZG.shortable(gameUrl)) ZG.short(gameUrl).then((u) => { if (u && u !== gameUrl) { setLink(u); opt.qr = ZG.qr(u, 2); render(); } }).catch(() => {});
 
-    const back = () => { try { history.replaceState(null, "", gameUrl); } catch (e) {} ZG.params = new URLSearchParams(location.search); ZG.go("play"); };
+    const back = () => { if (history.state && history.state.zgsheet) { history.back(); return; } try { history.replaceState(null, "", gameUrl); } catch (e) {} ZG.params = new URLSearchParams(location.search); ZG.go("play"); };
     ZG.$("#sh-back").onclick = back;
     ZG.$("#sh-print").onclick = () => {
       try { ZG.track && ZG.track("share", { kind: "sheet", ch: "print", gid: G.id }); } catch (e) {}
@@ -184,7 +184,7 @@
   /** Відкрити шпаргалку для гри (з меню гри, «Моїх ігор», конструктора). */
   ZG.openSheet = (raw, mode) => {
     const url = ZG.base + "?g=" + raw + "&sheet=" + (mode || "1");
-    try { history.pushState(null, "", url); } catch (e) { location.href = url; return; }
+    try { history.pushState({ zgsheet: 1 }, "", url); } catch (e) { location.href = url; return; }
     ZG.params = new URLSearchParams(location.search);
     ZG.go("sheet");
   };

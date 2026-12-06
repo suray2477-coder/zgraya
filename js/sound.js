@@ -398,7 +398,66 @@
     ready.then(draw, draw);
   }
 
+  /* ---------- фоновий ритм під час питання ----------
+     Тихий синтезований біт (~88 уд/хв): м'яка «бочка», шелест хай-хету й бас по колу Am–F–C–G.
+     Без файлів, через той самий master (гучність і «Звук: вимк.» діють). Вимикається окремо: zg2:rhythm = 0. */
+  const R = { on: store.get("zg2:rhythm", 1) !== 0, g: null, timer: null, next: 0, step: 0, duck: false, noise: null };
+  const BPM = 88, EIGHTH = 60 / BPM / 2, BASS = [110, 87.31, 130.81, 98];
+  function rNoise(c) {
+    if (R.noise) return R.noise;
+    const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.05), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return (R.noise = b);
+  }
+  function rNote(c, t, f, type, len, gain, f2, lp) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    let node = o;
+    if (lp) { const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = lp; o.connect(fl); node = fl; }
+    node.connect(g); g.connect(R.g); o.start(t); o.stop(t + len + 0.02);
+  }
+  function rHat(c, t, gain) {
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = rNoise(c); f.type = "highpass"; f.frequency.value = 7000;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    s.connect(f); f.connect(g); g.connect(R.g); s.start(t); s.stop(t + 0.05);
+  }
+  function rSchedule() {
+    const c = ctx; if (!c || !R.g) return;
+    while (R.next < c.currentTime + 0.12) {
+      const t = R.next, st = R.step % 32, beat = st % 8;
+      if (beat === 0 || beat === 4) rNote(c, t, 120, "sine", 0.18, 0.5, 45);
+      rHat(c, t, beat % 2 ? 0.05 : 0.09);
+      if (beat === 0) rNote(c, t, BASS[Math.floor(st / 8)], "triangle", EIGHTH * 3, 0.22, 0, 700);
+      if (beat === 6) rNote(c, t, BASS[Math.floor(st / 8)] * 1.5, "triangle", EIGHTH * 1.5, 0.12, 0, 900);
+      R.next += EIGHTH; R.step++;
+    }
+  }
+  const LEVEL = 0.32;
+  function rStart() {
+    if (!R.on || !S.enabled || document.hidden) return;
+    const c = ensure(); if (!c || !master || c.state !== "running") return;
+    if (R.timer) return;
+    R.g = c.createGain(); R.g.gain.setValueAtTime(0.0001, c.currentTime); R.g.gain.exponentialRampToValueAtTime(R.duck ? LEVEL * 0.35 : LEVEL, c.currentTime + 0.4); R.g.connect(master);
+    R.next = c.currentTime + 0.05; R.step = 0;
+    rSchedule(); R.timer = setInterval(rSchedule, 40);
+  }
+  function rStop() {
+    if (R.timer) { clearInterval(R.timer); R.timer = null; }
+    const g = R.g; R.g = null;
+    if (g && ctx) { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25); setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 400); } catch (e) {} }
+  }
+  function rDuck(on) {
+    R.duck = !!on;
+    if (R.g && ctx) { try { R.g.gain.setTargetAtTime(on ? LEVEL * 0.35 : LEVEL, ctx.currentTime, 0.08); } catch (e) {} }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) rStop(); });
+  const rhythm = { start: rStart, stop: rStop, duck: rDuck, isOn: () => R.on, playing: () => !!R.timer,
+    setOn(v) { R.on = !!v; store.set("zg2:rhythm", R.on ? 1 : 0); if (!R.on) rStop(); } };
+
   ZG.sound = {
+    rhythm,
     EVENTS: EVENTS.slice(),
     play, preview, unlock, setEnabled, setVolume, settingsUI, label,
     isEnabled: () => S.enabled,

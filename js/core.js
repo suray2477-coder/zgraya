@@ -463,7 +463,8 @@
               ex:тип контрольної, q:підпис колонки 1, a:підпис колонки 2, cs:1|0 регістр важливий,
               p:[[питання, відповідь, пояснення, «хибна1 | хибна2 | хибна3»?]], e:[[[ліва частина],[права частина]]] } */
   ZG.loadGame = () => {
-    const raw = ZG.params.get("g");
+    /* «+» в адресі браузер читає як пробіл: без нормалізації та сама гра отримувала інший id і дублювалась у «Моїх іграх» */
+    const raw = String(ZG.params.get("g") || "").replace(/ /g, "+");
     const g = ZG.dec(raw);
     if (!g || !Array.isArray(g.p) || !Array.isArray(g.e)) return null;
     g.id = ZG.hash(raw);
@@ -573,8 +574,29 @@
   ZG.randomNick = () => ZG.NICK_A[Math.floor(Math.random() * 10)] + ZG.NICK_B[Math.floor(Math.random() * 10)] + "-" + (10 + Math.floor(Math.random() * 90));
   /** Нік без персональних даних: без телефонів, @, посилань; до 20 символів. */
   ZG.cleanNick = (s) => { s = String(s || "").replace(/https?:\S+|www\.\S+|@\S+|\d{5,}/gi, "").replace(/[<>]/g, "").trim().slice(0, 20); return s; };
+  /** Одноразове прибирання дублікатів у «Моїх іграх» (до 06.12 id рахувався від адреси з пробілами замість «+»):
+      нормалізує raw, переносить прогрес на новий id, зливає однакові ігри (лишає ту, де більше прогресу). */
+  ZG.libFix = () => {
+    if (ZG.store.get("zg2:libfix", 0) >= 1) return;
+    const PK = (id) => "zg2:p:" + id;
+    const score = (id) => { const p = ZG.store.get(PK(id), null); return p ? Object.keys(p.cards || {}).length * 1000 + (p.sessions || []).length + 1 : 0; };
+    const move = (from, to) => { if (from === to) return; const p = ZG.store.get(PK(from), null); if (!p) return; if (score(from) > score(to)) ZG.store.set(PK(to), p); ZG.store.del(PK(from)); };
+    const out = [], byKey = {};
+    (ZG.store.get("zg2:lib", []) || []).forEach((x) => {
+      if (!x || !x.raw) return;
+      const raw = String(x.raw).replace(/ /g, "+"), g = ZG.dec(raw);
+      if (!g || !Array.isArray(g.p)) return;
+      const id = ZG.hash(raw); move(x.id, id);
+      const key = JSON.stringify([g.t || "", g.p, g.e || []]);
+      const prev = byKey[key];
+      if (!prev) { byKey[key] = { id, raw, t: x.t, ts: x.ts || 0 }; out.push(byKey[key]); }
+      else { move(id, prev.id); prev.ts = Math.max(prev.ts, x.ts || 0); }
+    });
+    ZG.store.set("zg2:lib", out.sort((a, b) => b.ts - a.ts));
+    ZG.store.set("zg2:libfix", 1);
+  };
   ZG.library = {
-    list: () => ZG.store.get("zg2:lib", []),
+    list: () => { ZG.libFix(); return ZG.store.get("zg2:lib", []); },
     /** Додає/оновлює гру в бібліотеці пристрою: {id, raw, t, ts} */
     add(game) { const l = ZG.library.list().filter((x) => x.id !== game.id); l.unshift({ id: game.id, raw: game.raw || ZG.enc(game), t: game.t, ts: ZG.now() }); ZG.store.set("zg2:lib", l.slice(0, 40)); },
     touch(gid) { const l = ZG.library.list(); const x = l.find((y) => y.id === gid); if (x) { x.ts = ZG.now(); ZG.store.set("zg2:lib", l.sort((a, b) => b.ts - a.ts)); } },
@@ -749,6 +771,15 @@
   ZG.routes = {};
   ZG.route = (name, fn) => { ZG.routes[name] = fn; };
   ZG.go = (name, arg) => { const fn = ZG.routes[name]; if (fn) { window.scrollTo(0, 0); fn(arg); } else ZG.$("#app").innerHTML = `<div class="panel">${ZG.esc(ZG.t("Розділ «{0}» ще не готовий.", name))}</div>`; };
+  /* Навігація «Назад»: внутрішній перехід за хешем позначаємо, щоб «← Назад» і кнопка «Назад» телефона
+     поверталися на попередній екран Зграї, а не виходили з сайту. */
+  window.addEventListener("hashchange", () => {
+    if (location.hash) { try { if (!history.state) history.replaceState({ zgh: 1 }, "", location.href); } catch (e) {} }
+    else if (ZG.params.get("g") && ["pro", "legal"].indexOf(ZG.curRoute) >= 0) ZG.go(ZG.params.get("sheet") && ZG.routes.sheet ? "sheet" : "play");
+  });
+  ZG.back = (fallback) => { if (history.state && history.state.zgh) history.back(); else if (fallback) fallback(); };
+  /** Вийти з розділу (Тарифи, Умови): туди, звідки прийшли; якщо відкрили напряму — у гру або на головну. */
+  ZG.leaveSection = () => ZG.back(() => { try { history.replaceState(null, "", ZG.base + location.search); } catch (e) {} ZG.go(ZG.params.get("g") ? (ZG.params.get("sheet") && ZG.routes.sheet ? "sheet" : "play") : "home"); });
   ZG.start = () => {
     if (ZG.params.get("s")) {
       if (!ZG.API) { location.replace("https://dulcet-biscochitos-5dec8d.netlify.app/" + location.search + location.hash); return; }
