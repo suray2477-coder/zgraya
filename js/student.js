@@ -135,12 +135,33 @@
     const lim = qLimit(S, c), t0 = ZG.now(), bar = ZG.$("#s-qt i"), num = ZG.$("#s-qt b");
     c.t0 = t0; c.lim = lim;
     const r = RH(); if (r && r.isOn() && ZG.sound.isEnabled()) r.start();
+    /* Після нуля (рішення власника 06.12): звуковий сигнал, далі ще 20 с ритм грає, а на смужці по 5 с смайлики 🤔🤫🫣🥹;
+       потім ритм зупиняється й з'являється «Спробуй наступне питання». Нічого не знімається й не зараховується як помилка. */
+    const EMO = ["🤔", "🤫", "🫣", "🥹"], OVER = 20;
+    let phase = 0;
     const up = () => {
       if (S.cur !== c || c.done || !bar || !bar.isConnected) { if (qtick) { clearInterval(qtick); qtick = null; } const rr = RH(); if (rr) rr.stop(); return; }
-      const left = Math.max(0, lim - (ZG.now() - t0) / 1000);
-      bar.style.width = ((left / lim) * 100).toFixed(1) + "%";
-      if (num) num.textContent = Math.ceil(left) + " с";
-      const box = ZG.$("#s-qt"); if (box) { box.classList.toggle("low", left <= 5 && left > 0); box.classList.toggle("out", left <= 0); }
+      const el = (ZG.now() - t0) / 1000, left = Math.max(0, lim - el), box = ZG.$("#s-qt");
+      if (left > 0) {
+        bar.style.width = ((left / lim) * 100).toFixed(1) + "%";
+        if (num) num.textContent = Math.ceil(left) + " с";
+        if (box) box.classList.toggle("low", left <= 5);
+        return;
+      }
+      if (!box) return;
+      const over = el - lim, emo = box.querySelector(".s-qte");
+      if (phase === 0) {
+        phase = 1; const rr = RH(); if (rr && rr.timeUp) rr.timeUp();
+        box.classList.remove("low"); box.classList.add("over"); bar.style.width = "0%"; if (num) num.textContent = "";
+      }
+      if (over < OVER) {
+        if (emo) { emo.textContent = EMO[Math.min(EMO.length - 1, Math.floor(over / 5))]; emo.style.left = ((over / OVER) * 100).toFixed(1) + "%"; }
+        return;
+      }
+      { const rr = RH(); if (rr) rr.stop(); }
+      box.classList.remove("over"); box.classList.add("out");
+      const m = box.querySelector(".s-qtm"); if (m && !m.textContent) m.textContent = ZG.t("Спробуй наступне питання");
+      if (qtick) { clearInterval(qtick); qtick = null; }
     };
     up(); qtick = setInterval(up, 100);
   }
@@ -871,7 +892,7 @@
       ${hudHtml(S)}
       <div class="s-flashbox">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}</div>
       <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
-        ${qTimed(S) ? `<div class="s-qt" id="s-qt" aria-hidden="true"><span class="s-qti">⏱</span><span class="s-qtbar"><i></i></span><b></b></div>` : ""}
+        ${qTimed(S) ? `<div class="s-qt" id="s-qt" aria-hidden="true"><span class="s-qti">⏱</span><span class="s-qtbar"><i></i><span class="s-qte"></span></span><b></b><span class="s-qtm" aria-live="polite"></span></div>` : ""}
         <div class="s-from${kid ? " s-from-kid" : ""}"><span>${kid ? "" : E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
         ${kid && !ZG.emojiOnly(v.prompt) && ZG.splitEmo(v.prompt).emo ? `<div class="s-prompt s-kq"><div class="s-kq-emo${kqMany(ZG.splitEmo(v.prompt).emo)}">${ZG.fmt(ZG.splitEmo(v.prompt).emo)}</div><div class="s-kq-txt">${E(ZG.splitEmo(v.prompt).text)}</div></div>`
           : `<div class="s-prompt${ZG.emojiOnly(v.prompt) ? " emo-only" : lenCls(v.prompt)}">${ZG.fmt(v.prompt)}</div>`}

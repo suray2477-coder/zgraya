@@ -452,8 +452,20 @@
     R.duck = !!on;
     if (R.g && ctx) { try { R.g.gain.setTargetAtTime(on ? LEVEL * 0.35 : LEVEL, ctx.currentTime, 0.08); } catch (e) {} }
   }
+  /** М'який сигнал «час вийшов»: два тихі тони вниз, без тривожності. Діє «Звук: вимк.» і гучність. */
+  function rTimeUp() {
+    if (!S.enabled || S.volume <= 0) return;
+    const c = ensure(); if (!c || !master || c.state !== "running") return;
+    if (R.timer) { rDuck(true); setTimeout(() => { rDuck(false); }, 900); } /* сигнал чути крізь ритм */
+    [[784, 0], [523.25, 0.16]].forEach(([f, d]) => {
+      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d;
+      o.type = "sine"; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.5);
+    });
+  }
   document.addEventListener("visibilitychange", () => { if (document.hidden) rStop(); });
-  const rhythm = { start: rStart, stop: rStop, duck: rDuck, isOn: () => R.on, playing: () => !!R.timer,
+  const rhythm = { start: rStart, stop: rStop, duck: rDuck, timeUp: rTimeUp, isOn: () => R.on, playing: () => !!R.timer,
     setOn(v) { R.on = !!v; store.set("zg2:rhythm", R.on ? 1 : 0); if (!R.on) rStop(); } };
 
   ZG.sound = {
