@@ -316,3 +316,9 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .subj-h b{flex:1;min-width:0;overflow-wrap:anywhere}
 .fav-hint{text-align:center;margin:10px 4px 0;line-height:1.4}
 .lib-act{align-items:center}.lib-act .lib-del{display:inline-flex;align-items:center;gap:4px;text-decoration:none;line-height:1.2}
+/* Звірка з Вікіпедією (06.12) */
+.cr-wiki{margin-top:12px}.cr-wiki:empty{display:none}
+.wk-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.wk-sum{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:8px}
+.wk-doubt{border:1px solid var(--warn,#f5a524);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;overflow-wrap:anywhere}
+.wk-lic{margin-top:8px}.wk-st{margin:0}

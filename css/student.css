@@ -435,3 +435,7 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 @keyframes qtm{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion:reduce){.s-qt.over .s-qte,.s-qt.out .s-qtm{animation:none}}
 .s-rhy{background:none;border:1px solid var(--line);border-radius:999px;min-width:40px;min-height:36px;font-size:16px;cursor:pointer;color:inherit}
+/* 🔊 біля правильної відповіді (06.12) */
+.s-ans{position:relative}.s-ans b{padding-right:44px;display:inline-block}
+.s-sayans{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel,transparent);font-size:18px;line-height:1;cursor:pointer;color:inherit}
+.s-sayans:focus-visible{outline:3px solid var(--accent2)}
