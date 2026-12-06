@@ -143,6 +143,7 @@
   const browserSpeak = (clean, o) => {
     try {
       if (!ZG.canSpeak()) { if (o.onend) o.onend(); return; }
+      clean = clean.replace(/\u0301/g, ""); /* наголоси — лише для голосу сервера */
       const u = new SpeechSynthesisUtterance(clean), lang = o.lang || ZG.ttsLang(clean, o.cc);
       u.lang = lang; u.rate = o.rate || 0.9; u.pitch = 1.05;
       const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
@@ -155,9 +156,11 @@
   ZG.speak = (text, opts) => {
     try {
       if (!text) return;
-      const o = opts || {}, clean = ZG.plain(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      const o = opts || {};
+      let clean = ZG.plain(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
       if (!clean) return;
       const lang = o.lang || ZG.ttsLang(clean, o.cc), my = ++ttsSeq;
+      if (ZG.sayNorm) clean = ZG.sayNorm(clean, lang, o); /* як читати вголос: формули, дроби, одиниці (js/saynorm.js) */
       if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} ttsAudio = null; }
       try { if (ZG.canSpeak()) speechSynthesis.cancel(); } catch (e) {}
       if (!ZG.API || !ZG.ttsServer || clean.length > 240 || !navigator.onLine) return browserSpeak(clean, o);
@@ -170,12 +173,15 @@
     } catch (e) {}
   };
   /** Підготувати озвучку заздалегідь (щоб наступне питання звучало без затримки). */
-  ZG.speakPrefetch = (text, cc) => {
+  ZG.speakPrefetch = (text, cc, opts) => {
     try {
       if (!ZG.API || !ZG.ttsServer || !navigator.onLine) return;
-      const clean = ZG.plain(text || "").replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      let clean = ZG.plain(text || "").replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      if (!clean) return;
+      const lang = ZG.ttsLang(clean, cc);
+      if (ZG.sayNorm) clean = ZG.sayNorm(clean, lang, opts || {});
       if (!clean || clean.length > 240) return;
-      ttsGet(ZG.ttsLang(clean, cc), clean).catch(() => {});
+      ttsGet(lang, clean).catch(() => {});
     } catch (e) {}
   };
   /* ---------- звертання (гендер) ----------

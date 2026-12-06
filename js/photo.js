@@ -103,6 +103,7 @@
     const ta = ctx.ta;
     ta.value = ZG.normalizeMaterial ? ZG.normalizeMaterial(data.text) : data.text;
     ctx.fireInput();
+    if (ctx.wiki) setTimeout(() => ctx.wiki(), 300); /* звірка з Вікіпедією — у фоні */
     ZG.toast(typeof data.left === "number" ? ZG.t("Готово! Перевір картки. Сьогодні ще фото: {0}", data.left) : ZG.t("Готово! Перевір картки."));
     setTimeout(() => { const p = ZG.$("#cr-preview") || ta; p.scrollIntoView({ behavior: "smooth", block: "center" }); }, 250);
   }

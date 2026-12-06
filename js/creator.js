@@ -1093,6 +1093,7 @@
           </ul></details>
         <div class="cr-stats" id="cr-stats" aria-live="polite"></div>
         <div class="cr-preview" id="cr-preview"></div>
+        <div class="cr-wiki" id="cr-wiki" aria-live="polite"></div>
       </section>
 
       <details class="panel cr-adv" id="cr-adv"><summary><span>${E(ZG.t("Розширені налаштування"))}</span><small class="mute">${E(ZG.t("роль, вік, країна, стиль…"))}</small></summary>
@@ -1193,7 +1194,41 @@
 
     fillForm(); renderParse();
     refreshPrompt();
-    if (ZG.PHOTO_AI && ZG.photoAI) ZG.photoAI.bind({ makePrompt, ta, fireInput });
+    /* Звірка з Вікіпедією (06.12, варіант 2): після «Фото → гра» — сама, інакше — кнопкою */
+    let wikiRes = null, wikiBusy = false;
+    const wikiHash = () => ZG.hash(st.text || "");
+    const renderWiki = () => {
+      const box = $("#cr-wiki"); if (!box) return;
+      const pairs = ZG.parseMaterial(st.text).pairs;
+      if (!ZG.wiki || !ZG.API || pairs.length < 1) { box.innerHTML = ""; return; }
+      if (wikiBusy) { box.innerHTML = `<p class="wk-st mute">🔎 ${E(ZG.t("Звіряю картки з Вікіпедією…"))}</p>`; return; }
+      const btn = `<button type="button" class="btn alt sm" id="cr-wikigo">🔎 ${E(ZG.t("Звірити з Вікіпедією"))}</button>`;
+      if (!wikiRes) { box.innerHTML = `<div class="wk-row">${btn}<small class="mute">${E(ZG.t("Перевіримо відповіді за статтями Вікіпедії й позначимо сумнівні."))}</small></div>`; bindWiki(); return; }
+      if (wikiRes.err) { box.innerHTML = `<div class="wk-row">${btn}<small class="bad">${E(wikiRes.err === "limit" ? ZG.t("Ліміт звірок на сьогодні вичерпано — спробуй завтра.") : ZG.t("Не вдалося звірити з Вікіпедією. Спробуй ще раз."))}</small></div>`; bindWiki(); return; }
+      if (wikiRes.h !== wikiHash()) { box.innerHTML = `<div class="wk-row">${btn}<small class="mute">${E(ZG.t("Картки змінилися — звір ще раз."))}</small></div>`; bindWiki(); return; }
+      const ch = wikiRes.checks, ok = ch.filter((c) => c.st === "ok").length, bad = ch.filter((c) => c.st === "doubt"), nf = wikiRes.n - ok - bad.length;
+      const P = wikiRes.pairs;
+      box.innerHTML = `<div class="wk-sum"><b>${E(ZG.t("Звірено з Вікіпедією"))}</b>
+          <span class="st ok">✅ ${E(ZG.t("збігаються: {0}", ok))}</span>${bad.length ? `<span class="st warn">⚠ ${E(ZG.t("варто перевірити: {0}", bad.length))}</span>` : ""}<span class="st">${E(ZG.t("не знайдено: {0}", Math.max(0, nf)))}</span></div>
+        ${bad.map((c) => `<div class="wk-doubt"><div><b>${E(ZG.t("Картка {0}", c.i + 1))}:</b> ${ZG.fmt(P[c.i] ? P[c.i][0] : "")} → <b>${ZG.fmt(P[c.i] ? P[c.i][1] : "")}</b></div>
+          <div class="mute small">${E(c.why || "")}</div>${c.url ? `<a class="small" href="${E(c.url)}" target="_blank" rel="noopener">${E(ZG.t("Вікіпедія: {0}", c.title))} ↗</a>` : ""}</div>`).join("")}
+        ${!bad.length ? `<p class="mute small">${E(ZG.t("Суперечностей не знайдено. Вікіпедія — не підручник: важливе все одно звір із ним."))}</p>` : ""}
+        <p class="mute small wk-lic">${E(ZG.t("Джерело: Вікіпедія, ліцензія CC BY-SA."))} <button type="button" class="linkbtn" id="cr-wikigo">${E(ZG.t("Звірити ще раз"))}</button></p>`;
+      bindWiki();
+    };
+    const runWiki = async () => {
+      if (wikiBusy || !ZG.wiki) return;
+      const pairs = ZG.parseMaterial(st.text).pairs; if (!pairs.length) return;
+      wikiBusy = true; renderWiki();
+      const h = wikiHash();
+      try { const r = await ZG.wiki.check(pairs); wikiRes = Object.assign(r, { h, pairs: pairs.slice(0, 25) }); }
+      catch (e) { wikiRes = { err: e.message || "unavailable", h }; }
+      wikiBusy = false; renderWiki();
+    };
+    function bindWiki() { const b = $("#cr-wikigo"); if (b) b.onclick = runWiki; }
+    ta.addEventListener("input", () => { clearTimeout(ta.__wk); ta.__wk = setTimeout(renderWiki, 400); });
+    renderWiki();
+    if (ZG.PHOTO_AI && ZG.photoAI) ZG.photoAI.bind({ makePrompt, ta, fireInput, wiki: runWiki });
     const srcNote = () => {
       const box = $("#cr-aiout"); if (!box || !st.src || $("#cr-srcnote")) return;
       box.insertAdjacentHTML("afterbegin", `<p class="cr-srcnote" id="cr-srcnote">📄 ${E(ZG.t("Текст із файлу «{0}» уже в запиті. Скопіюй запит, встав в AI-чат, а відповідь AI — у поле «Матеріал».", st.srcName || ""))} <button type="button" class="linkbtn" id="cr-srcx">${E(ZG.t("Прибрати текст файлу"))}</button></p>`);
