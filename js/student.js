@@ -237,14 +237,36 @@
     const a = (c.v.alts || [])[0]; if (!a) return;
     const txt = ZG.splitEmo ? ZG.splitEmo(String(a)).text || String(a) : String(a);
     if (auto && ZG.sound && ZG.sound.isEnabled && !ZG.sound.isEnabled()) return;
-    /* спершу питання, потім правильна відповідь (уточнення власника 06.12) */
+    /* як учитель (рішення власника 06.12, «ця частина має бути людиною»): питання → правильна відповідь.
+       «Картина «Цар-Колос». Хто автор? Правильна відповідь — Катерина Білокур.» */
     let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {}
-    if (q && !/[.!?…:]$/.test(q)) q += ".";
-    ZG.speak((q ? q + " " : "") + ZG.t("Правильно:") + " " + txt, { cc: G.cc, sb: gsb() });
+    ZG.speak((q ? endDot(q) + " " : "") + ZG.t("Правильна відповідь —") + " " + txt + ".", { cc: G.cc, sb: gsb() });
   };
+  const endDot = (t) => (/[.!?…:]$/.test(t) ? t : t + ".");
+  const GENERIC = /^(питання|відповідь|question|answer|вопрос|ответ)$/i;
+  /** Підпис стовпця → живе питання: «Автор» → «Хто автор?», «Столиця» → «Яка столиця?», «Значення» → «Яке значення?» */
+  function labelAsk(label) {
+    const l = String(label || "").replace(/[:：]\s*$/, "").trim();
+    if (!l || GENERIC.test(l)) return "";
+    const uk = /[\p{Script=Cyrillic}]/u.test(l) && (ZG.lang === "uk" || /[іїєґ]/i.test(l) || !/[ыэъё]/i.test(l));
+    if (!uk) return l + "?";
+    const low = /^[A-ZА-ЯІЇЄҐ0-9]{2,}$/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1);
+    const w = low.split(/\s+/)[0].toLowerCase();
+    if (/^(хто|що|як|який|яка|яке|які|коли|де|скільки|чому|навіщо|куди|звідки)$/.test(w)) return low.charAt(0).toUpperCase() + low.slice(1) + "?";
+    if (/^(автор|художни|письменни|поет|композитор|винахідни|вчен|науков|дослідни|герой|персонаж|правител|князь|княгин|гетьман|президент|засновни|відкривач|мандрівни|полководц|скульптор|архітектор|режисер|співа|виконав|людин|особ)/.test(w)) return "Хто " + low + "?";
+    if (/^(переклад|translation)/.test(w)) return "Як це перекласти?";
+    if (w === "рік") return "У якому році?";
+    const g = /(ння|ття|ще|о|е)$/.test(w) ? "Яке" : /(а|я|ість|сть|ь)$/.test(w) && !/(ень|інь|ець)$/.test(w) ? "Яка" : /(и|і)$/.test(w) ? "Які" : "Який";
+    return g + " " + low + "?";
+  }
+  /** Що читає «учитель»: завдання картки, а якщо це не питання — ще й саме питання за підписом стовпця. */
   const sayText = (v) => {
-    if (!ZG.emojiOnly(v.prompt)) return pre() ? ZG.splitEmo(v.prompt).text || v.prompt : v.prompt;
-    return pre() ? kidTask() : G.tk || ZG.t("Обери: {0}", v.label);
+    if (pre()) return !ZG.emojiOnly(v.prompt) ? ZG.splitEmo(v.prompt).text || v.prompt : kidTask();
+    const base = !ZG.emojiOnly(v.prompt) ? String(v.prompt || "").trim() : "";
+    if (base && /[?？]\s*$/.test(base)) return base;
+    const ask = labelAsk(v.label) || (G.tk ? G.tk : "");
+    if (!base) return ask || ZG.t("Обери: {0}", v.label);
+    return ask ? endDot(base) + " " + ask : base;
   };
   const LV = () => [ZG.t("Нова"), ZG.t("Вчу"), ZG.t("Майже знаю"), ZG.t("Знаю"), ZG.t("Майстер")];
   function leagueName(n) {
