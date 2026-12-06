@@ -125,7 +125,8 @@
   const ttsMem = new Map();
   let ttsAudio = null, ttsSeq = 0;
   ZG.ttsServer = true;
-  const ttsUrl = (lang, clean, voice) => ZG.API + "/api/tts?l=" + encodeURIComponent(lang) + "&v=" + encodeURIComponent(voice) + "&t=" + encodeURIComponent(clean);
+  /* &ph=1 — наголоси (U+0301) сервер передає голосу через фонетичний запис (перевірено власником на слух 06.12) */
+  const ttsUrl = (lang, clean, voice) => ZG.API + "/api/tts?l=" + encodeURIComponent(lang) + "&v=" + encodeURIComponent(voice) + (/\u0301/.test(clean) ? "&ph=1" : "") + "&t=" + encodeURIComponent(clean);
   /* голос із кешу пам'яті (ключ — URL, тож голос у ньому); основний голос не вдався → запасний */
   const ttsGet = (lang, clean) => {
     const [v1, v2] = ZG.voiceFor();
