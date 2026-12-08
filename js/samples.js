@@ -89,6 +89,14 @@
       ],
       /* ---------- 12–15 років (5–9 клас) ---------- */
       m: [
+        { d: "hum", t: "English reading: двомовна гра", cc: "UA", ex: "Тематична", q: "Питання", a: "Відповідь", text: L([
+          "Мова: en",
+          "## Memory and identity // Пам'ять і ідентичність",
+          "What role do remembered events play in identity? // Яку роль у формуванні ідентичності відіграють спогади? ; They shape our sense of self // Вони формують відчуття себе ; The author links memories to who we think we are. // Автор пов'язує спогади з тим, ким ми себе вважаємо. ; They are only entertainment // Це лише розвага | They have no effect // Вони ні на що не впливають | They replace facts // Вони замінюють факти",
+          "Which word means a lasting impression? // Яке слово означає тривале враження? ; Imprint // Відбиток ; An imprint stays after the event is over. // Відбиток лишається, коли подія вже минула. ; Mirage // Міраж | Echo // Відлуння | Shade // Тінь",
+          "According to the text, is memory fixed? // Чи є пам'ять незмінною, за текстом? ; No, it changes // Ні, вона змінюється ; Each time we recall, we rebuild the memory. // Щоразу, згадуючи, ми відтворюємо спогад заново. ; Yes, always // Так, завжди | Only in childhood // Лише в дитинстві | Never // Ніколи",
+          "What does the author recommend? // Що радить автор? ; Reflect on your memories // Осмислювати свої спогади ; Reflection helps us understand ourselves. // Осмислення допомагає зрозуміти себе. ; Forget the past // Забути минуле | Avoid stories // Уникати розповідей | Ignore feelings // Ігнорувати почуття",
+        ]) },
         { d: "hum", t: "Історія України: ключові дати", cc: "UA", ex: "Тематична", q: "Подія", a: "Рік", text: L([
           "Хрещення Русі ; 988 ; Князь Володимир Великий запровадив християнство як державну релігію",
           "Битва під Конотопом ; 1659 ; Військо гетьмана Івана Виговського розбило московське військо",

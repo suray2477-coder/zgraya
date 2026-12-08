@@ -563,11 +563,13 @@
       <button class="panel s-sheetbtn" id="s-sheet"><span class="s-sheet-i" aria-hidden="true">📄</span><span><b>${E(ZG.t("Шпаргалка"))}</b><small>${E(ZG.t("Уся тема на одній сторінці — роздрукуй або збережи PDF"))}</small></span></button>
 
       ${historyHtml()}
+      ${bil() ? `<section class="panel s-lvlblock" id="s-lvl"><h3>${E(ZG.t("Рівень"))}</h3>${ZG.bil.tiles(G.id)}</section>` : ""}
       ${badgesHtml()}
     </div>`;
 
     /* події */
     ZG.$("#s-lib").onclick = goLib;
+    { const lb = ZG.$("#s-lvl"); if (lb) ZG.bil.bindTiles(lb, G.id); }
     if (run) { ZG.$("#s-resume").onclick = () => { snd("ui_click"); resumeRun(); }; ZG.$("#s-resx").onclick = () => { dropRun(); hub(); }; }
     ZG.$("#s-style").onclick = () => { ui.themeOpen = !ui.themeOpen; hub(); };
     if (ui.themeOpen) {
