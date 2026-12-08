@@ -322,3 +322,4 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .wk-sum{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:8px}
 .wk-doubt{border:1px solid var(--warn,#f5a524);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;overflow-wrap:anywhere}
 .wk-lic{margin-top:8px}.wk-st{margin:0}
+a.role-btn{text-decoration:none;color:var(--ink)}
