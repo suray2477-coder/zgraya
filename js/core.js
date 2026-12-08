@@ -188,13 +188,13 @@
     } catch (e) {}
   };
   /* ---------- звертання (гендер) ----------
-     Профіль: gender "m" | "f" | "" (не вказано → нейтральна форма).
-     ZG.gt("Ти крутий!", "Ти крута!", "Ти профі!", ...args) — три літерали (чол., жін., нейтр.), далі плейсхолдери як у ZG.t.
-     Нейтральна форма обов'язкова: не вгадуємо стать. */
+     Профіль: gender "m" | "f" | "" (не обрано → чоловіча форма, «він»; дівчина → жіноча, «вона»).
+     ZG.gt("Ти крутий!", "Ти крута!", "Ти профі!", ...args) — літерали (чол., жін., [нейтр. — більше не використовується]), далі плейсхолдери як у ZG.t.
+     Рішення власника 08.12: не обрано → «він». */
   ZG._gOverride = null;  /* стать з картки, коли сторінку відкрили батьки на своєму пристрої */
   ZG.gender = () => { if (ZG._gOverride !== null) return ZG._gOverride; try { const g = JSON.parse(localStorage.getItem("zg2:profile") || "{}").gender; return g === "m" || g === "f" ? g : ""; } catch (e) { return ""; } };
   ZG.gt = function (m, f, n) {
-    const g = ZG.gender(), pick = g === "f" ? f : g === "m" ? m : n || m;
+    const g = ZG.gender(), pick = g === "f" ? f : m;
     return ZG.t.apply(null, [pick].concat(Array.prototype.slice.call(arguments, 3)));
   };
   ZG.setLang = (l) => { if (!ZG.LANGS[l]) return; ZG.lang = l; try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); p.lang = l; localStorage.setItem("zg2:profile", JSON.stringify(p)); } catch (e) {} document.documentElement.lang = l === "custom" ? "" : l; };
