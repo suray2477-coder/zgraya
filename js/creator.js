@@ -701,6 +701,7 @@
     return `<section class="home-roles" id="h-extra"><div class="roles-row">
         ${tch ? `<button class="role-btn" id="h-teacher"><b>${E(ZG.t("Кабінет класу"))}</b><small>${E(ZG.t("Звіти учнів в одній таблиці"))}</small></button>` : ""}
         ${role === "parent" ? `<button class="role-btn" id="h-parent"><b>${E(ZG.t("Гра для дитини"))}</b><small>${E(ZG.t("З матеріалу дитини, за 2 хвилини"))}</small></button>` : ""}
+        <a class="role-btn" id="h-shkola" href="shkola/"><b>${E(ZG.t("Шкільна програма"))}</b><small>${E(ZG.t("Готові набори карток: біологія, хімія"))}</small></a>
         <button class="role-btn" id="h-pro"><b>${E(ZG.t("Тарифи"))}</b><small>${E(ZG.t("Що дає Pro і скільки коштує"))}</small></button>
         ${tch ? "" : `<button class="role-btn" id="h-teacher"><b>${E(ZG.t("Я вчитель / репетитор"))}</b><small>${E(ZG.t("Гра для класу і кабінет звітів"))}</small></button>`}
       </div>

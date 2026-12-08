@@ -953,7 +953,43 @@
     if ((h === "app" || h === "transfer") && (!ZG.consent || ZG.consent.ok())) ZG.go(h);
   });
   /* логотип у режимі додатка веде на стартовий екран додатка */
-  document.addEventListener("click", (e) => { const l = e.target && e.target.closest && e.target.closest(".topbar .logo"); if (l) ss.set("zg:full", null); }, true);
+  document.addEventListener("click", (e) => { const l = e.target && e.target.closest && e.target.closest(".topbar .logo"); if (l && !appMode()) ss.set("zg:full", null); }, true);
+
+  /* ===== Меню розділів: натискання на лого ===== */
+  const MENU = [
+    ["🏠", "Головна", "home"], ["✨", "Зробити гру", "#h-make"], ["📚", "Мої предмети", "#h-subj"], ["🎮", "Мої ігри", "#h-lib"],
+    ["🎓", "Шкільна програма", "shkola"], ["🔁", "Перенести на інший пристрій", "transfer"], ["⭐", "Тарифи", "pro"],
+    ["👩‍🏫", "Кабінет вчителя", "teacher"], ["📄", "Умови і приватність", "legal"]
+  ];
+  function closeMenu(back) { const m = document.getElementById("zg-menu"); if (m) m.remove(); document.removeEventListener("keydown", menuKey, true); const l = document.querySelector(".topbar .logo"); if (l) { l.setAttribute("aria-expanded", "false"); if (back) l.focus(); } }
+  function menuKey(e) { if (e.key === "Escape") { e.preventDefault(); closeMenu(true); } }
+  function menuGo(t) {
+    closeMenu();
+    if (t === "shkola") { location.href = ROOT + "shkola/"; return; }
+    if (ZG.params.get("g") || ZG.params.get("card")) { location.href = ROOT + (t === "home" || t.charAt(0) === "#" ? "" : "#" + t); return; }
+    if (t === "transfer") { location.hash = "#transfer"; return; }
+    if (t === "home") { ss.set("zg:full", "1"); if (location.hash) goHome(); else ZG.go("home"); return; }
+    if (t.charAt(0) === "#") {
+      const sc = () => { const el = document.querySelector(t); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+      ss.set("zg:full", "1"); if (location.hash) goHome(); else if (!document.querySelector(t)) ZG.go("home");
+      setTimeout(sc, 120); return;
+    }
+    ZG.creator.nav(t);
+  }
+  function openMenu(l) {
+    if (document.getElementById("zg-menu")) return closeMenu(true);
+    const m = document.createElement("div"); m.id = "zg-menu"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", ZG.t("Розділи"));
+    m.innerHTML = `<div class="zm-bg"></div><nav class="zm-box">${MENU.map((x, i) => `<button type="button" class="zm-it" data-i="${i}"><span aria-hidden="true">${x[0]}</span>${ZG.esc(ZG.t(x[1]))}</button>`).join("")}</nav>`;
+    document.body.appendChild(m); l.setAttribute("aria-expanded", "true");
+    m.querySelector(".zm-bg").onclick = () => closeMenu(true);
+    m.querySelectorAll(".zm-it").forEach((b) => { b.onclick = () => menuGo(MENU[+b.dataset.i][2]); });
+    document.addEventListener("keydown", menuKey, true);
+    const f = m.querySelector(".zm-it"); if (f) f.focus();
+  }
+  document.addEventListener("click", (e) => {
+    const l = e.target && e.target.closest && e.target.closest(".topbar .logo"); if (!l) return;
+    e.preventDefault(); e.stopImmediatePropagation(); openMenu(l);
+  }, true);
 
   /* ================= Service Worker, оновлення, офлайн ================= */
   let reg = null, wantReload = false;
