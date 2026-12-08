@@ -109,6 +109,7 @@
     anime: ["Autonoe", "Leda"],             /* Аніме: молодий, яскравий */
     cyber: ["Erinome", "Iapetus"],          /* Кіберпанк: чіткий, «системний» */
     field: ["Puck", "Fenrir"],              /* Стадіон: емоційний коментатор */
+    dos: ["Iapetus", "Charon"],             /* Командир (DOS): чіткий, «системний» */
     space: ["Charon", "Erinome"],           /* Космос: спокійний, інформативний */
   };
   ZG.KID_VOICE = ["Sulafat", "Achernar"];   /* малеча 4–6 у «дорослому» скіні: теплий / м'який */
@@ -880,12 +881,12 @@
   /** Теми: arena (за замовч. 12+), space, field, kids (до 12). Встановлює data-theme на <body>. */
   /* Топ-10 ігрових стилів (власні жанрові теми, без чужих назв, логотипів і персонажів) + базові. */
   ZG.THEMES = { arena: "Неон-арена", blocks: "Кубічний світ", royale: "Королівська битва", brawl: "Мультяшний бій", racing: "Гонки",
-    pixel: "Ретро-аркада", fantasy: "Фентезі-RPG", anime: "Аніме", cyber: "Кіберпанк", field: "Стадіон", space: "Космос", kids: "Яскрава",
+    pixel: "Ретро-аркада", fantasy: "Фентезі-RPG", anime: "Аніме", cyber: "Кіберпанк", field: "Стадіон", dos: "Командир (DOS)", space: "Космос", kids: "Яскрава",
     forest: "Казковий ліс", ocean: "Підводний світ", dino: "Динозаври", candy: "Цукерковий світ" };
   /** Мультяшні світи для малечі (власні, без чужих персонажів). */
   ZG.TOONS = ["forest", "ocean", "dino", "candy"];
-  ZG.TOP10 = ["arena", "blocks", "royale", "brawl", "racing", "pixel", "fantasy", "anime", "cyber", "field"];
-  ZG.FREE_THEMES = ["arena", "blocks", "field", "space", "kids", "forest", "ocean", "dino", "candy"];
+  ZG.TOP10 = ["arena", "blocks", "royale", "brawl", "racing", "pixel", "fantasy", "anime", "cyber", "field", "dos"];
+  ZG.FREE_THEMES = ["arena", "blocks", "field", "dos", "space", "kids", "forest", "ocean", "dino", "candy"];
   ZG.themeAllowed = (t) => ZG.FREE_THEMES.includes(t) || (ZG.pro && ZG.pro.can("themes"));
   ZG.setTheme = (t) => { document.body.dataset.theme = ZG.THEMES[t] ? t : "arena"; };
   /** Обраний гравцем стиль (профіль) > стиль гри > за віком. */

@@ -319,6 +319,25 @@
     ZG.speakSeq(lv === "e" ? [{ text: origTxt, lang: oc }] : lv === "m" ? [{ text: mainTxt, lang: tc }] : [{ text: mainTxt, lang: tc }, { text: origTxt, lang: oc }], o);
     return true;
   }
+  /** Стиль «Командир (DOS)»: питання виводиться по літері, як у терміналі. Текст у DOM з'являється поступово. */
+  let _typeT = 0;
+  function typeQ() {
+    clearInterval(_typeT);
+    if (document.body.dataset.theme !== "dos" || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    const els = [".s-prompt", ".s-trq"].map((q) => ZG.$("#s-card " + q)).filter(Boolean); if (!els.length) return;
+    const nodes = [];
+    els.forEach((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.trim()) nodes.push([n, n.nodeValue]); });
+    const total = nodes.reduce((a, x) => a + x[1].length, 0); if (!total) return;
+    els[0].style.minHeight = els[0].offsetHeight + "px";
+    nodes.forEach((x) => (x[0].nodeValue = "")); els[0].classList.add("dos-typing");
+    const step = Math.max(1, Math.ceil(total / 90)); let shown = 0;
+    _typeT = setInterval(() => {
+      shown += step;
+      if (!els[0].isConnected) { clearInterval(_typeT); return; }
+      let left = shown; nodes.forEach((x) => { const k = Math.max(0, Math.min(x[1].length, left)); x[0].nodeValue = x[1].slice(0, k); left -= k; });
+      if (shown >= total) { clearInterval(_typeT); els[0].classList.remove("dos-typing"); els[0].style.minHeight = ""; }
+    }, 28);
+  }
   /** Після відмальовки питання: рядки перекладу під питанням і варіантами, перемикач рівня. */
   function bilDecorate(S) {
     if (!bil()) return;
@@ -1072,6 +1091,7 @@
       }
     }
     bilDecorate(S);
+    typeQ();
     S.qStart = ZG.now(); S.paused = false;
     startTick(S);
     startQ(S);

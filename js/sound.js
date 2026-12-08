@@ -65,7 +65,7 @@
     switch (th) {
       case "arena": return { type: "square", lvl: 0.42, filt: 2600, det: 6 };
       case "cyber": return { type: "sawtooth", lvl: 0.4, filt: 2300, det: 9 };
-      case "pixel": case "blocks": return { type: "square", lvl: 0.4, filt: 0, chip: true };
+      case "pixel": case "blocks": case "dos": return { type: "square", lvl: 0.4, filt: 0, chip: true };
       case "fantasy": return { type: "triangle", lvl: 0.9, part: 2.76, pLvl: 0.28, long: 1.5 };
       case "space": return { type: "sine", lvl: 1, det: 7, echo: true, long: 1.2 };
       case "anime": case "kids": return { type: "sine", lvl: 1, part: 2, pLvl: 0.18, att: 0.012 };
@@ -288,7 +288,7 @@
   }
   function moodForTheme() {
     const th = (document.body && document.body.dataset.theme) || "arena";
-    return { arena: "neon", cyber: "neon", pixel: "chip", blocks: "chip", fantasy: "bell", space: "space", anime: "soft", kids: "soft" }[th] || "punch";
+    return { arena: "neon", cyber: "neon", pixel: "chip", blocks: "chip", dos: "chip", fantasy: "bell", space: "space", anime: "soft", kids: "soft" }[th] || "punch";
   }
   function aiPrompt(moodName) {
     const desc = {
