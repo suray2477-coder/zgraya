@@ -107,6 +107,20 @@ body[data-theme=cyber]{--bg:#0b0b12;--bg2:#1a1a2e;--panel:#12121c;--line:#f3e600
 body[data-theme=cyber] .panel{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));border-color:#3a3a10}
 body[data-theme=cyber] .btn{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));text-transform:uppercase}
 body[data-theme=field] .panel{border-top:3px solid #fff}
+/* ===== Командир (DOS): синій екран у дусі файлових менеджерів 90-х ===== */
+body[data-theme=dos]{--bg:#0000aa;--bg2:#0000aa;--panel:#0000aa;--line:#55ffff;--deep:#000080;--ink:#c8ffff;--mute:#55c8c8;--accent:#00aaaa;--accent2:#ffff55;--r:0;--ok:#55ff55;--bad:#ff5555;
+  --display:"Courier New",Courier,monospace;--body:"Courier New",Courier,monospace;--shadow:none;background:#0000aa;padding-bottom:26px;font-family:"Courier New",Courier,monospace}
+body[data-theme=dos] .panel{border:3px double #55ffff;box-shadow:6px 6px 0 #000}
+body[data-theme=dos] h1,body[data-theme=dos] h2,body[data-theme=dos] h3{color:#ffff55;font-family:"Courier New",Courier,monospace;text-transform:uppercase;letter-spacing:.04em}
+body[data-theme=dos] .btn{background:#00aaaa;color:#000;border-radius:0;border:0;box-shadow:4px 4px 0 #000;text-transform:uppercase;font-family:"Courier New",Courier,monospace;font-weight:700}
+body[data-theme=dos] .btn.alt{background:#ffff55;color:#000}
+body[data-theme=dos] .btn.ghost{background:transparent;color:#c8ffff;border:2px solid #55ffff;box-shadow:none}
+body[data-theme=dos] input,body[data-theme=dos] textarea,body[data-theme=dos] select{border:2px solid #55ffff;border-radius:0;background:#000080;color:#fff;font-family:"Courier New",Courier,monospace}
+body[data-theme=dos] .topbar .logo{color:#ffff55;text-transform:uppercase}
+body[data-theme=dos] *:not(.sw):not(svg *){border-radius:0!important}
+body[data-theme=dos] .dos-typing::after{content:"█";color:#ffff55;margin-left:2px;animation:dosblink .5s steps(1) infinite}
+@keyframes dosblink{50%{opacity:0}}
+body[data-theme=dos]::after{content:"1Help  2Menu  3View  4Edit  5Copy  6RenMov  7Mkdir  8Delete  9PullDn  10Quit";position:fixed;left:0;right:0;bottom:0;height:22px;line-height:22px;padding:0 8px;background:#00aaaa;color:#000;font:700 12px/22px "Courier New",Courier,monospace;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:5}
 /* Вибір стилю (картки-превʼю) */
 .theme-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .theme-pick button{position:relative;border:2px solid var(--line);border-radius:12px;padding:0;overflow:hidden;cursor:pointer;background:none;color:var(--ink);text-align:left;min-height:96px}
@@ -124,6 +138,7 @@ body[data-theme=field] .panel{border-top:3px solid #fff}
 .sw-anime{background:linear-gradient(135deg,#ffd6e8,#fff0f6 50%,#d9f5ff)}
 .sw-cyber{background:linear-gradient(135deg,#0b0b12 0 55%,#f3e600 55% 62%,#00f0ff 62% 66%,#0b0b12 66%)}
 .sw-field{background:repeating-linear-gradient(90deg,#1f7a43 0 18px,#238a4b 18px 36px);box-shadow:inset 0 0 0 3px #fff}
+.sw-dos{background:linear-gradient(#ffff55 0 0) 8px 8px/40% 4px no-repeat,linear-gradient(#55ffff 0 0) 8px 18px/70% 3px no-repeat,linear-gradient(#00aaaa 0 0) 0 100%/100% 10px no-repeat,#0000aa;box-shadow:inset 0 0 0 3px #55ffff}
 .sw-space{background:radial-gradient(circle at 70% 30%,#3b2f8f,#070b1f 70%)}
 .sw-kids{background:linear-gradient(135deg,#ff7a1a,#ffd23f 50%,#7b5cff)}
 
