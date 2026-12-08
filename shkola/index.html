@@ -21,8 +21,8 @@
 <header class="topbar"><a class="logo" href="../"><i></i>Зграя</a></header>
 <main class="wrap sk">
   <div class="panel">
-    <h1>Біологія, 7 клас</h1>
-    <p class="mute">Обирай будь-яку тему. Картки склала Зграя, це не текст підручника. Пілотна версія: звіряй із підручником.</p>
+    <h1>Шкільна програма</h1>
+    <p class="mute">Обирай предмет і тему. Картки склала Зграя, це не текст підручника. Пілотна версія: звіряй із підручником.</p>
   </div>
   <div id="topics" class="sk"></div>
   <div class="panel">
@@ -45,21 +45,48 @@
 </main>
 <script src="../lib/lz-string.min.js?v=20261206s"></script>
 <script src="../js/core.js?v=20261206s"></script>
-<script src="sets.js?v=1"></script>
+<script src="sets.js?v=2"></script>
 <script>
 (function () {
   var box = document.getElementById("topics"), root = new URL("../", location.href).pathname;
-  window.SHKOLA_SETS.forEach(function (text) {
-    var m = ZG.parseMaterial(text);
-    var game = { v: 2, t: m.title, r: "student", ag: "m", cc: "UA", p: m.pairs, e: [] };
-    var link = root + "?g=" + ZG.enc(game);
-    var el = document.createElement("div");
-    el.className = "panel";
-    el.innerHTML = "<h2></h2><p class='mute'>" + m.pairs.length + " карток</p><a class='btn wide'>Вчити і грати</a><a class='btn alt wide'>Шпаргалка</a>";
-    el.querySelector("h2").textContent = m.title;
-    var a = el.querySelectorAll("a");
-    a[0].href = link; a[1].href = link + "&sheet=1";
-    box.appendChild(el);
+  function ext(a, t, u) { a.textContent = t; a.href = u; a.target = "_blank"; a.rel = "noopener"; return a; }
+  window.SHKOLA_SUBJECTS.forEach(function (sub) {
+    var head = document.createElement("div");
+    head.className = "panel";
+    head.innerHTML = "<h2></h2>";
+    head.firstChild.textContent = sub.title;
+    box.appendChild(head);
+    sub.sets.forEach(function (set) {
+      var m = ZG.parseMaterial(set.text);
+      var game = { v: 2, t: m.title, r: "student", ag: "m", cc: "UA", p: m.pairs, e: [], sb: sub.sb };
+      var link = root + "?g=" + ZG.enc(game);
+      var el = document.createElement("div");
+      el.className = "panel";
+      el.innerHTML = "<h2></h2><p class='mute'>" + m.pairs.length + " карток</p><a class='btn wide'>Вчити і грати</a><a class='btn alt wide'>Шпаргалка</a>";
+      el.querySelector("h2").textContent = m.title;
+      var a = el.querySelectorAll("a");
+      a[0].href = link; a[1].href = link + "&sheet=1";
+      if (set.videos && set.videos.length) {
+        var p = document.createElement("p");
+        p.className = "mute";
+        p.appendChild(document.createTextNode("🎬 Відео до теми (YouTube, " + sub.moreAuthor + "): "));
+        set.videos.forEach(function (v, i) {
+          if (i) p.appendChild(document.createTextNode("; "));
+          p.appendChild(ext(document.createElement("a"), v[0], v[1]));
+        });
+        el.appendChild(p);
+      }
+      box.appendChild(el);
+    });
+    if (sub.more && sub.more.length) {
+      var more = document.createElement("div");
+      more.className = "panel";
+      more.innerHTML = "<h2>Ще відео до предмета</h2><p class='mute'></p><ul></ul>";
+      more.querySelector("p").textContent = sub.moreAuthor + ". Це її матеріали на YouTube, ми лише даємо посилання.";
+      var ul = more.querySelector("ul");
+      sub.more.forEach(function (v) { var li = document.createElement("li"); li.appendChild(ext(document.createElement("a"), v[0], v[1])); ul.appendChild(li); });
+      box.appendChild(more);
+    }
   });
 })();
 </script>
