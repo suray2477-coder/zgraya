@@ -439,3 +439,14 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-ans{position:relative}.s-ans b{padding-right:44px;display:inline-block}
 .s-sayans{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel,transparent);font-size:18px;line-height:1;cursor:pointer;color:inherit}
 .s-sayans:focus-visible{outline:3px solid var(--accent2)}
+
+/* двомовні ігри: переклад і вибір рівня */
+.s-tr{color:var(--mute);font-size:.86em;line-height:1.35;margin:4px 0 0;overflow-wrap:anywhere}.s-trq{text-align:center;margin:-2px 0 10px}
+.s-opt .s-otr{display:block;color:var(--mute);font-size:.78em;font-weight:400;margin-top:2px;overflow-wrap:anywhere}
+.s-blv{margin-left:auto;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:2px;cursor:pointer}.s-blv-ch svg{width:100%;height:100%}
+.s-blvp{position:fixed;inset:0;z-index:8600;display:flex;align-items:flex-end;justify-content:center}.s-blvp-bg{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+.s-blvp-box{position:relative;width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:90vh;overflow:auto}.s-blvp-box h3{margin:0}
+.bl-tiles{display:grid;gap:8px}.bl-tile{display:grid;grid-template-columns:72px 1fr;grid-template-areas:"ch t" "ch s";gap:0 12px;align-items:center;text-align:left;padding:8px 10px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:84px}
+.bl-tile .bl-ch{grid-area:ch;width:72px;height:72px}.bl-tile .bl-ch svg{width:100%;height:100%}.bl-tile b{grid-area:t;font:400 17px var(--display)}.bl-tile small{grid-area:s;color:var(--mute);font-size:13px}
+.bl-tile.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg))}.bl-tile.on .bl-ch{animation:blhop 1.6s ease-in-out infinite}
+@keyframes blhop{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.bl-tile.on .bl-ch{animation:none}}
