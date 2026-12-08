@@ -1274,6 +1274,7 @@
     if (st.th && ZG.THEMES[st.th]) game.th = st.th;
     if (st.ul) game.ul = st.ul;
     if (parsed.task) game.tk = parsed.task;
+    if (parsed.lang && (parsed.pairs || []).some((c) => Array.isArray(c[4]))) { game.l = parsed.lang; game.tl = ZG.lang; } /* двомовна гра: мова завдання й мова перекладу */
     if (st.sb) game.sb = st.sb;
     game.p = parsed.pairs; game.e = parsed.eqs;
     return game;

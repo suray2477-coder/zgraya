@@ -158,6 +158,7 @@
     try {
       if (!text) return;
       const o = opts || {};
+      if (!o._seq) ZG._seqTok = null; /* інший голос перебиває двомовний ланцюжок */
       let clean = ZG.plain(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
       if (!clean) return;
       const lang = o.lang || ZG.ttsLang(clean, o.cc), my = ++ttsSeq;
@@ -473,9 +474,74 @@
   /** Предмет гри: вибір людини в «Моїх іграх» → поле гри → здогадка за назвою. */
   ZG.subjectOf = (id, g) => { const m = ZG.store.get("zg2:sbj", {}) || {}; return m[id] || (g && g.sb) || (g ? ZG.guessSubject(g.t, g.p) : ""); };
   ZG.setSubject = (id, k) => { const m = ZG.store.get("zg2:sbj", {}) || {}; if (k) m[id] = k; else delete m[id]; ZG.store.set("zg2:sbj", m); };
+  /* ---------- двомовні картки (08.12.2026) ----------
+     Поле «оригінал // переклад»; у списках через «|» — кожен варіант окремо: «A // a2 | B // b2».
+     Рядок «Мова: en» — мова завдання (оригіналу). Картка: [q, a, пояснення, хибні, [q2, a2, пояснення2, хибні2]]. */
+  const TR_SEP = /\s\/\/\s/;
+  const biSplit = (s) => {
+    s = String(s == null ? "" : s);
+    if (!TR_SEP.test(s)) return [s.trim(), ""];
+    const o = [], t = [];
+    s.split("|").forEach((seg) => { const k = seg.split(TR_SEP); o.push(k[0].trim()); t.push(k.slice(1).join(" // ").trim()); });
+    return [o.join(" | "), t.some(Boolean) ? t.join(" | ") : ""];
+  };
+  const LANG_NAMES = { en: "en|англ|english|engels|englisch", uk: "uk|укр|ukrain|oekra", ru: "ru|рос|russ", nl: "nl|нідерл|голланд|dutch|nederl", de: "de|нім|german|deutsch|duits",
+    pl: "pl|поль|polish|polski|pools", cs: "cs|cz|чес|czech|čeština", fr: "fr|франц|french|français|frans", es: "es|іспан|spanish|español", it: "it|італ|italian|italiano" };
+  /** «en», «English», «англійська» → код мови завдання. */
+  ZG.langCode = (x) => {
+    const v = String(x || "").toLowerCase().trim().replace(/[".]/g, "");
+    if (!v) return "";
+    for (const k in LANG_NAMES) if (new RegExp("^(" + LANG_NAMES[k] + ")").test(v)) return k;
+    return /^[a-z]{2,3}(-[a-z]{2,4})?$/.test(v) ? v.slice(0, 2) : "";
+  };
+  /* ---------- рівні двомовної гри: Початківець / Середній / Ейнштейн ----------
+     Початківець: оригінал + переклад, голос: основна мова → мова завдання. Середній: оригінал + переклад, голос основною мовою.
+     Ейнштейн: лише оригінал, голос мовою завдання. Інтерфейс завжди основною мовою (ТЗ claude/tz-bilingual-levels.md). */
+  const VOICE_CODE = { en: "en-US", uk: "uk-UA", ru: "ru-RU", nl: "nl-NL", de: "de-DE", pl: "pl-PL", cs: "cs-CZ", fr: "fr-FR", es: "es-ES", it: "it-IT" };
+  ZG.bil = {
+    LV: ["b", "m", "e"],
+    /** Гра має переклади? */
+    has: (g) => !!(g && g.l && (g.p || []).some((c) => Array.isArray(c[4]))),
+    /** Рівні діють: є переклад, мова завдання ≠ основна, не малеча 4–6. */
+    active: (g) => !!(g && g.ag !== "k" && ZG.bil.has(g) && g.l !== (g.tl || ZG.lang)),
+    trLang: (g) => (g && g.tl) || ZG.lang,
+    get(gid) { try { const m = ZG.store.get("zg2:lvl:" + gid, null) || ZG.store.get("zg2:lvl", null); return ZG.bil.LV.indexOf(m) >= 0 ? m : "b"; } catch (e) { return "b"; } },
+    set(gid, lv, src) {
+      if (ZG.bil.LV.indexOf(lv) < 0) return; ZG.store.set("zg2:lvl:" + gid, lv); ZG.store.set("zg2:lvl", lv);
+      try { if (ZG.track) ZG.track("level_set", { gid: ZG.statsGid ? ZG.statsGid(gid) : gid, lvl: lv, src: src || "game" }); } catch (e) {}
+    },
+    voice: (code) => VOICE_CODE[String(code || "").slice(0, 2)] || "en-US",
+    /** Фраза сайту мовою завдання: uk — як є, en/ru — зі словника, інші мови — англійською. */
+    tIn(lang, key) { const l = String(lang || "").slice(0, 2); if (l === "uk") return key; const d = (ZG.I18N && (ZG.I18N[l] || ZG.I18N.en)) || {}; return d[key] || (ZG.I18N && ZG.I18N.en && ZG.I18N.en[key]) || key; },
+    names: { b: ["Початківець", "Оригінал і переклад, голос двома мовами"], m: ["Середній", "Оригінал і переклад, голос основною мовою"], e: ["Ейнштейн", "Лише оригінал, голос мовою завдання"] },
+    ch: { b: "beginner", m: "medium", e: "einstein" },
+    /** Плитки вибору рівня (96×96 малюнок + назва + підпис). onPick(lv) викликається після вибору. */
+    tiles(gid, onPick) {
+      const cur = ZG.bil.get(gid), E = ZG.esc;
+      return `<div class="bl-tiles" role="radiogroup" aria-label="${E(ZG.t("Рівень"))}">${ZG.bil.LV.map((k) => `<button type="button" class="bl-tile${k === cur ? " on" : ""}" role="radio" aria-checked="${k === cur}" data-lv="${k}">
+        <span class="bl-ch">${ZG.PICS ? ZG.PICS.lvl(ZG.bil.ch[k]) : ""}</span><b>${E(ZG.t(ZG.bil.names[k][0]))}</b><small>${E(ZG.t(ZG.bil.names[k][1]))}</small></button>`).join("")}</div>`;
+    },
+    bindTiles(root, gid, onPick) {
+      root.querySelectorAll(".bl-tile").forEach((b) => { b.onclick = () => { ZG.bil.set(gid, b.dataset.lv, "game"); root.querySelectorAll(".bl-tile").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); }); if (onPick) onPick(b.dataset.lv); }; });
+    },
+  };
+  /** Послідовна озвучка: [{text, lang}] з паузою між частинами; якщо після першої частини почався інший звук — решта скасовується. */
+  ZG.speakSeq = (items, opts) => {
+    const list = (items || []).filter((x) => x && x.text);
+    if (!list.length) return;
+    const o = opts || {};
+    const tok = {}; 
+    const run = (i) => {
+      if (i >= list.length || ZG._seqTok !== tok) return;
+      ZG.speak(list[i].text, Object.assign({}, o, { lang: list[i].lang, _seq: 1, onend: () => setTimeout(() => run(i + 1), 400) }));
+      ZG._seqTok = tok; /* ZG.speak сам скидає ланцюжок для сторонніх викликів */
+    };
+    ZG._seqTok = tok;
+    run(0);
+  };
   ZG.parseMaterial = (text) => {
     const pairs = [], eqs = [], bad = [], heads = [];
-    let title = "", task = "", subject = "";
+    let title = "", task = "", subject = "", lang = "";
     const seenQ = new Set();
     /* картинки: синоніми (en/ru, «конюшня») → українська назва з набору, щоб відповіді й хибні варіанти збігалися */
     text = String(text || "").replace(PIC, (m, n) => { const id = picOf(n); return id ? "{" + ZG.PICS.uk(id) + "}" : m; });
@@ -492,7 +558,10 @@
       /* «Завдання: …» — що зробити дитині (гра читає вголос перед раундом) */
       const tk = line.replace(/\*+/g, "").match(/^(?:завдання|задание|task|opdracht|aufgabe|zadanie|úkol)\s*[:：]\s*(.+)$/i);
       if (tk) { if (!task) task = tk[1].replace(/^["«„“]|["»“”]$/g, "").trim().slice(0, 200); return; }
-      if (/^##\s+\S/.test(line)) { const t = line.replace(/^##\s+/, "").trim().slice(0, 60); if (heads.length && heads[heads.length - 1][0] === pairs.length) heads[heads.length - 1][1] = t; else heads.push([pairs.length, t]); return; }
+      /* «Мова: en» — мова, якою написано матеріал (двомовна гра) */
+      const lg = line.replace(/\*+/g, "").match(/^(?:мова(?:\s+завдання)?|язык|language|taal|sprache|język|jazyk)\s*[:：]\s*(.+)$/i);
+      if (lg && ZG.langCode(lg[1])) { if (!lang) lang = ZG.langCode(lg[1]); return; }
+      if (/^##\s+\S/.test(line)) { const hb = biSplit(line.replace(/^##\s+/, "").trim()), t = hb[0].slice(0, 60); if (heads.length && heads[heads.length - 1][0] === pairs.length) heads[heads.length - 1][1] = t; else heads.push([pairs.length, t]); return; }
       if (!line || line.startsWith("#")) return;
       if (/->|→|=>/.test(line)) {
         const [l, r] = line.split(/->|→|=>/);
@@ -503,7 +572,9 @@
       }
       /* «;» і табуляція — головні роздільники; тире ділить рядок лише тоді, коли їх немає
          (інакше «Іменник — це частина мови ; іменник ; …» ламався, а тире зникали з пояснень) */
-      const parts = (/[\t;]/.test(line) ? line.split(/\t|;/) : line.split(/\s[—–-]\s/)).map((x) => x.trim());
+      const parts0 = (/[\t;]/.test(line) ? line.split(/\t|;/) : line.split(/\s[—–-]\s/)).map((x) => x.trim());
+      /* двомовні поля: оригінал лишається в parts, переклад — у tr (за тим самим номером поля) */
+      const tr = []; const parts = parts0.map((x, k) => { const b = biSplit(x); tr[k] = b[1]; return b[0]; });
       if (parts.length >= 2 && parts[0] && parts[1]) {
         /* 4-те поле «хибна1 | хибна2 | хибна3» — варіанти з тієї ж теми для режиму вибору */
         let d = "", rest = parts.slice(2);
@@ -518,10 +589,14 @@
         const qn = ZG.norm(parts[0]) + "\u0001" + ZG.norm(parts[1]); if (seenQ.has(qn)) return; seenQ.add(qn);
         const card = [parts[0], parts[1], rest.join(" ").trim()];
         if (d) card.push(d);
+        /* переклад: питання, відповідь, пояснення, хибні (порожні — «») */
+        const trLast = parts.length >= 4 && /\|/.test(parts[parts.length - 1]) ? tr[parts.length - 1] : "";
+        const t2 = [tr[0] || "", tr[1] || "", (rest.length ? tr.slice(2, parts.length - (d ? 1 : 0)).filter(Boolean).join(" ") : ""), d ? trLast || "" : ""];
+        if (t2.some(Boolean)) { while (card.length < 4) card.push(""); card.push(t2); }
         pairs.push(card);
       } else bad.push(i + 1);
     });
-    return { pairs, eqs, bad, title, task, subject, heads: heads.filter((h) => h[0] < pairs.length) };
+    return { pairs, eqs, bad, title, task, subject, lang, heads: heads.filter((h) => h[0] < pairs.length) };
   };
 
   /* ---------- гра з посилання ----------

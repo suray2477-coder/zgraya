@@ -240,6 +240,7 @@
     /* як учитель (рішення власника 06.12, «ця частина має бути людиною»): питання → правильна відповідь.
        «Картина «Цар-Колос». Хто автор? Правильна відповідь — Катерина Білокур.» */
     let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {}
+    if (bil() && sayRightBil(c, q)) return;
     ZG.speak((q ? endDot(q) + " " : "") + ZG.t("Правильна відповідь —") + " " + txt + ".", { cc: G.cc, sb: gsb() });
   };
   const endDot = (t) => (/[.!?…:]$/.test(t) ? t : t + ".");
@@ -268,6 +269,84 @@
     if (!base) return ask || ZG.t("Обери: {0}", v.label);
     return ask ? endDot(base) + " " + ask : base;
   };
+  /* ---------- двомовні ігри: рівні Початківець / Середній / Ейнштейн ---------- */
+  const bil = () => !!(G && ZG.bil && ZG.bil.active(G));
+  const blv = () => (bil() ? ZG.bil.get(G.id) : "e");
+  const plainTxt = (x) => (ZG.splitEmo ? ZG.splitEmo(String(x || "")).text || String(x || "") : String(x || ""));
+  /** Переклади картки в мапі «оригінал → переклад» (питання, відповіді, хибні варіанти, пояснення). */
+  let bilMap = null, bilFor = null;
+  const bilTable = () => {
+    if (bilMap && bilFor === G) return bilMap;
+    bilMap = new Map(); bilFor = G;
+    const add = (o, t) => { const k = ZG.norm(o); if (k && t && !bilMap.has(k)) bilMap.set(k, t); };
+    (G.p || []).forEach((c) => {
+      const tr = c[4]; if (!Array.isArray(tr)) return;
+      add(c[0], tr[0]); add(c[2], tr[2]);
+      const pr = (o, t) => { const os = String(o || "").split("|").map((x) => x.trim()), ts = String(t || "").split("|").map((x) => x.trim()); os.forEach((x, i) => add(x, ts[i] || "")); };
+      pr(c[1], tr[1]); pr(c[3], tr[3]);
+    });
+    return bilMap;
+  };
+  const trOf = (o) => bilTable().get(ZG.norm(o)) || "";
+  /** Переклад питання/відповіді картки для показу й голосу. */
+  const trView = (v) => {
+    if (!bil()) return null;
+    const alts = (v.alts || []).map(trOf).filter(Boolean);
+    return { prompt: trOf(v.prompt), alts, expl: trOf(v.expl) };
+  };
+  /** Додає рядок перекладу під елементом (рівні Початківець і Середній). */
+  const trLine = (txt, cls) => (txt ? `<div class="s-tr ${cls || ""}">${ZG.fmt(txt)}</div>` : "");
+  /** Голос питання за рівнем. pre — ключ фрази, що озвучується перед питанням («Ні, спробуй ще раз.»). */
+  function sayQ(v, pre) {
+    const o = { cc: G.cc, sb: gsb() };
+    const lv = blv(), tv = trView(v);
+    if (!bil() || !tv || !tv.prompt) return ZG.speak((pre ? ZG.t(pre) + " " : "") + sayText(v), o);
+    const oc = ZG.bil.voice(G.l), tc = ZG.bil.voice(ZG.bil.trLang(G));
+    const origTxt = (pre ? ZG.bil.tIn(G.l, pre) + " " : "") + plainTxt(v.prompt);
+    const mainTxt = (pre ? ZG.t(pre) + " " : "") + sayText(Object.assign({}, v, { prompt: tv.prompt }));
+    const parts = lv === "e" ? [{ text: origTxt, lang: oc }] : lv === "m" ? [{ text: mainTxt, lang: tc }] : [{ text: mainTxt, lang: tc }, { text: origTxt, lang: oc }];
+    ZG.speakSeq(parts, o);
+  }
+  /** Голос «Правильна відповідь — X» за рівнем. */
+  function sayRightBil(c, q) {
+    const a = (c.v.alts || [])[0]; if (!a) return false;
+    const tv = trView(c.v), lv = blv(), o = { cc: G.cc, sb: gsb() };
+    if (!tv || !tv.prompt || !tv.alts[0]) return false;
+    const oc = ZG.bil.voice(G.l), tc = ZG.bil.voice(ZG.bil.trLang(G));
+    const origTxt = endDot(plainTxt(c.v.prompt)) + " " + ZG.bil.tIn(G.l, "Правильна відповідь —") + " " + plainTxt(a) + ".";
+    const mq = sayText(Object.assign({}, c.v, { prompt: tv.prompt }));
+    const mainTxt = (mq ? endDot(mq) + " " : "") + ZG.t("Правильна відповідь —") + " " + plainTxt(tv.alts[0]) + ".";
+    ZG.speakSeq(lv === "e" ? [{ text: origTxt, lang: oc }] : lv === "m" ? [{ text: mainTxt, lang: tc }] : [{ text: mainTxt, lang: tc }, { text: origTxt, lang: oc }], o);
+    return true;
+  }
+  /** Після відмальовки питання: рядки перекладу під питанням і варіантами, перемикач рівня. */
+  function bilDecorate(S) {
+    if (!bil()) return;
+    const c = S.cur, lv = blv(), card = ZG.$("#s-card"); if (!c || !card) return;
+    if (lv !== "e") {
+      const tv = trView(c.v), pr = card.querySelector(".s-prompt");
+      if (pr && tv && tv.prompt) pr.insertAdjacentHTML("afterend", trLine(tv.prompt, "s-trq"));
+      card.querySelectorAll(".s-opt").forEach((b) => { const t = c.opts && trOf(c.opts[+b.dataset.i]); if (t) b.insertAdjacentHTML("beforeend", `<small class="s-otr">${E(t)}</small>`); });
+    }
+    const top = ZG.$(".s-topbar");
+    if (top && !ZG.$("#s-blv")) {
+      top.insertAdjacentHTML("beforeend", `<button type="button" class="s-blv" id="s-blv" aria-haspopup="dialog" aria-label="${E(ZG.t("Рівень"))}: ${E(ZG.t(ZG.bil.names[lv][0]))}" title="${E(ZG.t("Рівень"))}"><span class="s-blv-ch">${ZG.PICS.lvl(ZG.bil.ch[lv])}</span></button>`);
+      ZG.$("#s-blv").onclick = () => bilPicker(S);
+    }
+  }
+  /** Вибір рівня просто в грі: картка перемальовується, прогрес не скидається. */
+  function bilPicker(S) {
+    if (ZG.$("#s-blvp")) { ZG.$("#s-blvp").remove(); return; }
+    const d = document.createElement("div"); d.id = "s-blvp"; d.className = "s-blvp"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", ZG.t("Рівень"));
+    d.innerHTML = `<div class="s-blvp-bg"></div><div class="s-blvp-box"><h3>${E(ZG.t("Рівень"))}</h3>${ZG.bil.tiles(G.id)}<button type="button" class="btn ghost wide" id="s-blvp-x">${E(ZG.t("Закрити"))}</button></div>`;
+    document.body.appendChild(d);
+    const close = () => { d.remove(); document.removeEventListener("keydown", esc, true); };
+    const esc = (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+    document.addEventListener("keydown", esc, true);
+    ZG.bil.bindTiles(d, G.id, () => { close(); if (S && S.cur && !S.cur.done && !S.cur.retry && S.queue && S.queue[S.i] && !S.cfg.sim) { renderQ(S); } });
+    d.querySelector(".s-blvp-bg").onclick = close; d.querySelector("#s-blvp-x").onclick = close;
+    const f = d.querySelector(".bl-tile.on") || d.querySelector(".bl-tile"); if (f) f.focus();
+  }
   const LV = () => [ZG.t("Нова"), ZG.t("Вчу"), ZG.t("Майже знаю"), ZG.t("Знаю"), ZG.t("Майстер")];
   function leagueName(n) {
     const m = { "Бронза": ZG.t("Бронза"), "Срібло": ZG.t("Срібло"), "Золото": ZG.t("Золото"), "Платина": ZG.t("Платина"), "Діамант": ZG.t("Діамант"), "Майстер": ZG.t("Майстер") };
@@ -980,7 +1059,7 @@
     ZG.$("#s-idk").onclick = () => submit(S, null, choice);
     {
       /* картинку без слів не прочитати — тоді гра читає саме завдання */
-      const say = () => ZG.speak(sayText(v), { cc: G.cc, sb: gsb() });
+      const say = () => (bil() ? sayQ(v) : ZG.speak(sayText(v), { cc: G.cc, sb: gsb() }));
       const sb = ZG.$("#s-say"); if (sb) sb.onclick = say;
       if (kid) {
         ZG.$$(".s-hear").forEach((h) => (h.onclick = () => ZG.speak(ZG.splitEmo(opts[+h.dataset.h]).text || opts[+h.dataset.h], { cc: G.cc, sb: gsb() })));
@@ -990,6 +1069,7 @@
         if (nx && ZG.speakPrefetch) { const nv = itemView(nx); ZG.speakPrefetch(sayText(nv), G.cc, { sb: gsb() }); }
       }
     }
+    bilDecorate(S);
     S.qStart = ZG.now(); S.paused = false;
     startTick(S);
     startQ(S);
@@ -1130,6 +1210,8 @@
       ${S.cfg.boss ? `<div class="bad">${E(S.lives > 0 ? ZG.t("Бос влучив. Життів: {0}", S.lives) : ZG.t("Життя скінчились"))}</div>` : ""}
       ${requeued && !S.cfg.boss ? `<div class="mute s-back">${E(ZG.t("Ця картка повернеться пізніше"))}</div>` : ""}
     </div>`;
+    if (bil() && blv() !== "e") { const tv = trView(c.v), box = ZG.$("#s-fb .s-wrongbox"); if (tv && box) { const an = box.querySelector(".s-ans"), ex = box.querySelector(".s-expl");
+      if (an && tv.alts[0]) an.insertAdjacentHTML("afterend", trLine(tv.alts.join(" / "), "s-tra")); if (ex && tv.expl) ex.insertAdjacentHTML("afterend", trLine(tv.expl, "s-tre")); } }
     ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
     { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
     { const sa = ZG.$("#s-sayans"); if (sa) sa.onclick = () => sayRight(c, false); }
