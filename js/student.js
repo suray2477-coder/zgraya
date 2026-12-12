@@ -1025,6 +1025,7 @@
   }
   function renderQ(S) {
     onEnter = null;
+    if (ZG.hush) ZG.hush(); /* озвучка попередньої картки не тягнеться на наступну */
     if (S.dead || S.i >= S.queue.length || (S.cfg.boss && (S.hp <= 0 || S.lives <= 0))) return finish(S);
     const it = S.queue[S.i];
     let choice = useChoice(it, S.cfg);

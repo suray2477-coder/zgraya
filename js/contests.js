@@ -81,7 +81,7 @@
   const KEY = "zg2:ct";
   function loadSrc(d, done) {
     if (!d.src || d.sets()) { done(); return; }
-    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212l";
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212m";
     sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
   }
 
@@ -98,6 +98,7 @@
     ];
     const st = ZG.store.get(KEY, {}), dirs = dirsFor();
     if (st.d && !dirs.some((d) => d.id === st.d)) delete st.d;
+    if (!st.d && dirs.length === 1) st.d = dirs[0].id; // один напрям для країни → одразу відкритий
     ZG.$("#app").innerHTML = `<div data-route="contests" class="ct-page">
       <div class="cr-top"><button class="btn ghost sm" id="ct-back">← ${E(ZG.t("Назад"))}</button></div>
       <section class="panel"><h2>🏆 ${E(ZG.t("Підготовка до конкурсів"))}</h2>
