@@ -897,13 +897,11 @@
     const sec = document.createElement("section");
     sec.className = "panel ap-entry"; sec.id = "h-app";
     sec.innerHTML = `${appMode() ? `<button class="btn ghost sm ap-backapp" id="h-backapp">← ${E(cfg ? cfg.name : T("Мій додаток"))}</button>` : ""}
-      <button class="ap-entryb" id="h-appb"><span class="ap-entryi" aria-hidden="true">🛠️</span><span><b>${E(T("Розробник додатку"))}</b><small>${E(sub)}</small></span></button>
-      <button class="linkbtn" id="h-tr">📲 ${E(T(ZG.sync && ZG.sync.state() ? "Інші пристрої: зв'язано" : "Перенести ігри на інший пристрій або зв'язати пристрої"))}</button>`;
+      <button class="ap-entryb" id="h-appb"><span class="ap-entryi" aria-hidden="true">🛠️</span><span><b>${E(T("Розробник додатку"))}</b><small>${E(sub)}</small></span></button>`;
     /* «Розробник додатку» — не головна дія: ставимо перед нижнім блоком ролей/тарифів */
     const extra = $("#h-extra", home), make = $("#h-make", home);
     if (extra) extra.before(sec); else if (make) make.after(sec); else home.prepend(sec);
     $("#h-appb").onclick = () => nav("app");
-    $("#h-tr").onclick = () => { txTab = "send"; nav("transfer"); };
     if ($("#h-backapp")) $("#h-backapp").onclick = () => { ss.set("zg:full", null); goHome(); };
   }
   function decorateTeacher() {
@@ -957,14 +955,14 @@
   /* логотип у режимі додатка веде на стартовий екран додатка */
   document.addEventListener("click", (e) => { const l = e.target && e.target.closest && e.target.closest(".topbar .logo"); if (l && !appMode()) ss.set("zg:full", null); }, true);
 
-  /* ===== Меню розділів: натискання на лого ===== */
+  /* ===== Меню розділів: кнопка «Меню» ===== */
   const MENU = [
     ["🏠", "Головна", "home"], ["✨", "Зробити гру", "#h-make"], ["📚", "Мої предмети", "#h-subj"], ["🎮", "Мої ігри", "#h-lib"],
     ["🎓", "Шкільна програма", "shkola"], ["🏆", "Підготовка до конкурсів", "contests"], ["🔁", "Перенести на інший пристрій", "transfer"], ["⭐", "Тарифи", "pro"],
     ["👩‍🏫", "Кабінет вчителя", "teacher"], ["📄", "Умови і приватність", "legal"]
   ];
   let menuRelease = null;
-  function closeMenu(back) { const m = document.getElementById("zg-menu"); if (m) m.remove(); if (menuRelease) { menuRelease(); menuRelease = null; } document.removeEventListener("keydown", menuKey, true); const l = document.querySelector(".topbar .logo"); if (l) { l.setAttribute("aria-expanded", "false"); if (back) l.focus(); } }
+  function closeMenu(back) { const m = document.getElementById("zg-menu"); if (m) m.remove(); if (menuRelease) { menuRelease(); menuRelease = null; } document.removeEventListener("keydown", menuKey, true); const l = document.getElementById("zg-menubtn"); if (l) { l.setAttribute("aria-expanded", "false"); if (back) l.focus(); } }
   function menuKey(e) { if (e.key === "Escape") { e.preventDefault(); closeMenu(true); } }
   function menuGo(t) {
     closeMenu();
@@ -990,10 +988,12 @@
     menuRelease = ZG.trapFocus(m);
     const f = m.querySelector(".zm-it"); if (f) f.focus();
   }
-  document.addEventListener("click", (e) => {
-    const l = e.target && e.target.closest && e.target.closest(".topbar .logo"); if (!l) return;
-    e.preventDefault(); e.stopImmediatePropagation(); openMenu(l);
-  }, true);
+  /* окрема кнопка «Меню» у шапці (логотип веде на головну, як на звичайних сайтах) */
+  (function menuBtn() {
+    const b = document.getElementById("zg-menubtn"); if (!b) return;
+    const lab = ZG.t("Меню"); b.setAttribute("aria-label", ZG.t("Відкрити меню розділів")); b.lastChild.textContent = lab;
+    b.addEventListener("click", (e) => { e.preventDefault(); openMenu(b); });
+  })();
 
   /* ================= Service Worker, оновлення, офлайн ================= */
   let reg = null, wantReload = false;

@@ -131,7 +131,7 @@
       <div class="panel legal"><h2>${t.privH}</h2><p class="mute">${t.ver} ${VERSION.split("-").reverse().join(".")}</p>${list(t.priv)}
       ${ZG.stats && ZG.API ? `<label class="ck" style="margin-top:12px"><input type="checkbox" id="lg-stats"${ZG.stats.enabled() ? " checked" : ""}${ZG.stats.browserOptOut() ? " disabled" : ""}> <span>${t.statsOpt}</span></label>${ZG.stats.browserOptOut() ? `<p class="mute small">${t.statsDnt}</p>` : ""}` : ""}
       <div class="row" style="margin-top:12px"><button class="btn ghost" id="lg-wipe">${t.wipe}</button></div><div id="lg-wipe-c"></div></div>
-      <p class="mute">${c ? t.agreed + " " + new Date(c.ts).toLocaleDateString() + "." : ""} <a href="./">${t.home}</a></p>`;
+      <p class="mute">${c ? t.agreed + " " + new Date(c.ts).toLocaleDateString() + "." : ""}</p>`;
     ZG.$("#lg-back").onclick = () => ZG.leaveSection();
     const st = ZG.$("#lg-stats");
     if (st) st.onchange = () => ZG.stats.setEnabled(st.checked);
@@ -163,8 +163,8 @@
     let f = ZG.$(".legal-foot");
     if (!f) { f = document.createElement("footer"); f.className = "legal-foot"; document.body.appendChild(f); }
     const t = T();
-    f.innerHTML = `<a href="#legal" id="lf-l">${t.foot}</a> · <a href="#pro">${t.pricing}</a>${ZG.feedback ? ` · <a href="#" id="lf-fb">⚑ ${ZG.esc(ZG.t("Повідомити про помилку"))}</a>` : ""}`;
-    ZG.$("#lf-l").onclick = (e) => { e.preventDefault(); ZG.go("legal"); };
+    /* Умови й Тарифи є в меню; у підвалі лишилось лише звернення про помилку */
+    f.innerHTML = ZG.feedback ? `<a href="#" id="lf-fb">⚑ ${ZG.esc(ZG.t("Повідомити про помилку"))}</a>` : "";
     const fb = ZG.$("#lf-fb"); if (fb) fb.onclick = (e) => { e.preventDefault(); ZG.feedback.open(); };
   }
   ZG.renderFoot = renderFoot;

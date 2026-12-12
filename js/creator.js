@@ -511,7 +511,7 @@
       <div class="mk-blk"><span class="mk-l">${E(ZG.t("Предмет"))}</span>${two("msb", msb, ["own", ZG.t("Свій вибір")], ["auto", ZG.t("За Зграєю")])}
         <div class="mk-more" id="mk-sbbox"${msb === "own" ? "" : " hidden"}><select id="mk-sb" aria-label="${E(ZG.t("Предмет"))}"><option value="">${E(ZG.t("— обери предмет —"))}</option>${ZG.SUBJECTS.map((x) => `<option value="${x[0]}"${x[0] === st.sb ? " selected" : ""}>${x[2]} ${E(ZG.t(x[1]))}</option>`).join("")}</select></div>
         <p class="mk-hint mute small" id="mk-sbh"${msb === "auto" ? "" : " hidden"}>${E(ZG.t("Зграя сама визначить предмет із матеріалу — потім можна виправити."))}</p></div>
-      <div class="mk-blk"><span class="mk-l">${E(ZG.t("Налаштування"))}</span>${two("mset", mset, ["adv", ZG.t("Розширені")], ["auto", ZG.t("За Зграєю")])}
+      <div class="mk-blk"><span class="mk-l">${E(ZG.t("Налаштування"))}</span>${two("mset", mset, ["adv", ZG.t("Розширені")], ["auto", ZG.t("Стандартні")])}
         <p class="mk-hint mute small" id="mk-seth"${mset === "auto" ? "" : " hidden"}>${E(ZG.t("Середня складність, озвучка на повну гучність, для малечі — малюнки там, де вони потрібні."))}</p>
         <div class="mk-more mk-adv" id="mk-adv"${mset === "adv" ? "" : " hidden"}>
           ${sw("pc", PC, ZG.t("Кількість питань"))}
@@ -716,17 +716,9 @@
   }
 
   /* ---------- низ сторінки ---------- */
-  function extraHTML() {
-    const role = validRole(ZG.profile.get().role);
-    return `<section class="home-roles" id="h-extra"><div class="roles-row">
-        ${role === "parent" ? `<button class="role-btn" id="h-parent"><b>${E(ZG.t("Гра для дитини"))}</b><small>${E(ZG.t("З матеріалу дитини, за 2 хвилини"))}</small></button>` : ""}
-      </div>
-      <p class="home-links"><a href="#legal" id="h-legal">${E(ZG.t("Умови і приватність"))}</a></p></section>`;
-  }
-  function bindExtra() {
-    if ($("#h-parent")) $("#h-parent").onclick = () => nav("create");
-    $("#h-legal").onclick = (e) => { e.preventDefault(); nav("legal"); };
-  }
+  /* нижній блок ролей прибрано: «Гра для дитини» дублювала «З аркуша», решта є в меню; лишено порожню позначку для вставки */
+  function extraHTML() { return `<div id="h-extra"></div>`; }
+  function bindExtra() {}
   function renderExtra() { const s = $("#h-extra"); if (!s) return; s.outerHTML = extraHTML(); bindExtra(); }
 
   /* ---------- відео «Як це працює» (список легко доповнювати: файли в media/) ---------- */
@@ -1302,11 +1294,11 @@
       if (wikiRes.h !== wikiHash()) { box.innerHTML = `<div class="wk-row">${btn}<small class="mute">${E(ZG.t("Картки змінилися — звір ще раз."))}</small></div>`; bindWiki(); return; }
       const ch = wikiRes.checks, ok = ch.filter((c) => c.st === "ok").length, bad = ch.filter((c) => c.st === "doubt"), nf = wikiRes.n - ok - bad.length;
       const P = wikiRes.pairs;
-      box.innerHTML = `<div class="wk-sum"><b>${E(ZG.t("Звірено з Вікіпедією"))}</b>
-          <span class="st ok">✅ ${E(ZG.t("збігаються: {0}", ok))}</span>${bad.length ? `<span class="st warn">⚠ ${E(ZG.t("варто перевірити: {0}", bad.length))}</span>` : ""}<span class="st">${E(ZG.t("не знайдено: {0}", Math.max(0, nf)))}</span></div>
+      box.innerHTML = `<div class="wk-sum"><b>${E(ZG.t(ok ? "Звірено з Вікіпедією" : "Перевірка за Вікіпедією"))}</b>
+          ${ok ? `<span class="st ok">✅ ${E(ZG.t("збігаються: {0}", ok))}</span>` : ""}${bad.length ? `<span class="st warn">⚠ ${E(ZG.t("варто перевірити: {0}", bad.length))}</span>` : ""}<span class="st">${E(ZG.t("у джерелі не знайдено: {0}", Math.max(0, nf)))}</span></div>
         ${bad.map((c) => `<div class="wk-doubt"><div><b>${E(ZG.t("Картка {0}", c.i + 1))}:</b> ${ZG.fmt(P[c.i] ? P[c.i][0] : "")} → <b>${ZG.fmt(P[c.i] ? P[c.i][1] : "")}</b></div>
           <div class="mute small">${E(c.why || "")}</div>${c.url ? `<a class="small" href="${E(c.url)}" target="_blank" rel="noopener">${E(ZG.t("Вікіпедія: {0}", c.title))} ↗</a>` : ""}</div>`).join("")}
-        ${!bad.length ? `<p class="mute small">${E(ZG.t("Суперечностей не знайдено. Вікіпедія — не підручник: важливе все одно звір із ним."))}</p>` : ""}
+        ${!bad.length ? `<p class="mute small">${E(!ok ? ZG.t("У Вікіпедії не знайдено матеріалу для перевірки цих карток. Це не означає, що вони правильні: звір їх із підручником.") : nf > 0 ? ZG.t("Суперечностей не знайдено серед звірених карток ({0}). Для інших ({1}) у Вікіпедії не знайдено матеріалу для перевірки: звір їх із підручником.", ok, nf) : ZG.t("Суперечностей не знайдено. Вікіпедія — не підручник: важливе все одно звір із ним."))}</p>` : ""}
         <p class="mute small wk-lic">${E(ZG.t("Джерело: Вікіпедія, ліцензія CC BY-SA."))} <button type="button" class="linkbtn" id="cr-wikigo">${E(ZG.t("Звірити ще раз"))}</button></p>`;
       bindWiki();
     };
