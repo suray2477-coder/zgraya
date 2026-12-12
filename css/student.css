@@ -450,3 +450,14 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .bl-tile .bl-ch{grid-area:ch;width:72px;height:72px}.bl-tile .bl-ch svg{width:100%;height:100%}.bl-tile b{grid-area:t;font:400 17px var(--display)}.bl-tile small{grid-area:s;color:var(--mute);font-size:13px}
 .bl-tile.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg))}.bl-tile.on .bl-ch{animation:blhop 1.6s ease-in-out infinite}
 @keyframes blhop{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.bl-tile.on .bl-ch{animation:none}}
+
+.s-nextp .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.s-nextp .btn{flex:1 1 150px;min-height:48px;text-decoration:none}
+
+/* «Чому так?» після правильної відповіді */
+.s-flashbox{flex-wrap:wrap;gap:6px 10px}
+.s-whyb{min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:600 14px var(--body);cursor:pointer}
+.s-whybox{margin:0 0 8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:var(--r,14px);background:var(--panel)}
+.s-whybox .s-expl{margin-top:6px}
+
+.s-vf{margin:2px 0 6px;color:var(--ok);font-weight:700;font-size:14px}
+.s-pm{margin:8px 0;padding:10px 12px;border-radius:14px;background:var(--deep);border:1.5px solid var(--line)}.s-pm p{margin:4px 0 0}

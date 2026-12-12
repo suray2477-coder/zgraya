@@ -30,7 +30,7 @@ a{color:var(--accent)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;background:var(--accent);color:#0a0e1a;
   font:400 17px var(--display);letter-spacing:.3px;padding:12px 18px;min-height:48px;cursor:pointer;text-decoration:none;touch-action:manipulation;
   box-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .08s}
-body[data-theme=kids] .btn:not(.ghost){color:#fff}
+body[data-theme=kids] .btn:not(.ghost){color:var(--ink)}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
 .btn.alt{background:var(--accent2);color:#fff}
@@ -47,7 +47,7 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;-webk
 .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:4px}
 .seg button{border:0;background:none;color:var(--ink);font:500 14px var(--body);padding:9px 12px;min-height:40px;max-width:100%;overflow-wrap:anywhere;border-radius:9px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--accent);color:#0a0e1a;font-weight:600}
-body[data-theme=kids] .seg button[aria-pressed=true]{color:#fff}
+body[data-theme=kids] .seg button[aria-pressed=true]{color:var(--ink)}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:14px;border:1px solid var(--line);color:var(--mute)}
 .bar{height:10px;background:var(--deep);border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .3s}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--mute);font-weight:600}
@@ -101,7 +101,7 @@ body[data-theme=fantasy]{--bg:#14110b;--bg2:#2c2414;--panel:#f1e4c3;--line:#8a6a
 body[data-theme=fantasy] .btn{color:#2a1d0c;border:2px solid #6b4f1e}body[data-theme=fantasy] .topbar .logo{color:#f1e4c3}
 body[data-theme=anime]{--bg:#fff0f6;--bg2:#ffd6e8;--panel:#ffffff;--line:#ffc2dc;--deep:#fff7fb;--ink:#3a1f3d;--mute:#8a6a8f;--accent:#ff5fa2;--accent2:#35c9ff;--r:22px;
   --display:"Comfortaa","Russo One",sans-serif;--shadow:0 8px 24px rgba(255,95,162,.18);background:radial-gradient(600px 400px at 10% 0,#ffe0ef,transparent 60%),radial-gradient(600px 400px at 100% 30%,#d9f5ff,transparent 60%),#fff0f6}
-body[data-theme=anime] .btn{color:#fff;border-radius:999px}
+body[data-theme=anime] .btn{color:var(--ink);border-radius:999px}
 body[data-theme=cyber]{--bg:#0b0b12;--bg2:#1a1a2e;--panel:#12121c;--line:#f3e600;--deep:#07070c;--ink:#e8f9ff;--mute:#8aa3b3;--accent:#f3e600;--accent2:#00f0ff;--r:0;
   --display:"Oswald","Russo One",Impact,sans-serif;background:linear-gradient(90deg,rgba(0,240,255,.06) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(rgba(243,230,0,.05) 1px,transparent 1px) 0 0/40px 40px,#0b0b12}
 body[data-theme=cyber] .panel{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));border-color:#3a3a10}
@@ -155,9 +155,9 @@ body[data-theme=dino]{--bg:#f3f0d9;--bg2:#e3ddb0;--panel:#fffdf2;--line:#d8cf96;
   background:radial-gradient(160px 90px at 85% 100%,#a3c86a 98%,transparent),radial-gradient(220px 120px at 10% 105%,#93bd5a 98%,transparent),radial-gradient(500px 260px at 70% -10%,#ffe7a3,transparent 70%),#f3f0d9}
 body[data-theme=candy]{--bg:#fff0f7;--bg2:#ffd9ea;--panel:#ffffff;--line:#ffc3dd;--ink:#4a2040;--mute:#8d5f80;--accent:#ff5fa8;--accent2:#8f6bff;--ok:#1fa36b;--bad:#e0405d;
   background:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 12px,transparent 12px 24px),linear-gradient(180deg,#fff0f7,#ffe3f1)}
-body[data-theme=forest] .btn,body[data-theme=ocean] .btn,body[data-theme=dino] .btn,body[data-theme=candy] .btn{color:#fff;border-radius:999px}
+body[data-theme=forest] .btn,body[data-theme=ocean] .btn,body[data-theme=dino] .btn,body[data-theme=candy] .btn{color:var(--ink);border-radius:999px}
 body[data-theme=forest] .btn.ghost,body[data-theme=ocean] .btn.ghost,body[data-theme=dino] .btn.ghost,body[data-theme=candy] .btn.ghost{color:var(--ink)}
-body[data-theme=forest] .seg button[aria-pressed=true],body[data-theme=ocean] .seg button[aria-pressed=true],body[data-theme=dino] .seg button[aria-pressed=true],body[data-theme=candy] .seg button[aria-pressed=true]{color:#fff}
+body[data-theme=forest] .seg button[aria-pressed=true],body[data-theme=ocean] .seg button[aria-pressed=true],body[data-theme=dino] .seg button[aria-pressed=true],body[data-theme=candy] .seg button[aria-pressed=true]{color:var(--ink)}
 .sw-forest{background:radial-gradient(18px 14px at 30% 80%,#3fa34d 98%,transparent),radial-gradient(24px 18px at 70% 85%,#69b85a 98%,transparent),linear-gradient(#fff6c8,#e9f7df)}
 .sw-ocean{background:radial-gradient(circle at 30% 60%,#fff 0 4px,transparent 5px),radial-gradient(circle at 60% 40%,#fff 0 3px,transparent 4px),linear-gradient(#a9e3ff,#1fa3e0)}
 .sw-dino{background:radial-gradient(30px 18px at 70% 100%,#7cb342 98%,transparent),linear-gradient(#ffe7a3,#f3f0d9)}
@@ -179,3 +179,19 @@ body[data-theme=forest] .seg button[aria-pressed=true],body[data-theme=ocean] .s
 .fb-note{font-size:.8rem;margin:8px 0}
 .fb-act{display:flex;gap:8px;justify-content:flex-end}
 .s-fbq{display:block;margin:10px 0 0;padding:4px 0;background:none;border:0;color:var(--mute);font:inherit;font-size:.88rem;text-decoration:underline;cursor:pointer}
+
+/* Контраст (ревізія 12.12): текст поза панелями в стилях із темним фоном і світлою панеллю */
+body[data-theme=brawl],body[data-theme=fantasy]{color:#f4f8ff}
+body[data-theme=fantasy]{color:#f1e4c3}
+body[data-theme=brawl] .panel,body[data-theme=fantasy] .panel{color:var(--ink)}
+body[data-theme=brawl] .mute,body[data-theme=fantasy] .mute{color:#d6e2ff}
+body[data-theme=fantasy] .mute{color:#dccb9c}
+body[data-theme=brawl] .panel .mute,body[data-theme=fantasy] .panel .mute{color:var(--mute)}
+body[data-theme=brawl] .linkbtn,body[data-theme=fantasy] .linkbtn{color:#fff;text-decoration:underline}
+body[data-theme=brawl] .panel .linkbtn{color:#0b1a40}body[data-theme=fantasy] .panel .linkbtn{color:#2a1d0c}
+body[data-theme=fantasy] .btn.ghost{color:#f1e4c3;border-color:#c9a45a}
+body[data-theme=fantasy] .panel .btn.ghost{color:var(--ink);border-color:#6b4f1e}
+body[data-theme=brawl] .btn.ghost{color:#fff}
+body[data-theme=brawl] .panel .btn.ghost{color:var(--ink)}
+@media (forced-colors:active){.btn,.s-opt,.panel{border:2px solid ButtonText}.btn:focus-visible,.s-opt:focus-visible{outline:3px solid Highlight}}
+@media (prefers-contrast:more){:root{--mute:#fff}.mute{color:inherit}}

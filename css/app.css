@@ -134,3 +134,39 @@ body.ap-mode .legal-foot{opacity:.7}
 .zm-it{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;background:none;border:0;border-radius:10px;color:var(--ink);font:500 16px var(--body,inherit);text-align:left;cursor:pointer}
 .zm-it span{width:26px;text-align:center;font-size:20px}.zm-it:hover,.zm-it:focus-visible{background:color-mix(in srgb,var(--accent) 16%,transparent);outline:none}
 .logo{cursor:pointer}
+
+.home-today .today-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.today-it{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);color:var(--ink);text-decoration:none;background:var(--deep)}
+.today-t{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.today-n{color:var(--mute);font-size:14px;white-space:nowrap}.today-go{color:var(--accent)}
+
+/* екран «Перевірка карток» (review.js) */
+body.rv-open{overflow:hidden}
+.rv-wrap{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.rv-box{width:100%;max-width:720px;max-height:96vh;background:var(--bg);color:var(--ink);border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.rv-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.rv-head h2{margin:0;font-size:20px}
+.rv-sum{margin:4px 0 8px}.rv-warn{color:#e0a800}
+.rv-list{overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+.rv-card{border:1.5px solid var(--line);border-radius:14px;padding:10px;background:var(--panel)}
+.rv-card.doubt{border-color:#e0a800;background:rgba(224,168,0,.12)}
+.rv-card.del{opacity:.7}
+.rv-card label.f{display:block;margin:6px 0 0;font-size:12px}
+.rv-card textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;font-size:15px;margin-top:2px}
+.rv-why{font-weight:700;font-size:14px;color:#e0a800}
+.rv-act{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.rv-act .btn{min-height:44px}
+.rv-foot{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:8px}
+.rv-vf{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}.rv-vf input{width:22px;height:22px}
+.rv-btns{display:flex;gap:8px}.rv-btns .btn{flex:1;min-height:48px}
+.cr-doubt{margin:6px 0}
+.ptask-pm{display:block;font-weight:400;margin-top:2px}
+
+/* Зони дотику ≥44×44 (ревізія 12.12) */
+.topbar .logo{min-height:44px;min-width:44px;display:inline-flex;align-items:center}
+.s-chip,.seg button,.btn.sm,.linkbtn,.s-sayans{min-height:44px}
+.linkbtn{display:inline-flex;align-items:center;padding:0 6px}
+.legal-foot a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
+.theme-pick button,.lib-row button,.lib-row a.btn{min-height:44px}
+
+/* Підготовка до конкурсів */
+.ct-steps{padding-left:22px;margin:8px 0 12px}.ct-steps li{margin:0 0 10px;line-height:1.45}
+.ct-set{padding:8px 0}.ct-set h3{margin:0 0 4px}.ct-page .row{display:flex;flex-wrap:wrap;gap:8px}
