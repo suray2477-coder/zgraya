@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0a0e1a">
 <meta name="robots" content="noindex">
 <title>Зграя — шкільна програма</title>
-<link rel="stylesheet" href="../css/base.css?v=20261212b">
+<link rel="stylesheet" href="../css/base.css?v=20261212c">
 <style>
 .sk{display:grid;gap:12px;padding-bottom:32px}
 .sk .panel{display:grid;gap:10px;margin:0}
@@ -15,13 +15,13 @@
 .sk ul,.sk ol{margin:0;padding-left:20px;display:grid;gap:6px}
 .sk a:not(.btn){color:inherit;text-decoration:underline}
 .sk .btn{text-align:center;text-decoration:none}
-.src-list{margin:0;padding-left:20px;display:grid;gap:8px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px inherit;cursor:pointer;position:relative}.chip.on{background:var(--accent);color:#0a0e1a;border-color:var(--accent);font-weight:700}.chip .dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:middle}
-.zm-bg{position:fixed;inset:0;background:rgba(0,0,0,.45)}.zm-box{position:fixed;left:12px;top:56px;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.src-list{margin:0;padding-left:20px;display:grid;gap:8px}.menu-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 12px;border-radius:12px;border:0;background:var(--accent);color:#0a0e1a;font:400 16px var(--display);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.35)}.menu-btn i{display:inline-block;width:18px;height:14px;background:linear-gradient(currentColor 0 0) 0 0/100% 2.5px no-repeat,linear-gradient(currentColor 0 0) 0 50%/100% 2.5px no-repeat,linear-gradient(currentColor 0 0) 0 100%/100% 2.5px no-repeat}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px inherit;cursor:pointer;position:relative}.chip.on{background:var(--accent);color:#0a0e1a;border-color:var(--accent);font-weight:700}.chip .dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:middle}
+.zm-bg{position:fixed;inset:0;background:rgba(0,0,0,.45)}.zm-box{position:fixed;right:12px;top:56px;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
 .zm-it{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 12px;border-radius:10px;color:var(--ink);font:500 16px inherit;text-decoration:none}.zm-it span{width:26px;text-align:center;font-size:20px}.zm-it:hover,.zm-it:focus-visible{background:color-mix(in srgb,var(--accent) 16%,transparent);outline:none}
 </style>
 </head>
 <body data-theme="arena">
-<header class="topbar"><a class="logo" href="../"><i></i>Зграя</a></header>
+<header class="topbar"><a class="logo" href="../"><i></i>Зграя</a><span class="tb-right"><button type="button" class="menu-btn" id="zg-menubtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Відкрити меню розділів"><i aria-hidden="true"></i><span>Меню</span></button></span></header>
 <main class="wrap sk">
   <div class="panel">
     <h1>Шкільна програма</h1>
@@ -40,9 +40,9 @@
     <p class="mute">📒 Також твій зошит, аркуш від учителя, паперовий підручник.</p>
   </div>
 </main>
-<script src="../lib/lz-string.min.js?v=20261212b"></script>
-<script src="../js/core.js?v=20261212b"></script>
-<script src="sets.js?v=20261212b"></script>
+<script src="../lib/lz-string.min.js?v=20261212c"></script>
+<script src="../js/core.js?v=20261212c"></script>
+<script src="sets.js?v=20261212c"></script>
 <script>
 (function () {
   var KEY = "zg2:shk", root = new URL("../", location.href).pathname;
@@ -125,7 +125,7 @@
 </script>
 <script>
 (function(){var M=[["🏠","Головна","../"],["✨","Зробити гру","../"],["📚","Мої предмети","../"],["🎮","Мої ігри","../"],["🎓","Шкільна програма","./"],["🏆","Підготовка до конкурсів","../#contests"],["🔁","Перенести на інший пристрій","../#transfer"],["⭐","Тарифи","../#pro"],["👩‍🏫","Кабінет вчителя","../#teacher"],["📄","Умови і приватність","../#legal"]];
-var l=document.querySelector(".topbar .logo");if(!l)return;
+var l=document.getElementById("zg-menubtn");if(!l)return;
 function close(b){var m=document.getElementById("zg-menu");if(m)m.remove();document.removeEventListener("keydown",k,true);l.setAttribute("aria-expanded","false");if(b)l.focus();}
 function k(e){if(e.key==="Escape"){e.preventDefault();close(true);}}
 l.addEventListener("click",function(e){e.preventDefault();if(document.getElementById("zg-menu"))return close(true);
