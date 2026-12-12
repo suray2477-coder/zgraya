@@ -247,8 +247,9 @@
         enable(pk.name, pk.dict, pk);
         setTimeout(() => ZG.toast(ZG.t("Мову увімкнено: {0} ({1} рядків)", pk.name, Object.keys(pk.dict).length)), 50);
       } catch (e) {
-        st.textContent = ZG.t("Не вдалося перекласти зараз. Спробуй пізніше або скористайся власним перекладом нижче.");
-        ZG.haptic("error");
+        const fb = ZG.i18nFallback(code);
+        enable(fb.name, fb.dict, fb);
+        setTimeout(() => ZG.toast(ZG.t("Переклад ще готується. Поки інтерфейс англійською, мова підтягнеться автоматично.")), 50);
       }
       busy = false;
     }));

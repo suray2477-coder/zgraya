@@ -643,6 +643,8 @@
   function guessRegion() {
     const saved = ZG.store.get("zg2:region", "");
     if (saved === "UA" || saved === "EU") return saved;
+    /* країна навчання з профілю важливіша за часовий пояс (12.12.2026) */
+    try { const cc = (ZG.profile.get() || {}).cc; if (cc && ZG.COUNTRIES && ZG.COUNTRIES[cc]) return cc === "UA" ? "UA" : "EU"; } catch (e) {}
     try { if (/Kiev|Kyiv|Zaporozhye|Uzhgorod|Simferopol/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) return "UA"; } catch (e) {}
     return ZG.lang === "uk" ? "UA" : "EU";
   }
