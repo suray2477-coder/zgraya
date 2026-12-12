@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0a0e1a">
 <meta name="robots" content="noindex">
 <title>Зграя — шкільна програма</title>
-<link rel="stylesheet" href="../css/base.css?v=20261212a">
+<link rel="stylesheet" href="../css/base.css?v=20261212b">
 <style>
 .sk{display:grid;gap:12px;padding-bottom:32px}
 .sk .panel{display:grid;gap:10px;margin:0}
@@ -15,6 +15,7 @@
 .sk ul,.sk ol{margin:0;padding-left:20px;display:grid;gap:6px}
 .sk a:not(.btn){color:inherit;text-decoration:underline}
 .sk .btn{text-align:center;text-decoration:none}
+.src-list{margin:0;padding-left:20px;display:grid;gap:8px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px inherit;cursor:pointer;position:relative}.chip.on{background:var(--accent);color:#0a0e1a;border-color:var(--accent);font-weight:700}.chip .dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:middle}
 .zm-bg{position:fixed;inset:0;background:rgba(0,0,0,.45)}.zm-box{position:fixed;left:12px;top:56px;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
 .zm-it{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 12px;border-radius:10px;color:var(--ink);font:500 16px inherit;text-decoration:none}.zm-it span{width:26px;text-align:center;font-size:20px}.zm-it:hover,.zm-it:focus-visible{background:color-mix(in srgb,var(--accent) 16%,transparent);outline:none}
 </style>
@@ -24,72 +25,102 @@
 <main class="wrap sk">
   <div class="panel">
     <h1>Шкільна програма</h1>
-    <p class="mute">Обирай предмет і тему. Картки склала Зграя, це не текст підручника. Пілотна версія: звіряй із підручником.</p>
+    <p class="mute">Обери предмет і клас: покажемо готові набори карток. Їх склала Зграя, це не текст підручника. Пілотна версія: звіряй із підручником.</p>
   </div>
-  <div id="topics" class="sk"></div>
+  <div class="panel">
+    <h2>1. Предмет</h2>
+    <div id="sb" class="chips" role="group" aria-label="Предмет"></div>
+    <h2>2. Клас</h2>
+    <div id="gr" class="chips" role="group" aria-label="Клас"></div>
+  </div>
+  <div id="res" class="sk" aria-live="polite"></div>
   <div class="panel">
     <h2>Де знайти матеріал</h2>
-    <ul>
-      <li>📘 Підручник: <a href="https://lib.imzo.gov.ua" target="_blank" rel="noopener">бібліотека ІМЗО</a> (клас → предмет → автор, як у твого підручника)</li>
-      <li>🎬 Урок і конспект: <a href="https://lms.e-school.net.ua" target="_blank" rel="noopener">Всеукраїнська школа онлайн</a> (безкоштовний акаунт, реєструйся разом з дорослими)</li>
-      <li>📒 Твій зошит, аркуш від учителя, паперовий підручник</li>
-    </ul>
-    <h2>Як зробити з цього гру</h2>
-    <ol>
-      <li>У Зграї натисни «📷 Зробити гру з аркуша».</li>
-      <li>Натисни «📷 Сфотографувати аркуш» і сфотографуй сторінку своєї теми (або обери знімок екрана).</li>
-      <li>Зачекай 10–20 секунд: картки з'являться самі. Перевір їх за підручником і грай.</li>
-    </ol>
-    <p class="mute">Не виходить з фото? Там же є «📋 Копіювати запит»: з дозволу дорослих встав його у свій AI-чат разом із фото, а відповідь скопіюй у Зграю.</p>
-    <p class="mute">Маєш файл Word, Excel або текст? Натисни «З файлу». PDF напряму поки не приймається, тому зроби знімок потрібної сторінки.</p>
-    <a class="btn wide" href="../#create">Додати свій матеріал</a>
+    <div id="src"></div>
+    <p class="mute">📒 Також твій зошит, аркуш від учителя, паперовий підручник.</p>
   </div>
 </main>
-<script src="../lib/lz-string.min.js?v=20261212a"></script>
-<script src="../js/core.js?v=20261212a"></script>
-<script src="sets.js?v=20261212a"></script>
+<script src="../lib/lz-string.min.js?v=20261212b"></script>
+<script src="../js/core.js?v=20261212b"></script>
+<script src="sets.js?v=20261212b"></script>
 <script>
 (function () {
-  var box = document.getElementById("topics"), root = new URL("../", location.href).pathname;
+  var KEY = "zg2:shk", root = new URL("../", location.href).pathname;
+  var subs = ZG.SUBJECTS.filter(function (s) { return s[0] !== "other"; });
+  var ready = {}; window.SHKOLA_SUBJECTS.forEach(function (x) { ready[x.sb] = x; });
+  var st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
   function ext(a, t, u) { a.textContent = t; a.href = u; a.target = "_blank"; a.rel = "noopener"; return a; }
-  window.SHKOLA_SUBJECTS.forEach(function (sub) {
-    var head = document.createElement("div");
-    head.className = "panel";
-    head.innerHTML = "<h2></h2>";
-    head.firstChild.textContent = sub.title;
-    box.appendChild(head);
-    sub.sets.forEach(function (set) {
-      var m = ZG.parseMaterial(set.text);
-      var game = { v: 2, t: m.title, r: "student", ag: "m", cc: "UA", p: m.pairs, e: [], sb: sub.sb };
-      var link = root + "?g=" + ZG.enc(game);
-      var el = document.createElement("div");
-      el.className = "panel";
-      el.innerHTML = "<h2></h2><p class='mute'>" + m.pairs.length + " карток</p><a class='btn wide'>Вчити і грати</a><a class='btn alt wide'>Шпаргалка</a>";
-      el.querySelector("h2").textContent = m.title;
-      var a = el.querySelectorAll("a");
-      a[0].href = link; a[1].href = link + "&sheet=1";
-      if (set.videos && set.videos.length) {
-        var p = document.createElement("p");
-        p.className = "mute";
-        p.appendChild(document.createTextNode("🎬 Відео до теми (YouTube, " + sub.moreAuthor + "): "));
-        set.videos.forEach(function (v, i) {
-          if (i) p.appendChild(document.createTextNode("; "));
-          p.appendChild(ext(document.createElement("a"), v[0], v[1]));
-        });
-        el.appendChild(p);
-      }
-      box.appendChild(el);
-    });
-    if (sub.more && sub.more.length) {
-      var more = document.createElement("div");
-      more.className = "panel";
-      more.innerHTML = "<h2>Ще відео до предмета</h2><p class='mute'></p><ul></ul>";
-      more.querySelector("p").textContent = sub.moreAuthor + ". Це її матеріали на YouTube, ми лише даємо посилання.";
-      var ul = more.querySelector("ul");
-      sub.more.forEach(function (v) { var li = document.createElement("li"); li.appendChild(ext(document.createElement("a"), v[0], v[1])); ul.appendChild(li); });
-      box.appendChild(more);
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function chip(box, label, on, fn, dot) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.textContent = label; if (dot) { var d = document.createElement("i"); d.className = "dot"; d.setAttribute("aria-label", "є готові набори"); b.appendChild(d); }
+    b.onclick = fn; box.appendChild(b);
+  }
+  function hasSets(key, g) { var x = ready[key]; return !!(x && x.sets.length && (!g || x.gr.indexOf(g) >= 0)); }
+  function draw() {
+    var sb = $("sb"), gr = $("gr"); sb.textContent = ""; gr.textContent = "";
+    subs.forEach(function (s) { chip(sb, s[2] + " " + s[1], st.sb === s[0], function () { st.sb = s[0]; save(); draw(); $("gr").scrollIntoView({ block: "nearest" }); }, hasSets(s[0])); });
+    for (var g = 1; g <= 11; g++) (function (g) { chip(gr, String(g), st.gr === g, function () { st.gr = g; save(); draw(); }, st.sb && hasSets(st.sb, g)); })(g);
+    result();
+  }
+  function result() {
+    var box = $("res"); box.textContent = "";
+    if (!st.sb || !st.gr) {
+      var p = document.createElement("div"); p.className = "panel"; p.innerHTML = "<p class='mute'>Обери предмет і клас, щоб побачити набори. Позначка ● поруч із предметом або класом: там уже є готові картки.</p>"; box.appendChild(p); return;
     }
-  });
+    var sub = subs.filter(function (s) { return s[0] === st.sb; })[0], name = sub ? sub[1] : "";
+    var x = ready[st.sb];
+    if (hasSets(st.sb, st.gr)) {
+      var head = document.createElement("div"); head.className = "panel"; head.innerHTML = "<h2></h2>";
+      head.firstChild.textContent = name + ", " + st.gr + " клас: готові набори"; box.appendChild(head);
+      x.sets.forEach(function (set) {
+        var m = ZG.parseMaterial(set.text);
+        var game = { v: 2, t: m.title, r: "student", ag: "m", cc: "UA", p: m.pairs, e: [], sb: x.sb };
+        var link = root + "?g=" + ZG.enc(game);
+        var el = document.createElement("div"); el.className = "panel";
+        el.innerHTML = "<h2></h2><p class='mute'>" + m.pairs.length + " карток</p><a class='btn wide'>Вчити і грати</a><a class='btn alt wide'>Шпаргалка</a>";
+        el.querySelector("h2").textContent = m.title;
+        var a = el.querySelectorAll("a"); a[0].href = link; a[1].href = link + "&sheet=1";
+        if (set.videos && set.videos.length) {
+          var p = document.createElement("p"); p.className = "mute";
+          p.appendChild(document.createTextNode("🎬 Відео до теми (YouTube, " + x.moreAuthor + "): "));
+          set.videos.forEach(function (v, i) { if (i) p.appendChild(document.createTextNode("; ")); p.appendChild(ext(document.createElement("a"), v[0], v[1])); });
+          el.appendChild(p);
+        }
+        box.appendChild(el);
+      });
+      if (x.more && x.more.length) {
+        var more = document.createElement("div"); more.className = "panel";
+        more.innerHTML = "<h2>Ще відео до предмета</h2><p class='mute'></p><ul></ul>";
+        more.querySelector("p").textContent = x.moreAuthor + ". Це її матеріали на YouTube, ми лише даємо посилання.";
+        var ul = more.querySelector("ul");
+        x.more.forEach(function (v) { var li = document.createElement("li"); li.appendChild(ext(document.createElement("a"), v[0], v[1])); ul.appendChild(li); });
+        box.appendChild(more);
+      }
+      var add0 = document.createElement("p"); add0.className = "mute"; add0.innerHTML = "Потрібна інша тема? <a href='#how'>Як додати свою</a>."; box.appendChild(add0);
+      add0.querySelector("a").onclick = function (e) { e.preventDefault(); var t = $("how"); if (t) t.scrollIntoView({ behavior: "smooth" }); };
+      box.appendChild(howPanel(name, true));
+    } else {
+      var no = document.createElement("div"); no.className = "panel";
+      no.innerHTML = "<h2></h2><p class='mute'>Для цього класу готових наборів поки немає. Зроби їх самостійно, це займе кілька хвилин.</p>";
+      no.firstChild.textContent = name + ", " + st.gr + " клас";
+      box.appendChild(no); box.appendChild(howPanel(name, false));
+    }
+  }
+  function howPanel(name, compact) {
+    var el = document.createElement("div"); el.className = "panel"; el.id = "how";
+    el.innerHTML = "<h2>Як додати свій набір</h2><ol>" +
+      "<li>Візьми тему з підручника, зошита або аркуша від учителя.</li>" +
+      "<li>У Зграї натисни «Зробити гру» → «З аркуша», сфотографуй сторінку (або обери знімок екрана).</li>" +
+      "<li>Зачекай 10–20 секунд: картки з'являться самі. Перевір їх за підручником і грай.</li></ol>" +
+      "<p class='mute'>Не виходить з фото? Там же є «📋 Копіювати запит»: з дозволу дорослих встав його у свій AI-чат разом із фото, а відповідь скопіюй у Зграю.</p>" +
+      "<p class='mute'>Маєш файл Word, Excel або текст? Обери «З файлу». PDF напряму поки не приймається, тому зроби знімок потрібної сторінки.</p>" +
+      "<a class='btn wide' href='../#create'>Додати свій матеріал</a>";
+    return el;
+  }
+  $("src").innerHTML = ZG.sourcesHTML();
+  draw();
 })();
 </script>
 <script>

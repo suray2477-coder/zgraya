@@ -1,6 +1,7 @@
 window.SHKOLA_SUBJECTS = [
  {
   "sb": "biology",
+  "gr": [7],
   "title": "Біологія, 7 клас",
   "sets": [
    {
@@ -31,6 +32,7 @@ window.SHKOLA_SUBJECTS = [
  },
  {
   "sb": "chemistry",
+  "gr": [7, 8],
   "title": "Хімія, 7–8 клас",
   "sets": [
    {
