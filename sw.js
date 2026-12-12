@@ -13,7 +13,7 @@ const SHELL = [
   "css/base.css", "css/student.css", "css/cards.css", "css/creator.css", "css/sound.css", "css/app.css", "css/sheet.css",
   "lib/lz-string.min.js", "lib/qrcode.min.js", "lib/jsqr.min.js",
   "js/core.js", "js/saynorm.js", "js/wiki.js", "js/pics.js", "js/i18n.js", "js/sound.js", "js/student.js", "js/cards.js", "js/samples.js", "js/creator.js", "js/teacher.js", "js/legal.js", "js/app.js", "js/stats.js", "js/sheet.js", "js/photo.js", "js/review.js", "js/contests.js", "js/feedback.js",
-  "shkola/index.html", "shkola/sets.js",
+  "shkola/index.html", "shkola/sets.js", "shkola/sets-nl.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-192.png", "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
   "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png",
 ];
