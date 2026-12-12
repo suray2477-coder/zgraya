@@ -81,7 +81,7 @@
   const KEY = "zg2:ct";
   function loadSrc(d, done) {
     if (!d.src || d.sets()) { done(); return; }
-    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212k";
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212l";
     sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
   }
 
