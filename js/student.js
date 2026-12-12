@@ -903,7 +903,12 @@
     return l === 0;
   }
   function options(it, v) {
-    const all = uniq(G.p.map((q) => (it.dir === 1 ? q[0] : splitAlts(q[1])[0] || q[1])));
+    const all0 = uniq(G.p.map((q) => (it.dir === 1 ? q[0] : splitAlts(q[1])[0] || q[1])));
+    /* добираючи хибні варіанти з відповідей інших карток, беремо схожі за типом і довжиною: число — до числа, слово — до слова (а не «4» і «кавоварка» поруч) */
+    const isNum = (x) => /^[\d\s.,:\/+\-×÷=%°]+$/.test(String(x).trim());
+    const a0 = v.alts[0] || "";
+    const same = all0.filter((c) => isNum(c) === isNum(a0));
+    const all = (same.length >= 3 ? same : all0).map((c) => [c, Math.abs(String(c).length - String(a0).length) + Math.random() * 4]).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
     const taken = new Set(v.alts.map(ZG.norm));
     const pick = [];
     /* свої хибні варіанти картки (з тієї ж теми, від AI) — у першу чергу; малечі — 2, іншим — 3 */
@@ -912,15 +917,15 @@
       const want = 3;
       ZG.shuf(own).forEach((c) => { const n = ZG.norm(c); if (pick.length < want && !taken.has(n)) { pick.push(c); taken.add(n); } });
       const fill = pre() ? 3 : 2; /* малечі — завжди 4 картинки: добираємо відповідями інших карток, але не альтернативами цієї */
-      ZG.shuf(all).forEach((c) => { if (pick.length < fill && !taken.has(ZG.norm(c))) { pick.push(c); taken.add(ZG.norm(c)); } });
+      all.forEach((c) => { if (pick.length < fill && !taken.has(ZG.norm(c))) { pick.push(c); taken.add(ZG.norm(c)); } });
       return ZG.shuf([v.alts[0]].concat(pick));
     }
     (P.conf[it.k] || []).forEach((c) => {
       if (pick.length >= 2) return;
       const n = ZG.norm(c);
-      if (!taken.has(n) && all.some((a) => ZG.norm(a) === n)) { pick.push(all.find((a) => ZG.norm(a) === n)); taken.add(n); }
+      if (!taken.has(n) && all0.some((a) => ZG.norm(a) === n)) { pick.push(all0.find((a) => ZG.norm(a) === n)); taken.add(n); }
     });
-    { const fill = pre() ? 3 : 2; ZG.shuf(all).forEach((c) => { if (pick.length < fill && !taken.has(ZG.norm(c))) { pick.push(c); taken.add(ZG.norm(c)); } }); }
+    { const fill = pre() ? 3 : 2; all.forEach((c) => { if (pick.length < fill && !taken.has(ZG.norm(c))) { pick.push(c); taken.add(ZG.norm(c)); } }); }
     return ZG.shuf([v.alts[0]].concat(pick));
   }
   /* поблажливе порівняння: без лапок і кінцевої крапки/знаків («Земля.» = «Земля», «Хто написав Кобзар» = «Хто написав «Кобзар»») */
