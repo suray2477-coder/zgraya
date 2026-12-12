@@ -210,7 +210,7 @@
     const g = ZG.gender(), pick = g === "f" ? f : m;
     return ZG.t.apply(null, [pick].concat(Array.prototype.slice.call(arguments, 3)));
   };
-  ZG.setLang = (l) => { if (!ZG.LANGS[l]) return; ZG.lang = l; try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); p.lang = l; localStorage.setItem("zg2:profile", JSON.stringify(p)); } catch (e) {} document.documentElement.lang = l === "custom" ? ZG.customPack().code || "" : l; };
+  ZG.setLang = (l) => { if (!ZG.LANGS[l]) return; ZG.lang = l; try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); p.lang = l; localStorage.setItem("zg2:profile", JSON.stringify(p)); } catch (e) {} document.documentElement.lang = l === "custom" ? ZG.customPack().code || "" : l; const mb = document.getElementById("zg-menubtn"); if (mb && mb.lastChild) { mb.lastChild.textContent = ZG.t("Меню"); mb.setAttribute("aria-label", ZG.t("Відкрити меню розділів")); } };
 
   /* ---------- кодування в посилання ---------- */
   ZG.enc = (obj) => LZString.compressToEncodedURIComponent(JSON.stringify(obj));
@@ -262,11 +262,22 @@
     ZG.store.set("zg2:langpack", pack);
     return pack;
   };
+  /* Сервер перекладу недоступний → мову все одно вмикаємо: поки англійською, словник підтягнеться пізніше (12.12.2026). */
+  ZG.i18nFallback = (code) => {
+    const old = ZG.customPack();
+    if (old && old.code === code && old.dict) return old;
+    const pack = { name: ZG.AUTO_LANGS[code] || code, code, v: "", dict: {} };
+    ZG.store.set("zg2:langpack", pack);
+    return pack;
+  };
   /* Тиха перевірка оновлень словника: раз на запуск, коли змінилася версія рядків. */
   setTimeout(() => {
     try {
       const pk = ZG.lang === "custom" ? ZG.customPack() : null;
-      if (pk && pk.code && navigator.onLine !== false && pk.v !== ZG.i18nHash(ZG.i18nStrings())) ZG.i18nFetch(pk.code, 2).catch(() => {});
+      if (pk && pk.code && navigator.onLine !== false && pk.v !== ZG.i18nHash(ZG.i18nStrings())) {
+        const was = Object.keys(pk.dict || {}).length;
+        ZG.i18nFetch(pk.code, 2).then((n) => { if (!was && Object.keys(n.dict).length && ZG.lang === "custom") location.reload(); }).catch(() => {});
+      }
     } catch (e) {}
   }, 4000);
   /* ---------- короткі посилання (?s=ID) ----------

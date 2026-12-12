@@ -170,5 +170,6 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 "Kangoeroe (Нідерланди)":["Kangoeroe (Netherlands)","Kangoeroe (Нидерланды)"],
 "Математика: groep 3–8 і середня школа, березень":["Maths: groep 3–8 and secondary school, March","Математика: groep 3–8 и средняя школа, март"],
 "Готові набори для Kangoeroe ще готуємо. Поки що зробіть гру із завдань минулих років: на сайті конкурсу є архів. Зграя не пов'язана з організаторами.":["Ready-made Kangoeroe sets are on the way. For now, make a game from past years' problems: the contest site has an archive. Zgraya isn't affiliated with the organisers.","Готовые наборы для Kangoeroe ещё готовим. Пока сделайте игру из заданий прошлых лет: на сайте конкурса есть архив. Зграя не связана с организаторами."],
-"Офіційний сайт Kangoeroe":["Official Kangoeroe site","Официальный сайт Kangoeroe"]
+"Офіційний сайт Kangoeroe":["Official Kangoeroe site","Официальный сайт Kangoeroe"],
+"Переклад ще готується. Поки інтерфейс англійською, мова підтягнеться автоматично.":["The translation is still being prepared. The interface is in English for now; your language will load automatically.","Перевод ещё готовится. Пока интерфейс на английском, язык подтянется автоматически."]
 };for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();

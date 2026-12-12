@@ -162,7 +162,7 @@
       const v = e.target.value; ZG.store.set("zg2:langwant", v); if (v && ZG.lang === "ru") ZG.setLang("en"); renderFoot(); gate(next);
       /* мову є в автоматичному перекладі → тихо завантажуємо словник і вмикаємо його (12.12.2026) */
       const code = v && ZG.autoLangByName ? ZG.autoLangByName(v) : "";
-      if (code) ZG.i18nFetch(code).then(() => { if (ZG.store.get("zg2:langwant", "") !== v) return; ZG.setLang("custom"); renderFoot(); gate(next); }).catch(() => {});
+      if (code) ZG.i18nFetch(code).then(() => { if (ZG.store.get("zg2:langwant", "") !== v) return; ZG.setLang("custom"); renderFoot(); gate(next); }).catch(() => { if (ZG.store.get("zg2:langwant", "") !== v) return; ZG.i18nFallback(code); ZG.setLang("custom"); renderFoot(); gate(next); });
     };
     const a = ZG.$("#cs-1"), b = ZG.$("#cs-2"), go = ZG.$("#cs-go");
     const upd = () => (go.disabled = !(a.checked && b.checked));
