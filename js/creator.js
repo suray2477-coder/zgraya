@@ -53,7 +53,8 @@
     if (s.until > ZG.now()) { txt = ZG.t("Pro"); cls = "on"; }
     else {
       const l = ZG.pro.trialLeft();
-      if (l > 0) { txt = ZG.t("Pro · пробний, {0} дн.", l); cls = "trial"; } else { txt = ZG.t("Безкоштовно"); cls = "free"; }
+      /* на вузькому екрані — коротко, щоб не тиснути лого й кнопку «Меню» */
+      if (l > 0) { txt = window.innerWidth < 430 ? ZG.t("Pro · {0} дн.", l) : ZG.t("Pro · пробний, {0} дн.", l); cls = "trial"; } else { txt = ZG.t("Безкоштовно"); cls = "free"; }
     }
     el.innerHTML = `<a class="zg-prochip ${cls}" href="#pro" id="zg-prochip">${E(txt)}</a>`;
     $("#zg-prochip").onclick = (e) => { e.preventDefault(); nav("pro"); };

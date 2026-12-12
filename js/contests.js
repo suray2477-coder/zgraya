@@ -60,6 +60,24 @@
     return g;
   }
 
+  /* Напрями: як у «Шкільній програмі» — спершу обираєш напрям, потім бачиш лише його набори. */
+  const DIRS = [
+    { id: "yatsyk", ico: "🇺🇦", name: "Конкурс Яцика", sub: "Українська мова, 3 клас", sets: () => SETS,
+      note: "Готові картки з поясненнями: {0}. Перевірте їх разом із дитиною.",
+      info: "Зграя не пов'язана з організаторами. Дати, класи й правила завжди перевіряйте в них.",
+      links: [["Умови II та III етапів", "https://docs.google.com/document/d/1s-tLbKtdtwAOGc-WL4KGjHTGVsFjpa4P/edit"]] },
+    { id: "bank", ico: "🏦", name: "Банк: РКО МСБ", sub: "Для працівників банку: 4 модулі й атестація", src: "js/contests-bank.js", sets: () => window.ZG_CT_BANK || null,
+      note: "Карток: {0}",
+      info: "Картки складено за публічними матеріалами банку. Сумнівні місця позначено. Тарифи й правила змінюються: перед атестацією звірте з чинною редакцією.",
+      links: [] },
+  ];
+  const KEY = "zg2:ct";
+  function loadSrc(d, done) {
+    if (!d.src || d.sets()) { done(); return; }
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212k";
+    sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
+  }
+
   function page() {
     ZG.setTheme("arena");
     const steps = [
@@ -71,42 +89,57 @@
       ["За тиждень — змішана гра", "Об'єднайте всі теми в одну гру й грайте на швидкість. За день до конкурсу повторіть лише помилки (блок «Сьогодні повторити» на головній)."],
       ["Перед конкурсом без нових тем", "Виспіться, повторіть улюблені картки й помилки. Результат тренування можна надіслати батькам кнопкою в кінці гри."]
     ];
-    const sets = SETS.map((s, i) => { const n = ZG.parseMaterial(s.text).pairs.length;
-      return `<div class="ct-set"><h3>${E(s.t)}</h3><p class="mute">${E(ZG.t("Готові картки з поясненнями: {0}. Перевірте їх разом із дитиною.", n))}</p>
-        <div class="row"><button class="btn" data-play="${i}">${E(ZG.t("Вчити і грати"))}</button><button class="btn alt" data-edit="${i}">${E(ZG.t("Відкрити в конструкторі"))}</button></div></div>`; }).join("");
+    const st = ZG.store.get(KEY, {});
     ZG.$("#app").innerHTML = `<div data-route="contests" class="ct-page">
       <div class="cr-top"><button class="btn ghost sm" id="ct-back">← ${E(ZG.t("Назад"))}</button></div>
       <section class="panel"><h2>🏆 ${E(ZG.t("Підготовка до конкурсів"))}</h2>
-        <p>${E(ZG.t("Як підготувати дитину до предметного конкурсу чи олімпіади: від матеріалу до фінального повторення."))}</p></section>
-      <section class="panel ct-media"><h2>${E(ZG.t("Відеоінструкція"))}</h2>
-        <button type="button" class="btn alt" id="ct-vbtn" aria-expanded="false">▶ ${E(ZG.t("Як відбувається гра"))} <span class="mute">· ${E(ZG.t("1,5 хв"))}</span></button>
-        <div id="ct-vbox" hidden><video controls playsinline preload="none" poster="media/marijka-flow.jpg" src="media/marijka-flow.mp4" data-vid="marijka-flow"></video></div></section>
-      <section class="panel"><h2>${E(ZG.t("Готові набори"))}</h2>${sets}</section>
-
-      <section class="panel"><h2>${E(ZG.t("Як підготуватися: 7 кроків"))}</h2><ol class="ct-steps">${steps.map((s) => `<li><b>${E(ZG.t(s[0]))}.</b> ${E(ZG.t(s[1]))}</li>`).join("")}</ol>
-        <div class="row"><button class="btn" id="ct-new">${E(ZG.t("Зробити свою гру"))}</button></div></section>
-      <section class="panel"><h2>${E(ZG.t("Де взяти матеріал"))}</h2>${ZG.sourcesHTML()}</section>
-      <section class="panel"><h2>${E(ZG.t("Офіційні умови конкурсу Яцика (Київ, 2026/27)"))}</h2>
-        <p class="mute">${E(ZG.t("Зграя не пов'язана з організаторами. Дати, класи й правила завжди перевіряйте в них."))}</p>
-        <p><a href="https://docs.google.com/document/d/1s-tLbKtdtwAOGc-WL4KGjHTGVsFjpa4P/edit" target="_blank" rel="noopener">${E(ZG.t("Умови II та III етапів"))}</a></p></section></div>`;
+        <p class="mute">${E(ZG.t("Обери напрям: покажемо готові набори карток."))}</p>
+        <h3>${E(ZG.t("Напрям"))}</h3>
+        <div class="chips" id="ct-dirs" role="group" aria-label="${E(ZG.t("Напрям"))}">${DIRS.map((d) =>
+          `<button type="button" class="chip${st.d === d.id ? " on" : ""}" data-dir="${d.id}" aria-pressed="${st.d === d.id}">${d.ico} ${E(ZG.t(d.name))}</button>`).join("")}</div></section>
+      <div id="ct-res"></div>
+      <details class="panel ct-more"><summary>${E(ZG.t("Як підготуватися: 7 кроків"))}</summary><ol class="ct-steps">${steps.map((s) => `<li><b>${E(ZG.t(s[0]))}.</b> ${E(ZG.t(s[1]))}</li>`).join("")}</ol>
+        <div class="row"><button class="btn" id="ct-new">${E(ZG.t("Зробити свою гру"))}</button></div></details>
+      <details class="panel ct-more ct-media" id="ct-vdet"><summary>${E(ZG.t("Відеоінструкція"))} <span class="mute">· ${E(ZG.t("1,5 хв"))}</span></summary>
+        <div id="ct-vbox"><video controls playsinline preload="none" poster="media/marijka-flow.jpg" src="media/marijka-flow.mp4" data-vid="marijka-flow"></video></div></details>
+      <details class="panel ct-more"><summary>${E(ZG.t("Де взяти матеріал"))}</summary>${ZG.sourcesHTML()}</details></div>`;
     ZG.$("#ct-back").onclick = () => ZG.leaveSection();
-    /* відео — лише по кнопці, невеликим плеєром, без автозапуску */
-    ZG.$("#ct-vbtn").onclick = () => {
-      const box = ZG.$("#ct-vbox"), open = box.hidden, v = box.querySelector("video"); box.hidden = !open;
-      ZG.$("#ct-vbtn").setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) { try { v.play(); } catch (e) {} box.scrollIntoView({ block: "nearest", behavior: "smooth" }); try { ZG.track && ZG.track("view", { route: "video:marijka-flow" }); } catch (e) {} }
+    /* відео — лише коли розгорнули блок */
+    const vd = ZG.$("#ct-vdet");
+    vd.addEventListener("toggle", () => {
+      const v = vd.querySelector("video");
+      if (vd.open) { try { v.play(); } catch (e) {} try { ZG.track && ZG.track("view", { route: "video:marijka-flow" }); } catch (e) {} }
       else { try { v.pause(); } catch (e) {} }
-    };
+    });
     ZG.$("#ct-new").onclick = () => ZG.creator.nav("create");
-    ZG.$$("[data-play]").forEach((b) => b.onclick = () => {
-      const s = SETS[+b.dataset.play], g = gameOf(s), raw = ZG.enc(g), id = ZG.hash(raw);
-      ZG.library.add(Object.assign({}, g, { id, raw }));
-      location.href = ZG.link({ g: raw });
+    const res = () => {
+      const box = ZG.$("#ct-res"), d = DIRS.find((x) => x.id === st.d);
+      if (!box) return;
+      if (!d) { box.innerHTML = `<section class="panel"><p class="mute">${E(ZG.t("Обери напрям, щоб побачити набори."))}</p></section>`; return; }
+      const list = d.sets();
+      if (!list) { box.innerHTML = `<section class="panel"><p class="mute">${E(ZG.t("Завантажую набори…"))}</p></section>`; loadSrc(d, res); return; }
+      box.innerHTML = `<section class="panel"><h2>${d.ico} ${E(ZG.t(d.name))}</h2><p class="mute">${E(ZG.t(d.sub))}</p>
+        ${list.map((s, i) => { const n = ZG.parseMaterial(s.text).pairs.length;
+          return `<div class="ct-set"><h3>${E(s.t)}</h3><p class="mute">${E(ZG.t(d.note, n))}</p>
+          <div class="row"><button class="btn" data-play="${i}">${E(ZG.t("Вчити і грати"))}</button><button class="btn alt" data-edit="${i}">${E(ZG.t("Відкрити в конструкторі"))}</button></div></div>`; }).join("")}
+        <p class="mute small">${E(ZG.t(d.info))}</p>
+        ${d.links.map((l) => `<p><a href="${E(l[1])}" target="_blank" rel="noopener">${E(ZG.t(l[0]))}</a></p>`).join("")}</section>`;
+      ZG.$$("[data-play]", box).forEach((b) => b.onclick = () => {
+        const s = list[+b.dataset.play], g = gameOf(s), raw = ZG.enc(g), id = ZG.hash(raw);
+        ZG.library.add(Object.assign({}, g, { id, raw }));
+        location.href = ZG.link({ g: raw });
+      });
+      ZG.$$("[data-edit]", box).forEach((b) => b.onclick = () => {
+        const s = list[+b.dataset.edit], cst = Object.assign({}, ZG.store.get("zg2:creator", {}), { text: s.text, t: ZG.parseMaterial(s.text).title || s.t, sb: s.sb, ag: s.ag });
+        delete cst.made; delete cst.vf; ZG.store.set("zg2:creator:v3", 1); ZG.store.set("zg2:creator", cst); ZG.creator.nav("create");
+      });
+    };
+    ZG.$$("[data-dir]").forEach((b) => b.onclick = () => {
+      st.d = b.dataset.dir; ZG.store.set(KEY, st);
+      ZG.$$("[data-dir]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
+      res(); ZG.$("#ct-res").scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
-    ZG.$$("[data-edit]").forEach((b) => b.onclick = () => {
-      const s = SETS[+b.dataset.edit], st = Object.assign({}, ZG.store.get("zg2:creator", {}), { text: s.text, t: ZG.parseMaterial(s.text).title || s.t, sb: s.sb, ag: s.ag });
-      delete st.made; delete st.vf; ZG.store.set("zg2:creator:v3", 1); ZG.store.set("zg2:creator", st); ZG.creator.nav("create");
-    });
+    res();
   }
   ZG.route("contests", page);
   window.addEventListener("hashchange", () => { if (location.hash === "#contests" && (!ZG.consent || ZG.consent.ok())) ZG.go("contests"); });
