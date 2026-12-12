@@ -841,6 +841,7 @@
       ...picList("uk"),
       "- Пояснення — одне коротке речення, яке гра прочитає після відповіді: «Пташка живе в гнізді на дереві.»",
       "- Хибні варіанти — 3 картинки того самого типу (теж житла, теж їжа, теж числа), які точно НЕПРАВИЛЬНІ саме для цієї картки. Не давай хибним те, що теж підходить (якщо собака може жити в будинку — будинок не можна давати хибним для собаки).",
+      o.fun ? "- ВЕСЕЛА ГРА: один із трьох хибних варіантів у кожній картці зроби кумедним, щоб дитина усміхнулась (наприклад, на «🐦 Де живе пташка?» хибним може бути 🍳 сковорідка). Він теж того самого типу і з теми картки, без страшного й образливого." : "",
       "- Кожна картинка в грі має одне значення: різні картки не можуть мати однакову відповідь (кіт і собака не можуть обидва відповідати 🏠).",
       "- Лише поширені емодзі, які є на всіх телефонах. НЕ використовуй нові: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
       "- Для решти (предмети, кольори, фігури) — поширені емодзі.",
@@ -895,6 +896,7 @@
       ...picList("en"),
       "- Explanation — one short sentence the game reads after the answer: “The bird lives in a nest in a tree.”",
       "- Wrong options — 3 pictures of the same kind (also homes, also food, also numbers) that are definitely WRONG for this card. Never use as wrong something that also fits.",
+      o.fun ? "- FUN GAME: in every card make one of the three wrong options funny, so the child smiles (for “🐦 Where does the bird live?” a wrong option could be a 🍳 frying pan). It is still the same kind of picture and on the card's topic, nothing scary or hurtful." : "",
       "- Each picture has one meaning in the game: different cards cannot have the same answer.",
       "- Only common emoji that exist on all phones. Do NOT use new ones: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
       "- For everything else (objects, colours, shapes) use common emoji.",
@@ -949,6 +951,7 @@
       ...picList("ru"),
       "- Пояснение — одно короткое предложение, которое игра прочитает после ответа: «Птичка живёт в гнезде на дереве.»",
       "- Неверные варианты — 3 картинки того же типа (тоже жилища, тоже еда, тоже числа), которые точно НЕПРАВИЛЬНЫ именно для этой карточки. Не давай неверным то, что тоже подходит.",
+      o.fun ? "- ВЕСЁЛАЯ ИГРА: один из трёх неверных вариантов в каждой карточке сделай забавным, чтобы ребёнок улыбнулся (например, на «🐦 Где живёт птичка?» неверной может быть 🍳 сковородка). Он тоже того же типа и по теме карточки, без страшного и обидного." : "",
       "- Каждая картинка в игре имеет одно значение: разные карточки не могут иметь одинаковый ответ.",
       "- Только распространённые эмодзи, которые есть на всех телефонах. НЕ используй новые: 🪹 🪺 🪷 🫎 🪿 🫏 🪼 🪻 🫚 🫛 🩷 🩵 🩶 🫧.",
       "- Для остального (предметы, цвета, фигуры) — распространённые эмодзи.",
@@ -1009,6 +1012,8 @@
       "",
       ZG.t("КРОК 4. ХИБНІ ВАРІАНТИ. Для кожної картки дай 3 правдоподібні неправильні відповіді з того самого предмета й теми, того самого типу й формату, що й правильна: числа — близькі за величиною й з тими ж одиницями, слова — та сама частина мови, формули — схожі. Вони мають бути неправильними для того, хто знає тему, але не абсурдними і не збігатися з правильною."),
       emo ? "- " + ZG.t("Для карток з емодзі хибні варіанти — теж емодзі.") : "",
+      o.fun ? "- " + ZG.t("ВЕСЕЛА ГРА: у кожній картці щонайменше один із трьох хибних варіантів зроби дотепним — таким, щоб гравець усміхнувся. Це виняток із правила «не абсурдні»: дотепний варіант очевидно неправильний для того, хто знає тему, але стосується саме теми й питання картки, а не випадкового жарту. Без образ, грубощів, страшного й дорослих жартів. Решта хибних — правдоподібні, як зазвичай.") : "",
+      o.fun ? "- " + ZG.t("Приклад дотепного варіанта: «Що буде з вороною, коли їй мине сім років? ; піде восьмий ; … ; помре | стане сорокою | піде шостий» — тут «стане сорокою» викликає посмішку і водночас перевіряє уважність.") : "",
       "",
       ZG.t("ІНОЗЕМНА МОВА. Якщо матеріал написано іншою мовою, ніж {0} (наприклад, англійською), роби двомовну гру:", (o.explLang || "").toLowerCase()),
       "- " + ZG.t("Після рядка «Предмет:» додай рядок «Мова: код» — код мови матеріалу (en, de, nl, pl, fr…)."),
@@ -1085,7 +1090,7 @@
     ].join("\n");
   }
 
-  const DEF = { role: "student", text: "", t: "", au: "", ag: "m", cc: "UA", ex: "", q: "", a: "", cs: null, th: "", ul: "", pc: "std", pd: "norm", pt: "short", tl: "" };
+  const DEF = { role: "student", text: "", t: "", au: "", ag: "m", cc: "UA", ex: "", q: "", a: "", cs: null, th: "", ul: "", pc: "std", pd: "norm", pt: "short", tl: "", fun: 0 };
   /** Колода «хімічна», якщо більшість відповідей схожі на символи/формули або є рівняння. */
   const looksChem = (r) => {
     if (r.eqs.length) return true;
@@ -1146,6 +1151,7 @@
           <div><label class="f" for="cr-ul">${E(ZG.t("Мова інтерфейсу для дитини"))}</label><select id="cr-ul">${ulOpts}</select></div>
         </div>
         <label class="cr-check"><input type="checkbox" id="cr-cs"><span><b>${E(ZG.t("Великі й малі літери важливі"))}</b><small class="mute">${E(ZG.t("Для хімії обов'язково: Co (кобальт) і CO (чадний газ) — різні речовини."))}</small></span></label>
+        <label class="cr-check"><input type="checkbox" id="cr-fun"><span><b>😄 ${E(ZG.t("Весела гра"))}</b><small class="mute">${E(ZG.t("AI додасть у кожну картку хоча б один дотепний варіант відповіді, щоб викликати посмішку. Тема картки не змінюється."))}</small></span></label>
         <p class="mute small cr-langnote">${E(ZG.t("Пояснення можна писати українською, навіть якщо питання іншою мовою: так дитина краще зрозуміє свою помилку."))}</p>
       </details>
 
@@ -1296,7 +1302,7 @@
       explLang: ZG.lang === "custom" ? ZG.customPack().name || ZG.LANGS.uk : ZG.LANGS[ZG.lang] || ZG.LANGS.uk,
       pc: st.pc, pd: st.pd, pt: st.pt, pi: piOf(st), material: st.src || "", kid: st.ag === "k",
       country: ZG.COUNTRIES[st.cc] && st.cc !== "XX" ? ZG.t(ZG.COUNTRIES[st.cc].name) : "", exam: st.ex || "", role: st.role !== "student" ? roleInfo(st.role).name : "",
-      subject: st.sb && !st.sbAuto ? ((ZG.subjectInfo(st.sb) || {}).name || "") : "", title: st.tAuto ? "" : (st.t || "").trim().slice(0, 60),
+      subject: st.sb && !st.sbAuto ? ((ZG.subjectInfo(st.sb) || {}).name || "") : "", title: st.tAuto ? "" : (st.t || "").trim().slice(0, 60), fun: !!st.fun,
     });
     const refreshPrompt = () => { $("#cr-prompt").value = makePrompt(); };
 
@@ -1357,6 +1363,8 @@
     bindField("#cr-cc", "cc", () => { fillEx(); fillTL(); refreshPrompt(); });
     bindField("#cr-tlang", "tl", refreshPrompt);
     $("#cr-cs").onchange = () => { st.cs = $("#cr-cs").checked ? 1 : 0; save(); };
+    $("#cr-fun").checked = !!st.fun;
+    $("#cr-fun").onchange = () => { st.fun = $("#cr-fun").checked ? 1 : 0; save(); refreshPrompt(); };
     ZG.$$(".cr-roles button").forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
     ZG.$$("[data-sw] button").forEach((b) => (b.onclick = () => {
       const k = b.parentNode.dataset.sw;
