@@ -158,7 +158,12 @@
       <label class="ck"><input type="checkbox" id="cs-2"> <span>${t.ck2}</span></label>
       <button class="btn wide" id="cs-go" disabled>${t.go}</button></div>`;
     ZG.$$("#cs-lang [data-l]").forEach((b) => (b.onclick = () => { ZG.store.set("zg2:langwant", ""); ZG.setLang(b.dataset.l); renderFoot(); gate(next); }));
-    ZG.$("#cs-more").onchange = (e) => { const v = e.target.value; ZG.store.set("zg2:langwant", v); if (v && ZG.lang === "ru") ZG.setLang("en"); renderFoot(); gate(next); };
+    ZG.$("#cs-more").onchange = (e) => {
+      const v = e.target.value; ZG.store.set("zg2:langwant", v); if (v && ZG.lang === "ru") ZG.setLang("en"); renderFoot(); gate(next);
+      /* мову є в автоматичному перекладі → тихо завантажуємо словник і вмикаємо його (12.12.2026) */
+      const code = v && ZG.autoLangByName ? ZG.autoLangByName(v) : "";
+      if (code) ZG.i18nFetch(code).then(() => { if (ZG.store.get("zg2:langwant", "") !== v) return; ZG.setLang("custom"); renderFoot(); gate(next); }).catch(() => {});
+    };
     const a = ZG.$("#cs-1"), b = ZG.$("#cs-2"), go = ZG.$("#cs-go");
     const upd = () => (go.disabled = !(a.checked && b.checked));
     a.onchange = upd; b.onchange = upd;
