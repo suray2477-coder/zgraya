@@ -227,9 +227,9 @@
      (DeepL, запасний — Gemini) і збережений у його базі. Словник лягає в той самий zg2:langpack, що й «Інша мова»:
      {name, code, v, dict}. Нова версія рядків (v) → пристрій тихо дозавантажує словник; сервер перекладає лише нові рядки.
      Список рядків для сервера — i18n/strings.json (tools/i18n-strings.mjs); v = ZG.i18nHash(ZG.i18nStrings()). */
-  ZG.AUTO_LANGS = { pl: "Polski", de: "Deutsch", cs: "Čeština", nl: "Nederlands", es: "Español", it: "Italiano", fr: "Français", pt: "Português",
-    ro: "Română", sk: "Slovenčina", hu: "Magyar", bg: "Български", lt: "Lietuvių", lv: "Latviešu", et: "Eesti", fi: "Suomi", sv: "Svenska",
-    da: "Dansk", nb: "Norsk", el: "Ελληνικά", tr: "Türkçe", ka: "ქართული", he: "עברית" };
+  /* 12.12.2026, рішення власника: перші мови — нідерландська, іспанська, португальська, німецька, французька (англійська вбудована).
+     Нову мову додавати і тут, і в I18N_ALLOW сервера. */
+  ZG.AUTO_LANGS = { nl: "Nederlands", es: "Español", pt: "Português", de: "Deutsch", fr: "Français" };
   ZG.autoLangByName = (n) => Object.keys(ZG.AUTO_LANGS).find((c) => ZG.AUTO_LANGS[c] === n) || "";
   ZG.i18nHash = (list) => {
     let h = 0x811c9dc5;
