@@ -31,7 +31,7 @@
   const age = () => ZG.profile.get().age || "";
   const little = () => age() === "k";
   /** Тема як на головній: обрана в профілі, інакше за віком. */
-  const myTheme = () => { const p = ZG.profile.get(), t = p.theme; return t && ZG.THEMES[t] && ZG.themeAllowed(t) ? t : p.age === "k" || p.age === "p" ? "kids" : "arena"; };
+  const myTheme = () => ZG.myTheme();
 
   /* ================= конфіг додатка ================= */
   const HEROES = ["🐺", "🦊", "🐱", "🐶", "🦄", "🐉", "🦖", "🐼", "🦁", "🐸", "🐙", "🦋", "🚀", "⚽", "🎮", "🌈", "⭐", "🏎️"];
@@ -873,7 +873,7 @@
   }
   function renderClassGames() {
     const cfg = getCfg();
-    ZG.setTheme("arena");
+    ZG.setTheme(cfg && cfg.theme && ZG.themeAllowed(cfg.theme) ? cfg.theme : myTheme());
     applyChrome();
     const all = libGames(), list = cfg ? cfg.games.map((id) => all.find((x) => x.id === id)).filter(Boolean) : [];
     $("#app").innerHTML = `<div class="zg-classgames" data-route="classgames">${teacherTabs("classgames")}
@@ -909,7 +909,7 @@
     if (!box || $("#ap-ttabs") || $("#ap-tbuild")) return;
     const cfg = getCfg();
     if (appMode() && cfg && cfg.type === "teacher") {
-      ZG.setTheme(cfg.theme && ZG.themeAllowed(cfg.theme) ? cfg.theme : "arena");
+      ZG.setTheme(cfg.theme && ZG.themeAllowed(cfg.theme) ? cfg.theme : myTheme());
       box.insertAdjacentHTML("afterbegin", teacherTabs("teacher"));
       bindTeacherTabs(box);
     } else {

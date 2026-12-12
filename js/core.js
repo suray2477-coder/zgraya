@@ -989,6 +989,8 @@
   ZG.TOP10 = ["arena", "blocks", "royale", "brawl", "racing", "pixel", "fantasy", "anime", "cyber", "field", "dos"];
   ZG.FREE_THEMES = ["arena", "blocks", "field", "dos", "space", "kids", "forest", "ocean", "dino", "candy"];
   ZG.themeAllowed = (t) => ZG.FREE_THEMES.includes(t) || (ZG.pro && ZG.pro.can("themes"));
+  /** Скін із «Про себе» — для всіх службових сторінок (конкурси, кабінет, умови тощо), 12.12. */
+  ZG.myTheme = () => { const p = ZG.profile.get(), t = p.theme; return t && ZG.THEMES[t] && ZG.themeAllowed(t) ? t : p.age === "k" || p.age === "p" ? "kids" : "arena"; };
   ZG.setTheme = (t) => { document.body.dataset.theme = ZG.THEMES[t] ? t : "arena"; };
   /** Обраний гравцем стиль (профіль) > стиль гри > за віком. */
   ZG.themeFor = (game) => { const mine = ZG.profile.get().theme; if (mine && ZG.THEMES[mine] && ZG.themeAllowed(mine)) return mine; return (game && game.th) || (game && game.ag === "k" ? "forest" : game && game.ag === "p" ? "kids" : "arena"); };
