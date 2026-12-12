@@ -146,7 +146,7 @@
     ZG.setTheme("arena");
     const t = T();
     ZG.$("#app").innerHTML = `<div class="panel consent">
-      <div class="seg" id="cs-lang" style="margin-bottom:12px">${["uk", "en", "ru"].map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l}">${ZG.LANGS[l]}</button>`).join("")}</div>
+      <div class="seg" id="cs-lang" style="margin-bottom:12px">${["uk", "en"].map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l}">${ZG.LANGS[l]}</button>`).join("")}</div>
       <div class="cs-hero"><h2>${t.welcome}</h2><p class="cs-sub">${t.intro}</p></div>
       <ul class="cs-pts">${t.pts.map((x, i) => `<li><span aria-hidden="true">${["📸", "⚡", "🔒"][i]}</span><p>${x}</p></li>`).join("")}</ul>
       <label class="ck"><input type="checkbox" id="cs-1"> <span>${t.ck1a} <a href="#legal" class="cs-l">${t.ck1b}</a> ${t.ck1c} <a href="#legal" class="cs-l">${t.ck1d}</a> ${t.ck1e}</span></label>

@@ -207,10 +207,13 @@
     return o;
   }
 
+  const LANG_CHOICES = ["Español", "Italiano", "Nederlands", "Português", "Deutsch", "Polski", "Français", "Русский"];
   function renderLangPanel(box) {
     const pack = ZG.customPack();
     box.innerHTML = `<div class="lang-custom">
       <p class="mute small">${E(ZG.t("Немає твоєї мови? Будь-який AI-чат перекладе інтерфейс за хвилину."))}</p>
+      <p class="mute small">${E(ZG.t("Інтерфейс сайту ми самі не перекладаємо: оберіть мову — і AI-чат зробить переклад."))}</p>
+      <div class="seg lc-chips" role="group" aria-label="${E(ZG.t("Назва мови"))}">${LANG_CHOICES.map((n) => `<button type="button" data-n="${E(n)}">${E(n)}</button>`).join("")}</div>
       <label class="f" for="lc-name">${E(ZG.t("Назва мови"))}</label>
       <input id="lc-name" maxlength="30" value="${E(pack.name || "")}" placeholder="${E(ZG.t("Напр.: Nederlands, Polski, Deutsch"))}">
       <ol class="lc-steps">
@@ -224,6 +227,7 @@
       ${pack.name && Object.keys(pack.dict || {}).length ? `<button class="btn ghost sm" id="lc-use">${E(ZG.t("Увімкнути збережений: {0}", pack.name))}</button>` : ""}</div>
       <p class="lc-err bad small" id="lc-err" role="alert"></p></div>`;
     const err = (t) => { $("#lc-err").textContent = t; if (t) ZG.haptic("error"); };
+    ZG.$$(".lc-chips button").forEach((b) => (b.onclick = () => { $("#lc-name").value = b.dataset.n; ZG.$$(".lc-chips button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); err(""); }));
     $("#lc-copy").onclick = () => {
       const name = $("#lc-name").value.trim();
       if (!name) { err(ZG.t("Спершу напиши назву мови.")); $("#lc-name").focus(); return; }
@@ -411,7 +415,7 @@
         <span class="pf-chev" aria-hidden="true">${E(ZG.t("Змінити"))} ›</span></button></section>`;
     }
     const seg = (name, items, cur) => `<div class="seg pf-seg pf-${name}" role="group" data-pf="${name}">${items.map(([k, label]) => `<button type="button" data-v="${E(k)}" aria-pressed="${k === cur}">${E(label)}</button>`).join("")}</div>`;
-    const langs = ["uk", "en", "ru", "custom"].map((l) => [l, langLabel(l)]);
+    const langs = ["uk", "en", "custom"].map((l) => [l, langLabel(l)]);
     const ages = Object.keys(ZG.AGES).map((k) => [k, k === "a" ? "18+" : ZG.AGES[k].replace(/[^0-9–]/g, "")]);
     const roles = ROLE_KEYS.map((k) => [k, roleName(k)]);
     const genders = [["m", ZG.t("Хлопець")], ["f", ZG.t("Дівчина")]], g0 = ZG.gender();
@@ -721,7 +725,7 @@
   function renderExtra() { const s = $("#h-extra"); if (!s) return; s.outerHTML = extraHTML(); bindExtra(); }
 
   /* ---------- відео «Як це працює» (список легко доповнювати: файли в media/) ---------- */
-  ZG.VIDEOS = ZG.VIDEOS || [{ id: "instrukciya-1", src: "media/instrukciya-1.mp4", poster: "media/instrukciya-1.jpg", t: "Як зробити гру й вчитися граючи · 1,5 хв" }];
+  ZG.VIDEOS = ZG.VIDEOS || [{ id: "instrukciya-2", src: "media/instrukciya-2.mp4", poster: "media/instrukciya-2.jpg", t: "Як зробити гру й вчитися граючи · 1,8 хв" }];
   function videoHTML() {
     if (!ZG.VIDEOS.length) return "";
     /* сховане відео не зникає назовсім: лишається рядок, щоб відкрити знову */
@@ -1111,13 +1115,13 @@
     /* після створення гри (і один раз після оновлення) поле «Матеріал», назва, підписи колонок і тип роботи
        знову порожні — щоб у нову гру не потрапили тексти з попередньої чи з прикладу */
     if (st.made || !ZG.store.get("zg2:creator:v3", 0)) { st.text = ""; st.t = ""; st.q = ""; st.a = ""; st.ex = ""; delete st.made; ZG.store.set("zg2:creator:v3", 1); }
-    if (["uk", "en", "ru"].indexOf(st.ul) < 0) st.ul = ["uk", "en", "ru"].indexOf(ZG.lang) >= 0 ? ZG.lang : "uk";
+    if (["uk", "en"].indexOf(st.ul) < 0) st.ul = ["uk", "en"].indexOf(ZG.lang) >= 0 ? ZG.lang : "uk";
     const save = () => ZG.store.set("zg2:creator", st);
 
     const roleBtns = ROLE_KEYS.map((k) => `<button type="button" data-role="${k}" aria-pressed="${st.role === k}">${E(roleInfo(k).name)}</button>`).join("");
     const ageOpts = Object.keys(ZG.AGES).map((k) => `<option value="${k}">${E(ZG.t(ZG.AGES[k]))}</option>`).join("");
     const ccOpts = Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}">${E(ZG.t(ZG.COUNTRIES[k].name))}</option>`).join("");
-    const ulOpts = ["uk", "en", "ru"].map((l) => `<option value="${l}">${E(ZG.LANGS[l])}</option>`).join("");
+    const ulOpts = ["uk", "en"].map((l) => `<option value="${l}">${E(ZG.LANGS[l])}</option>`).join("");
     const L = swLabels();
     const sw = (key, vals, title) => `<div class="sw-row"><span class="sw-l">${E(title)}</span><div class="seg cr-sw" role="group" aria-label="${E(title)}" data-sw="${key}">${vals.map((v, i) =>
       `<button type="button" data-v="${v}" aria-pressed="${(key === "pi" ? piOf(st) : st[key]) === v}">${E(L[key][i][0])}${L[key][i][1] ? `<small>${E(L[key][i][1])}</small>` : ""}</button>`).join("")}</div></div>`;

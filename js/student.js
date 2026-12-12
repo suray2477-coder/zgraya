@@ -527,7 +527,7 @@
       const l = lvl(k), rw = ZG.mastery.isRunaway(st(k));
       return `<i class="s-cell l${l}${rw ? " rw" : ""}" title="${E(ZG.plain(BY[k][0]))} · ${E(L[l])}"></i>`;
     }).join("");
-    const langs = ["uk", "en", "ru"].concat(ZG.customPack().name ? ["custom"] : []);
+    const langs = ["uk", "en"].concat(ZG.customPack().name ? ["custom"] : []);
     const modes = modeList(s);
     const tiles = modes.map((m) => {
       const locked = m.pro && !ZG.pro.can(m.pro);

@@ -14,7 +14,8 @@
   ZG.DAY = 864e5;
   const SUBS = "₀₁₂₃₄₅₆₇₈₉";
   const unsub = (s) => String(s).replace(/[₀-₉]/g, (c) => String(SUBS.indexOf(c)));
-  ZG.norm = (s) => unsub(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  /* «№ 162» = «162», «1 000» = «1000» (пробіл, нерозривний і вузький пробіли між групами цифр) */
+  ZG.norm = (s) => unsub(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/№/g, " ").replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, "$1").replace(/\s+/g, " ").trim();
   ZG.tight = (s) => unsub(s).replace(/\s+/g, "");
   ZG.isChem = (s) => /^(\d*\s*)?([A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*)+$/.test(String(s).trim());
   ZG.isFormula = (s) => ZG.isChem(s) && /\d/.test(s);
@@ -68,10 +69,10 @@
 
   /* ---------- мова інтерфейсу ----------
      Ключ перекладу = український текст. ZG.t("Рівняння {0} з {1}", 3, 5).
-     Мови: uk (базова), en, ru + «індивідуальна» (custom): користувач вставляє власний переклад (JSON {"укр. текст":"переклад"}).
+     Мови інтерфейсу: uk (базова), en + «Інша мова» (custom: ES, IT, NL, PT, DE, PL, FR, RU — лише через переклад користувача/AI, без нашого власного перекладу): користувач вставляє власний переклад (JSON {"укр. текст":"переклад"}).
      Словники: ZG.I18N.en / ZG.I18N.ru заповнює js/i18n.js. Вибір: ?lang=, профіль, мова гри (game.ul), інакше uk. */
   ZG.I18N = ZG.I18N || { en: {}, ru: {} };
-  ZG.LANGS = { uk: "Українська", en: "English", ru: "Русский", custom: "Інша мова" };
+  ZG.LANGS = { uk: "Українська", en: "English", custom: "Інша мова" };
   ZG.lang = (function () {
     const q = new URLSearchParams(location.search).get("lang");
     const saved = (function () { try { return JSON.parse(localStorage.getItem("zg2:profile") || "{}").lang; } catch (e) { return ""; } })();
@@ -505,7 +506,7 @@
     s.split("|").forEach((seg) => { const k = seg.split(TR_SEP); o.push(k[0].trim()); t.push(k.slice(1).join(" // ").trim()); });
     return [o.join(" | "), t.some(Boolean) ? t.join(" | ") : ""];
   };
-  const LANG_NAMES = { en: "en|англ|english|engels|englisch", uk: "uk|укр|ukrain|oekra", ru: "ru|рос|russ", nl: "nl|нідерл|голланд|dutch|nederl", de: "de|нім|german|deutsch|duits",
+  const LANG_NAMES = { en: "en|англ|english|engels|englisch", uk: "uk|укр|ukrain|oekra", ru: "ru|рос|russ", pt: "pt|порт|portug", nl: "nl|нідерл|голланд|dutch|nederl", de: "de|нім|german|deutsch|duits",
     pl: "pl|поль|polish|polski|pools", cs: "cs|cz|чес|czech|čeština", fr: "fr|франц|french|français|frans", es: "es|іспан|spanish|español", it: "it|італ|italian|italiano" };
   /** «en», «English», «англійська» → код мови завдання. */
   ZG.langCode = (x) => {
@@ -517,7 +518,7 @@
   /* ---------- рівні двомовної гри: Початківець / Середній / Ейнштейн ----------
      Початківець: оригінал + переклад, голос: основна мова → мова завдання. Середній: оригінал + переклад, голос основною мовою.
      Ейнштейн: лише оригінал, голос мовою завдання. Інтерфейс завжди основною мовою (ТЗ claude/tz-bilingual-levels.md). */
-  const VOICE_CODE = { en: "en-US", uk: "uk-UA", ru: "ru-RU", nl: "nl-NL", de: "de-DE", pl: "pl-PL", cs: "cs-CZ", fr: "fr-FR", es: "es-ES", it: "it-IT" };
+  const VOICE_CODE = { en: "en-US", uk: "uk-UA", ru: "ru-RU", pt: "pt-PT", nl: "nl-NL", de: "de-DE", pl: "pl-PL", cs: "cs-CZ", fr: "fr-FR", es: "es-ES", it: "it-IT" };
   ZG.bil = {
     LV: ["b", "m", "e"],
     /** Гра має переклади? */
@@ -595,6 +596,8 @@
       /* «;» і табуляція — головні роздільники; тире ділить рядок лише тоді, коли їх немає
          (інакше «Іменник — це частина мови ; іменник ; …» ламався, а тире зникали з пояснень) */
       const parts0 = (/[\t;]/.test(line) ? line.split(/\t|;/) : line.split(/\s[—–-]\s/)).map((x) => x.trim());
+      /* порядок «питання ; відповідь ; хибні1 | хибні2 | хибні3 ; пояснення» теж приймаємо: хибні переносимо в кінець */
+      if (parts0.length >= 4 && /\|/.test(parts0[2]) && !/\|/.test(parts0[parts0.length - 1])) { const dd = parts0.splice(2, 1)[0]; parts0.push(dd); }
       /* двомовні поля: оригінал лишається в parts, переклад — у tr (за тим самим номером поля) */
       const tr = []; const parts = parts0.map((x, k) => { const b = biSplit(x); tr[k] = b[1]; return b[0]; });
       if (parts.length >= 2 && parts[0] && parts[1]) {
