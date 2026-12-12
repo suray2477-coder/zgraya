@@ -163,3 +163,12 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 "Перекладаю… Перший раз це може зайняти до хвилини.":["Translating… The first time can take up to a minute.","Перевожу… В первый раз это может занять до минуты."],
 "Не вдалося перекласти зараз. Спробуй пізніше або скористайся власним перекладом нижче.":["Couldn't translate right now. Try later or use your own translation below.","Не удалось перевести сейчас. Попробуй позже или воспользуйся собственным переводом ниже."]
 };for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
+/* 12.12: країна навчання, Kangoeroe */
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
+"Країна навчання":["Country of study","Страна обучения"],
+"Також навчаюсь в українській школі":["I also study at a Ukrainian school","Также учусь в украинской школе"],
+"Kangoeroe (Нідерланди)":["Kangoeroe (Netherlands)","Kangoeroe (Нидерланды)"],
+"Математика: groep 3–8 і середня школа, березень":["Maths: groep 3–8 and secondary school, March","Математика: groep 3–8 и средняя школа, март"],
+"Готові набори для Kangoeroe ще готуємо. Поки що зробіть гру із завдань минулих років: на сайті конкурсу є архів. Зграя не пов'язана з організаторами.":["Ready-made Kangoeroe sets are on the way. For now, make a game from past years' problems: the contest site has an archive. Zgraya isn't affiliated with the organisers.","Готовые наборы для Kangoeroe ещё готовим. Пока сделайте игру из заданий прошлых лет: на сайте конкурса есть архив. Зграя не связана с организаторами."],
+"Офіційний сайт Kangoeroe":["Official Kangoeroe site","Официальный сайт Kangoeroe"]
+};for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();

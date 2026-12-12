@@ -47,7 +47,9 @@
 (function () {
   var KEY = "zg2:shk", root = new URL("../", location.href).pathname;
   var subs = ZG.SUBJECTS.filter(function (s) { return s[0] !== "other"; });
-  var ready = {}; window.SHKOLA_SUBJECTS.forEach(function (x) { ready[x.sb] = x; });
+  /* 12.12.2026: каталог за країною навчання. Набір без cc — український. Інша країна без наборів → «готуємо» + як зробити свій. */
+  var cs = ZG.studyCountries ? ZG.studyCountries() : ["UA"];
+  var ready = {}; window.SHKOLA_SUBJECTS.forEach(function (x) { if ((x.cc || "UA") === "UA") ready[x.sb] = x; });
   var st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
   function ext(a, t, u) { a.textContent = t; a.href = u; a.target = "_blank"; a.rel = "noopener"; return a; }
@@ -120,6 +122,23 @@
     return el;
   }
   $("src").innerHTML = ZG.sourcesHTML();
+  /* Країна навчання не Україна: спершу пояснення про програму цієї країни; український каталог — нижче, якщо дитина вчиться і в українській школі. */
+  if (cs[0] !== "UA") {
+    var c = ZG.COUNTRIES[cs[0]] || ZG.COUNTRIES.XX, nl = cs[0] === "NL";
+    var top = document.createElement("div"); top.className = "panel"; top.id = "cc-note";
+    top.innerHTML = "<h2></h2><p></p><p class='mute'></p><a class='btn wide' href='../#create'>Зробити гру зі свого матеріалу</a>";
+    top.querySelector("h2").textContent = "Програма: " + c.name;
+    top.querySelector("p").textContent = nl
+      ? "Готові набори за програмою Нідерландів (basisschool groep 1–8, voortgezet onderwijs vmbo / havo / vwo) ми вже готуємо. Поки що зробіть гру з підручника чи аркуша: сфотографуйте сторінку — картки з'являться за 10–20 секунд."
+      : "Готових наборів для цієї країни поки немає. Зробіть гру з підручника чи аркуша: сфотографуйте сторінку — картки з'являться за 10–20 секунд.";
+    top.querySelector("p.mute").textContent = cs.indexOf("UA") >= 0
+      ? "Нижче — програма української школи (ви позначили, що дитина навчається і в ній)."
+      : "Дитина навчається і в українській школі? Позначте це в профілі («Про себе» → «Країна навчання»), і тут з'явиться українська програма.";
+    var main = document.querySelector("main") || document.body, first = document.getElementById("sb");
+    var anchor = first ? first.closest(".panel") || first : null;
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(top, anchor); else main.insertBefore(top, main.firstChild);
+    if (cs.indexOf("UA") < 0 && anchor) { anchor.style.display = "none"; $("res").style.display = "none"; }
+  }
   draw();
 })();
 </script>

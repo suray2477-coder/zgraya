@@ -858,6 +858,20 @@
     get: () => ZG.store.get("zg2:profile", { nick: "", age: "", role: "student" }),
     set: (p) => ZG.store.set("zg2:profile", Object.assign(ZG.profile.get(), p)),
   };
+  /* Країна навчання (12.12.2026): профіль cc (ключ ZG.COUNTRIES) + ua — «також навчаюсь в українській школі».
+     Немає вибору → за мовою інтерфейсу (uk → UA, Nederlands → NL…), інакше «Інша». Від неї залежать каталоги програм і конкурсів
+     та країна школи нової гри. Перша країна з власними програмами після України — Нідерланди (рішення власника 12.12). */
+  ZG.studyCountry = () => {
+    const p = ZG.profile.get();
+    if (p.cc && ZG.COUNTRIES[p.cc]) return p.cc;
+    const l = ZG.lang === "custom" ? ZG.customPack().code || "" : ZG.lang;
+    return { uk: "UA", ru: "UA", nl: "NL", de: "DE", pl: "PL", cs: "CZ" }[l] || (l === "en" ? "XX" : "UA");
+  };
+  /** Каталоги яких країн показувати: країна навчання + Україна, якщо дитина навчається і в українській школі. */
+  ZG.studyCountries = () => {
+    const c = ZG.studyCountry(), p = ZG.profile.get();
+    return c === "UA" ? ["UA"] : p.ua ? [c, "UA"] : [c];
+  };
   ZG.NICK_A = ["Швидкий", "Тихий", "Сміливий", "Хитрий", "Нічний", "Залізний", "Блискучий", "Крижаний", "Вогняний", "Зоряний"];
   ZG.NICK_B = ["Вовк", "Лис", "Сокіл", "Рись", "Ведмідь", "Борсук", "Орел", "Їжак", "Кіт", "Дракон"];
   ZG.randomNick = () => ZG.NICK_A[Math.floor(Math.random() * 10)] + ZG.NICK_B[Math.floor(Math.random() * 10)] + "-" + (10 + Math.floor(Math.random() * 90));

@@ -449,6 +449,9 @@
       <div class="pf-h"><h2>${E(pr.setup ? ZG.t("Про себе") : ZG.t("Привіт! Розкажи про себе"))}</h2>${pr.setup ? "" : `<p class="mute small">${E(ZG.t("Це займе 10 секунд. Можна змінити будь-коли."))}</p>`}</div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Мова"))}</span>${seg("lang", langs, ui.custom ? "custom" : ZG.lang)}</div>
       <div id="h-langc"></div>
+      <div class="pf-row pf-cc"><label class="pf-l" for="pf-cc">${E(ZG.t("Країна навчання"))}</label>
+        <select id="pf-cc">${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ZG.studyCountry() ? " selected" : ""}>${E(ZG.t(ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
+      <label class="ck pf-ua"${ZG.studyCountry() === "UA" ? ' style="display:none"' : ""}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Вік"))}</span>${seg("age", ages, pr.age)}</div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Я"))}</span>${seg("role", roles, role)}</div>
       <div class="pf-blk"><div class="pf-lh"><span class="pf-l">${E(ZG.t("Звертання"))}</span><button type="button" class="pf-link pf-gnone" id="pf-gnone" aria-pressed="${!g0}">${E(ZG.t("Не вказувати"))}</button></div>${seg("gender", genders, g0)}</div>
@@ -495,6 +498,13 @@
     const nk = $("#pf-nick");
     nk.oninput = () => ZG.profile.set({ nick: ZG.cleanNick(nk.value) });
     nk.onchange = () => { const c = ZG.cleanNick(nk.value); if (c !== nk.value) { nk.value = c; ZG.toast(ZG.t("Нік без телефонів, посилань і @")); } ZG.profile.set({ nick: c }); };
+    $("#pf-cc").onchange = () => {
+      const cc = ZG.COUNTRIES[$("#pf-cc").value] ? $("#pf-cc").value : "UA";
+      ZG.profile.set({ cc });
+      ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { cc }));
+      const ua = ZG.$(".pf-ua"); if (ua) ua.style.display = cc === "UA" ? "none" : "";
+    };
+    $("#pf-ua").onchange = () => ZG.profile.set({ ua: $("#pf-ua").checked });
     $("#pf-gnone").onclick = () => { ZG.profile.set({ gender: "" }); ZG.$$("[data-pf=gender] button").forEach((x) => x.setAttribute("aria-pressed", "false")); $("#pf-gnone").setAttribute("aria-pressed", "true"); renderLib(); };
     $("#pf-rnd").onclick = () => { const n = ZG.randomNick(); nk.value = n; ZG.profile.set({ nick: n }); };
     $("#pf-style").onclick = () => { ui.themeOpen = !ui.themeOpen; renderProfile(); };
@@ -1132,9 +1142,9 @@
     /* вік гравців: учень грає сам — його вік; батьки й вчителі роблять гру для дітей — не «Дорослі» */
     const roleNow = validRole(pr.role);
     const agDef = roleNow === "student" ? (ZG.AGES[pr.age] ? pr.age : DEF.ag) : roleNow === "parent" ? (ZG.AGES[pr.age] && pr.age !== "a" ? pr.age : "p") : "m";
-    const st = Object.assign({}, DEF, { role: roleNow, ag: agDef }, ZG.store.get("zg2:creator", {}));
+    const st = Object.assign({}, DEF, { role: roleNow, ag: agDef, cc: ZG.studyCountry() }, ZG.store.get("zg2:creator", {}));
     if (ROLE_KEYS.indexOf(st.role) < 0) st.role = "student";
-    if (!ZG.COUNTRIES[st.cc]) st.cc = "UA";
+    if (!ZG.COUNTRIES[st.cc]) st.cc = ZG.studyCountry();
     if (!ZG.AGES[st.ag]) st.ag = "m";
     if (PC.indexOf(st.pc) < 0) st.pc = DEF.pc;
     if (PD.indexOf(st.pd) < 0) st.pd = DEF.pd;
