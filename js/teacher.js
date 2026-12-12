@@ -193,7 +193,7 @@
   let sortKey = "ts", sortDir = -1, filter = null;
 
   ZG.route("teacher", () => {
-    ZG.setTheme("arena");
+    ZG.setTheme(ZG.myTheme());
     if (ZG.creator && ZG.creator.proChip) ZG.creator.proChip();
     const d = load();
     const games = {};

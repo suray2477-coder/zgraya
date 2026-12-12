@@ -540,7 +540,7 @@
     const app = ZG.$("#app");
     const card = ZG.dec(ZG.params.get("card"));
     if (!card || card.v !== 1) {
-      ZG.setTheme("arena");
+      ZG.setTheme(ZG.myTheme());
       app.innerHTML = `<div class="panel" data-route="card"><h2>${E(T("Посилання пошкоджене"))}</h2><p class="mute">${E(T("Попроси надіслати його ще раз."))}</p><a class="btn" href="./">${E(T("На головну"))}</a></div>`;
       return;
     }
@@ -650,7 +650,7 @@
   }
   function proPage() {
     const app = ZG.$("#app"), reg = guessRegion(), F = ZG.PLANS.family, Tp = ZG.PLANS.teacher, st = proStatus();
-    if (!document.body.dataset.theme || !ZG.THEMES[document.body.dataset.theme]) ZG.setTheme("arena");
+    if (!document.body.dataset.theme || !ZG.THEMES[document.body.dataset.theme]) ZG.setTheme(ZG.myTheme());
     const cf = codeForm(() => proPage());
     const yes = `<span class="zc-y" aria-label="${E(T("так"))}">✓</span>`, no = `<span class="zc-n" aria-label="${E(T("ні"))}">—</span>`;
     const rows = [

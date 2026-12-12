@@ -127,7 +127,7 @@
   const list = (items) => "<ol>" + items.filter((x) => x[2] !== "srv" || ZG.API).map(([h, b]) => `<li><b>${ZG.esc(h)}.</b> ${ZG.esc(b)}</li>`).join("") + "</ol>";
 
   ZG.route("legal", () => {
-    ZG.setTheme("arena");
+    ZG.setTheme(ZG.myTheme());
     const t = T(), c = ZG.consent.get();
     ZG.$("#app").innerHTML = `<div class="cr-top"><button class="btn ghost sm" id="lg-back">← ${ZG.esc(ZG.t("Назад"))}</button></div><div class="panel legal"><h2>${t.termsH}</h2><p class="mute">${t.ver} ${VERSION.split("-").reverse().join(".")}</p>${list(t.terms)}</div>
       <div class="panel legal"><h2>${t.privH}</h2><p class="mute">${t.ver} ${VERSION.split("-").reverse().join(".")}</p>${list(t.priv)}
@@ -145,7 +145,7 @@
   });
 
   function gate(next) {
-    ZG.setTheme("arena");
+    ZG.setTheme(ZG.myTheme());
     const want = ZG.store.get("zg2:langwant", ""), gx = GATE_X[want] || null, t = gx ? Object.assign({}, T(), gx) : T();
     ZG.$("#app").innerHTML = `<div class="panel consent">
       <div class="seg" id="cs-lang" style="margin-bottom:8px">${["uk", "en"].map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l && !gx}">${ZG.LANGS[l]}</button>`).join("")}</div>

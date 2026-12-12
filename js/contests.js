@@ -81,12 +81,12 @@
   const KEY = "zg2:ct";
   function loadSrc(d, done) {
     if (!d.src || d.sets()) { done(); return; }
-    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212n";
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212o";
     sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
   }
 
   function page() {
-    ZG.setTheme("arena");
+    ZG.setTheme(ZG.myTheme());
     const steps = [
       ["Дізнайтеся формат", "На сайті організатора перевірте класи, етапи, дати й тип завдань: тест чи відкриті відповіді, на швидкість чи без обмеження часу. Зграя вчить знань, а формат треба знати наперед."],
       ["Зберіть матеріал", "Найкраща основа — завдання минулих років цього конкурсу. Сфотографуйте сторінки (розділ «Фото» розпізнає текст) або вставте текст. Додайте розділи підручника з теми конкурсу."],
