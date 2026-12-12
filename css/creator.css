@@ -323,3 +323,24 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .wk-doubt{border:1px solid var(--warn,#f5a524);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;overflow-wrap:anywhere}
 .wk-lic{margin-top:8px}.wk-st{margin:0}
 a.role-btn{text-decoration:none;color:var(--ink)}
+
+/* Про себе: згорнуто в одну смужку; у відкритому вигляді компактніше під екран телефона (12.12) */
+.prof.strip{padding:0;margin-top:8px;margin-bottom:8px}
+.pf-strip{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 14px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:inherit}
+.pf-strip .pf-ava{width:34px;height:34px;font-size:16px}
+.pf-strip .pf-sum{flex-direction:row;align-items:baseline;gap:8px;overflow:hidden;white-space:nowrap}
+.pf-strip .pf-sum b{font-size:16px;flex:none}.pf-strip .pf-sum small{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.pf-chev{flex:none;font:600 14px var(--body);color:var(--accent2)}
+@media(max-width:520px){
+  .prof:not(.mini){padding:12px}
+  .prof .pf-row{grid-template-columns:54px 1fr;gap:6px 8px;margin:6px 0}.prof .pf-blk{margin:6px 0}.prof .pf-l{font-size:13px}
+  .prof .pf-h p{display:none}.prof .pf-h h2{font-size:20px;margin:0 0 2px}
+  .pf-seg button{padding:6px 2px;font-size:14px}
+  .pf-seg button{min-height:44px;font-size:15px}
+  .pf-names{gap:0}.pf-note{display:none}.pf-names div:focus-within .pf-note{display:block}
+  .pf-names label.f{margin-top:4px}
+  .pf-sound .pf-l{display:none}
+  .pf-done{position:sticky;bottom:8px;z-index:3;margin-top:8px;box-shadow:0 -6px 14px rgba(0,0,0,.18),0 4px 0 rgba(0,0,0,.25)}
+}
+.cr-filebtn{display:inline-flex;margin:6px 0;cursor:pointer}
+.cr-src{margin:8px 0;font-size:15px}.cr-src summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.cr-src .src-list,.ct-page .src-list{margin:6px 0 0;padding-left:20px;display:grid;gap:8px}.cr-src a,.ct-page .src-list a{color:inherit;text-decoration:underline}
