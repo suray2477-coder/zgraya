@@ -78,7 +78,11 @@
       <div class="cr-top"><button class="btn ghost sm" id="ct-back">← ${E(ZG.t("Назад"))}</button></div>
       <section class="panel"><h2>🏆 ${E(ZG.t("Підготовка до конкурсів"))}</h2>
         <p>${E(ZG.t("Як підготувати дитину до предметного конкурсу чи олімпіади: від матеріалу до фінального повторення."))}</p></section>
+      <section class="panel ct-media"><h2>${E(ZG.t("Відеоінструкція"))}</h2>
+        <button type="button" class="btn alt" id="ct-vbtn" aria-expanded="false">▶ ${E(ZG.t("Як відбувається гра"))} <span class="mute">· ${E(ZG.t("1,5 хв"))}</span></button>
+        <div id="ct-vbox" hidden><video controls playsinline preload="none" poster="media/marijka-flow.jpg" src="media/marijka-flow.mp4" data-vid="marijka-flow"></video></div></section>
       <section class="panel"><h2>${E(ZG.t("Готові набори"))}</h2>${sets}</section>
+
       <section class="panel"><h2>${E(ZG.t("Як підготуватися: 7 кроків"))}</h2><ol class="ct-steps">${steps.map((s) => `<li><b>${E(ZG.t(s[0]))}.</b> ${E(ZG.t(s[1]))}</li>`).join("")}</ol>
         <div class="row"><button class="btn" id="ct-new">${E(ZG.t("Зробити свою гру"))}</button></div></section>
       <section class="panel"><h2>${E(ZG.t("Де взяти матеріал"))}</h2>${ZG.sourcesHTML()}</section>
@@ -86,6 +90,13 @@
         <p class="mute">${E(ZG.t("Зграя не пов'язана з організаторами. Дати, класи й правила завжди перевіряйте в них."))}</p>
         <p><a href="https://docs.google.com/document/d/1s-tLbKtdtwAOGc-WL4KGjHTGVsFjpa4P/edit" target="_blank" rel="noopener">${E(ZG.t("Умови II та III етапів"))}</a></p></section></div>`;
     ZG.$("#ct-back").onclick = () => ZG.leaveSection();
+    /* відео — лише по кнопці, невеликим плеєром, без автозапуску */
+    ZG.$("#ct-vbtn").onclick = () => {
+      const box = ZG.$("#ct-vbox"), open = box.hidden, v = box.querySelector("video"); box.hidden = !open;
+      ZG.$("#ct-vbtn").setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) { try { v.play(); } catch (e) {} box.scrollIntoView({ block: "nearest", behavior: "smooth" }); try { ZG.track && ZG.track("view", { route: "video:marijka-flow" }); } catch (e) {} }
+      else { try { v.pause(); } catch (e) {} }
+    };
     ZG.$("#ct-new").onclick = () => ZG.creator.nav("create");
     ZG.$$("[data-play]").forEach((b) => b.onclick = () => {
       const s = SETS[+b.dataset.play], g = gameOf(s), raw = ZG.enc(g), id = ZG.hash(raw);

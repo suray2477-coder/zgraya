@@ -735,12 +735,31 @@
     const o = $("#h-vidopen"); if (o) o.onclick = () => { ZG.store.set("zg2:vidhide", 0); swap(); const v = $("[data-vid]"); if (v) v.scrollIntoView({ block: "center" }); };
     ZG.$$("[data-vid]").forEach((v) => v.addEventListener("play", () => { try { if (!v.dataset.seen) { v.dataset.seen = 1; ZG.track && ZG.track("view", { route: "video:" + v.dataset.vid }); } } catch (e) {} }));
   }
+  /* ---------- новорічна іграшка під логотипом (грудень — середина січня); по дотику — пісенька ---------- */
+  function nyOn() { const d = new Date(), m = d.getMonth(), t = d.getDate(); return m === 11 || (m === 0 && t <= 15); }
+  function nyHTML() {
+    if (!nyOn()) return "";
+    return `<div class="ny-wrap"><button type="button" class="ny-toy" id="ny-toy" aria-expanded="false" aria-label="${E(ZG.t("Новорічний сюрприз"))}">
+      <svg viewBox="0 0 44 70" width="34" height="54" aria-hidden="true"><defs><linearGradient id="nyg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset=".55" stop-color="#d946ef"/><stop offset="1" stop-color="#4f8cff"/></linearGradient></defs>
+      <path d="M22 0v22" stroke="#9fb0d8" stroke-width="1.5" fill="none"/><rect x="16" y="20" width="12" height="8" rx="2.5" fill="#c6f932"/><circle cx="22" cy="48" r="20" fill="url(#nyg)"/>
+      <path d="M3 44c8 6 30 6 38 0M4 54c8 6 28 6 36 0" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" fill="none" stroke-linecap="round"/><ellipse cx="14" cy="38" rx="4.5" ry="7" fill="#fff" fill-opacity=".4" transform="rotate(25 14 38)"/>
+      <path d="M22 41l2.2 4.6 5 .6-3.7 3.4 1 5L22 52.2 17.5 54.6l1-5-3.7-3.4 5-.6z" fill="#c6f932"/></svg></button>
+      <div class="ny-pop" id="ny-pop" hidden role="dialog" aria-label="${E(ZG.t("Новорічний сюрприз"))}"><div class="sec-h"><h3>🎁 ${E(ZG.t("Новорічний сюрприз"))}</h3><button type="button" class="linkbtn" id="ny-x">${E(ZG.t("Закрити"))}</button></div>
+        <p class="mute">${E(ZG.t("Пісенька «Картки знань» від Зграї. З наступаючим Новим роком!"))}</p><audio controls preload="none" src="media/kartky-znan.mp3"></audio></div></div>`;
+  }
+  function bindNy() {
+    const t = $("#ny-toy"); if (!t) return;
+    const pop = $("#ny-pop"), au = pop.querySelector("audio");
+    const set = (open) => { pop.hidden = !open; t.setAttribute("aria-expanded", open ? "true" : "false"); t.classList.toggle("on", open); if (open) { try { au.play(); } catch (e) {} try { ZG.track && ZG.track("view", { route: "song:kartky-znan" }); } catch (e) {} } else { try { au.pause(); } catch (e) {} } };
+    t.onclick = () => set(pop.hidden); $("#ny-x").onclick = () => { set(false); t.focus(); };
+  }
+
   function renderHome() {
     ZG.setTheme(myTheme());
     proChip();
     seedSamples();
-    $("#app").innerHTML = `<div class="zg-home" data-route="home">${profileHTML()}${parentTasksHTML()}${todayHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
-    bindProfile(); bindMake(); bindVideo(); bindLib(); bindSubj(); bindExtra();
+    $("#app").innerHTML = `<div class="zg-home" data-route="home">${nyHTML()}${profileHTML()}${parentTasksHTML()}${todayHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
+    bindNy(); bindProfile(); bindMake(); bindVideo(); bindLib(); bindSubj(); bindExtra();
   }
   ZG.route("home", () => { ui.linkOpen = false; ui.themeOpen = false; renderHome(); });
 
