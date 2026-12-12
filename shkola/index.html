@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0a0e1a">
 <meta name="robots" content="noindex">
 <title>Зграя — шкільна програма</title>
-<link rel="stylesheet" href="../css/base.css?v=20261212k">
+<link rel="stylesheet" href="../css/base.css?v=20261212l">
 <style>
 .sk{display:grid;gap:12px;padding-bottom:32px}
 .sk .panel{display:grid;gap:10px;margin:0}
@@ -40,14 +40,17 @@
     <p class="mute">📒 Також твій зошит, аркуш від учителя, паперовий підручник.</p>
   </div>
 </main>
-<script src="../lib/lz-string.min.js?v=20261212k"></script>
-<script src="../js/core.js?v=20261212k"></script>
-<script src="sets.js?v=20261212k"></script>
+<script src="../lib/lz-string.min.js?v=20261212l"></script>
+<script src="../js/core.js?v=20261212l"></script>
+<script src="sets.js?v=20261212l"></script>
+<script src="sets-nl.js?v=20261212l"></script>
 <script>
 (function () {
   var KEY = "zg2:shk", root = new URL("../", location.href).pathname;
-  var subs = ZG.SUBJECTS.filter(function (s) { return s[0] !== "other"; });
-  var ready = {}; window.SHKOLA_SUBJECTS.forEach(function (x) { ready[x.sb] = x; });
+  var subs = ZG.SUBJECTS.filter(function (s) { return s[0] !== "other" && !s[4]; });
+  /* 12.12.2026: каталог за країною навчання. Набір без cc — український. Інша країна без наборів → «готуємо» + як зробити свій. */
+  var cs = ZG.studyCountries ? ZG.studyCountries() : ["UA"];
+  var ready = {}; window.SHKOLA_SUBJECTS.forEach(function (x) { if ((x.cc || "UA") === "UA") ready[x.sb] = x; });
   var st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
   function ext(a, t, u) { a.textContent = t; a.href = u; a.target = "_blank"; a.rel = "noopener"; return a; }
@@ -76,7 +79,7 @@
       head.firstChild.textContent = name + ", " + st.gr + " клас: готові набори"; box.appendChild(head);
       x.sets.forEach(function (set) {
         var m = ZG.parseMaterial(set.text);
-        var game = { v: 2, t: m.title, r: "student", ag: "m", cc: "UA", p: m.pairs, e: [], sb: x.sb };
+        var game = { v: 2, t: m.title, r: "student", ag: "m", cc: x.cc || "UA", p: m.pairs, e: [], sb: x.sb };
         var link = root + "?g=" + ZG.enc(game);
         var el = document.createElement("div"); el.className = "panel";
         el.innerHTML = "<h2></h2><p class='mute'>" + m.pairs.length + " карток</p><a class='btn wide'>Вчити і грати</a><a class='btn alt wide'>Шпаргалка</a>";
@@ -120,6 +123,85 @@
     return el;
   }
   $("src").innerHTML = ZG.sourcesHTML();
+  /* ---------- Нідерланди (12.12.2026): модель навчання країни — тип школи → клас → предмет (window.SHKOLA_MODEL_NL у sets-nl.js) ---------- */
+  var M = window.SHKOLA_MODEL_NL, NLS = window.SHKOLA_SUBJECTS_NL || [];
+  var uaPanel = $("sb").closest(".panel"), nlBox = document.createElement("div"); nlBox.id = "nl"; uaPanel.parentNode.insertBefore(nlBox, uaPanel);
+  var num = function (g) { var m = String(g).match(/\d+/); return m ? +m[0] : 0; };
+  function nlSets(sb, g) { return NLS.filter(function (x) { return x.sb === sb && x.gr.indexOf(g) >= 0; }); }
+  function nlHas(tr, g) { return NLS.some(function (x) { return x.gr.some(function (y) { return g ? y === g : tr.grades.indexOf(y) >= 0; }); }); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function gameOf(set, x) {
+    var m = ZG.parseMaterial(set.text);
+    return { v: 2, t: m.title, r: "student", ag: "m", cc: x.cc || "UA", p: m.pairs, e: [], sb: x.sb, l: m.lang || undefined, tl: m.lang ? "uk" : undefined };
+  }
+  function drawNL() {
+    nlBox.textContent = "";
+    var nst = st.nl || (st.nl = {}), tr = M.tracks.filter(function (t) { return t.id === nst.tr; })[0];
+    var p1 = el("div", "panel");
+    p1.appendChild(el("h2", "", "1. Тип школи"));
+    var c1 = el("div", "chips"); c1.setAttribute("role", "group"); c1.setAttribute("aria-label", "Тип школи");
+    M.tracks.forEach(function (t) { chip(c1, t.name, nst.tr === t.id, function () { nst.tr = t.id; nst.gr = ""; nst.sb = ""; save(); drawNL(); }, nlHas(t)); });
+    p1.appendChild(c1);
+    if (tr) p1.appendChild(el("p", "mute", tr.name + ": " + tr.sub));
+    if (tr) {
+      p1.appendChild(el("h2", "", "2. Клас"));
+      var c2 = el("div", "chips"); c2.setAttribute("role", "group"); c2.setAttribute("aria-label", "Клас");
+      tr.grades.forEach(function (g) { chip(c2, g, nst.gr === g, function () { nst.gr = g; save(); drawNL(); }, nlHas(tr, g)); });
+      p1.appendChild(c2);
+    }
+    var subsNL = tr && nst.gr ? M.subjects.filter(function (s) { var f = s[5][tr.id]; return f && num(nst.gr) >= f; }) : [];
+    if (subsNL.length) {
+      p1.appendChild(el("h2", "", "3. Предмет"));
+      var c3 = el("div", "chips"); c3.setAttribute("role", "group"); c3.setAttribute("aria-label", "Предмет");
+      subsNL.forEach(function (s) { chip(c3, s[3] + " " + s[1] + " (" + s[2] + ")", nst.sb === s[0], function () { nst.sb = s[0]; save(); drawNL(); }, nlSets(s[0], nst.gr).length > 0); });
+      p1.appendChild(c3);
+    }
+    var note = el("p", "mute small", "Структура й предмети — за державною моделлю: kerndoelen SLO (9 leergebieden) і examenprogramma's. Держава задає цілі, а теми й порядок обирає школа (за методикою), тому звіряйте набори з підручником класу.");
+    p1.appendChild(note);
+    var lk = el("p", "small"); M.links.forEach(function (l, i) { if (i) lk.appendChild(document.createTextNode(" · ")); lk.appendChild(ext(document.createElement("a"), l[0], l[1])); }); p1.appendChild(lk);
+    nlBox.appendChild(p1);
+    var sub = subsNL.filter(function (s) { return s[0] === nst.sb; })[0];
+    if (!sub) { if (tr && nst.gr) nlBox.appendChild(el("div", "panel", "")).appendChild(el("p", "mute", "Обери предмет. Позначка ● — там уже є готові набори.")); return; }
+    var sets = nlSets(sub[0], nst.gr);
+    if (!sets.length) {
+      var no = el("div", "panel"); no.appendChild(el("h2", "", sub[1] + ", " + nst.gr));
+      no.appendChild(el("p", "mute", "Для цього класу готових наборів поки немає. Зроби гру з підручника чи аркуша: сфотографуй сторінку — картки з'являться за 10–20 секунд."));
+      nlBox.appendChild(no); nlBox.appendChild(howPanel(sub[1], false)); return;
+    }
+    var head = el("div", "panel"); head.appendChild(el("h2", "", sub[1] + " (" + sub[2] + "), " + nst.gr + ": готові набори"));
+    head.appendChild(el("p", "mute", "Картки нідерландською з українським перекладом; у грі можна обрати рівень: з перекладом або лише нідерландською.")); nlBox.appendChild(head);
+    sets.forEach(function (x) { x.sets.forEach(function (set) {
+      var g = gameOf(set, x), link = root + "?g=" + ZG.enc(g), card = el("div", "panel");
+      card.appendChild(el("h2", "", g.t)); card.appendChild(el("p", "mute", g.p.length + " карток"));
+      var a1 = el("a", "btn wide", "Вчити і грати"); a1.href = link; var a2 = el("a", "btn alt wide", "Шпаргалка"); a2.href = link + "&sheet=1";
+      card.appendChild(a1); card.appendChild(a2); nlBox.appendChild(card);
+    }); });
+    nlBox.appendChild(howPanel(sub[1], true));
+  }
+  /* Перемикач країни: країна навчання + Україна, якщо дитина вчиться і в українській школі (профіль). */
+  var ccBox = document.createElement("div"); ccBox.className = "panel"; ccBox.id = "cc-sw";
+  function drawCC() {
+    var cur = st.cc && cs.indexOf(st.cc) >= 0 ? st.cc : cs[0];
+    ccBox.textContent = ""; ccBox.style.display = cs.length > 1 ? "" : "none";
+    var c = el("div", "chips"); c.setAttribute("role", "group"); c.setAttribute("aria-label", "Країна");
+    cs.forEach(function (k) { chip(c, (k === "UA" ? "🇺🇦 " : k === "NL" ? "🇳🇱 " : "") + ((ZG.COUNTRIES[k] || {}).name || k), cur === k, function () { st.cc = k; save(); drawCC(); }); });
+    ccBox.appendChild(c);
+    var isNL = cur === "NL", isUA = cur === "UA";
+    nlBox.style.display = isNL ? "" : "none"; uaPanel.style.display = isUA ? "" : "none"; $("res").style.display = isUA ? "" : "none";
+    if (isNL) drawNL();
+    var srcP = $("src").closest(".panel"); if (srcP) srcP.style.display = isUA ? "" : "none"; /* джерела — українські */
+    var other = $("cc-other"); if (other) other.remove();
+    if (!isNL && !isUA) {
+      var o = el("div", "panel"); o.id = "cc-other";
+      o.appendChild(el("h2", "", "Програма: " + ((ZG.COUNTRIES[cur] || {}).name || cur)));
+      o.appendChild(el("p", "", "Програму цієї країни ще не додано. Зроби гру з підручника чи аркуша: сфотографуй сторінку — картки з'являться за 10–20 секунд."));
+      o.appendChild(el("p", "mute", "Дитина вчиться і в українській школі? Познач це в профілі («Про себе» → «Країна навчання») — тут з'явиться українська програма."));
+      var a = el("a", "btn wide", "Зробити гру зі свого матеріалу"); a.href = "../#create"; o.appendChild(a);
+      uaPanel.parentNode.insertBefore(o, uaPanel);
+    }
+  }
+  uaPanel.parentNode.insertBefore(ccBox, nlBox);
+  drawCC();
   draw();
 })();
 </script>

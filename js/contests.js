@@ -62,19 +62,26 @@
 
   /* Напрями: як у «Шкільній програмі» — спершу обираєш напрям, потім бачиш лише його набори. */
   const DIRS = [
-    { id: "yatsyk", ico: "🇺🇦", name: "Конкурс Яцика", sub: "Українська мова, 3 клас", sets: () => SETS,
+    { id: "yatsyk", cc: "UA", ico: "🇺🇦", name: "Конкурс Яцика", sub: "Українська мова, 3 клас", sets: () => SETS,
       note: "Готові картки з поясненнями: {0}. Перевірте їх разом із дитиною.",
       info: "Зграя не пов'язана з організаторами. Дати, класи й правила завжди перевіряйте в них.",
       links: [["Умови II та III етапів", "https://docs.google.com/document/d/1s-tLbKtdtwAOGc-WL4KGjHTGVsFjpa4P/edit"]] },
-    { id: "bank", ico: "🏦", name: "Банк: РКО МСБ", sub: "Для працівників банку: 4 модулі й атестація", src: "js/contests-bank.js", sets: () => window.ZG_CT_BANK || null,
+    { id: "bank", cc: "UA", ico: "🏦", name: "Банк: РКО МСБ", sub: "Для працівників банку: 4 модулі й атестація", src: "js/contests-bank.js", sets: () => window.ZG_CT_BANK || null,
       note: "Карток: {0}",
       info: "Картки складено за публічними матеріалами банку. Сумнівні місця позначено. Тарифи й правила змінюються: перед атестацією звірте з чинною редакцією.",
       links: [] },
+    /* 12.12.2026: Нідерланди — перша країна після України (рішення власника). Набори карток ще готуємо: поки опис, офіційний сайт і «Зробити свою гру». */
+    { id: "kangoeroe", cc: "NL", ico: "🇳🇱", name: "Kangoeroe (Нідерланди)", sub: "Математика: groep 3–8 і середня школа, березень", sets: () => [],
+      note: "Карток: {0}",
+      info: "Готові набори для Kangoeroe ще готуємо. Поки що зробіть гру із завдань минулих років: на сайті конкурсу є архів. Зграя не пов'язана з організаторами.",
+      links: [["Офіційний сайт Kangoeroe", "https://www.w4kangoeroe.nl"]] },
   ];
+  /* Показуємо напрями країни навчання (+ українські, якщо дитина навчається і в українській школі). */
+  const dirsFor = () => { const cs = ZG.studyCountries ? ZG.studyCountries() : ["UA"]; return DIRS.filter((d) => !d.cc || cs.indexOf(d.cc) >= 0); };
   const KEY = "zg2:ct";
   function loadSrc(d, done) {
     if (!d.src || d.sets()) { done(); return; }
-    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212k";
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261212l";
     sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
   }
 
@@ -89,13 +96,14 @@
       ["За тиждень — змішана гра", "Об'єднайте всі теми в одну гру й грайте на швидкість. За день до конкурсу повторіть лише помилки (блок «Сьогодні повторити» на головній)."],
       ["Перед конкурсом без нових тем", "Виспіться, повторіть улюблені картки й помилки. Результат тренування можна надіслати батькам кнопкою в кінці гри."]
     ];
-    const st = ZG.store.get(KEY, {});
+    const st = ZG.store.get(KEY, {}), dirs = dirsFor();
+    if (st.d && !dirs.some((d) => d.id === st.d)) delete st.d;
     ZG.$("#app").innerHTML = `<div data-route="contests" class="ct-page">
       <div class="cr-top"><button class="btn ghost sm" id="ct-back">← ${E(ZG.t("Назад"))}</button></div>
       <section class="panel"><h2>🏆 ${E(ZG.t("Підготовка до конкурсів"))}</h2>
         <p class="mute">${E(ZG.t("Обери напрям: покажемо готові набори карток."))}</p>
         <h3>${E(ZG.t("Напрям"))}</h3>
-        <div class="chips" id="ct-dirs" role="group" aria-label="${E(ZG.t("Напрям"))}">${DIRS.map((d) =>
+        <div class="chips" id="ct-dirs" role="group" aria-label="${E(ZG.t("Напрям"))}">${dirs.map((d) =>
           `<button type="button" class="chip${st.d === d.id ? " on" : ""}" data-dir="${d.id}" aria-pressed="${st.d === d.id}">${d.ico} ${E(ZG.t(d.name))}</button>`).join("")}</div></section>
       <div id="ct-res"></div>
       <details class="panel ct-more"><summary>${E(ZG.t("Як підготуватися: 7 кроків"))}</summary><ol class="ct-steps">${steps.map((s) => `<li><b>${E(ZG.t(s[0]))}.</b> ${E(ZG.t(s[1]))}</li>`).join("")}</ol>
@@ -113,10 +121,17 @@
     });
     ZG.$("#ct-new").onclick = () => ZG.creator.nav("create");
     const res = () => {
-      const box = ZG.$("#ct-res"), d = DIRS.find((x) => x.id === st.d);
+      const box = ZG.$("#ct-res"), d = dirs.find((x) => x.id === st.d);
       if (!box) return;
       if (!d) { box.innerHTML = `<section class="panel"><p class="mute">${E(ZG.t("Обери напрям, щоб побачити набори."))}</p></section>`; return; }
       const list = d.sets();
+      if (list && !list.length) {
+        box.innerHTML = `<section class="panel"><h2>${d.ico} ${E(ZG.t(d.name))}</h2><p class="mute">${E(ZG.t(d.sub))}</p><p>${E(ZG.t(d.info))}</p>
+          ${d.links.map((l) => `<p><a href="${E(l[1])}" target="_blank" rel="noopener">${E(ZG.t(l[0]))}</a></p>`).join("")}
+          <div class="row"><button class="btn" id="ct-own">${E(ZG.t("Зробити свою гру"))}</button></div></section>`;
+        ZG.$("#ct-own").onclick = () => ZG.creator.nav("create");
+        return;
+      }
       if (!list) { box.innerHTML = `<section class="panel"><p class="mute">${E(ZG.t("Завантажую набори…"))}</p></section>`; loadSrc(d, res); return; }
       box.innerHTML = `<section class="panel"><h2>${d.ico} ${E(ZG.t(d.name))}</h2><p class="mute">${E(ZG.t(d.sub))}</p>
         ${list.map((s, i) => { const n = ZG.parseMaterial(s.text).pairs.length;

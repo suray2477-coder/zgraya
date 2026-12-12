@@ -82,8 +82,11 @@
   ZG.t = function (s) {
     let out = s;
     if (ZG.lang !== "uk") {
-      const d = ZG.lang === "custom" ? ZG.customPack().dict : ZG.I18N[ZG.lang] || {};
+      const pk = ZG.lang === "custom" ? ZG.customPack() : null;
+      const d = pk ? pk.dict : ZG.I18N[ZG.lang] || {};
       if (d && typeof d[s] === "string" && d[s]) out = d[s];
+      /* автоматичний переклад (сервер): рядка ще немає → англійською, а не українською */
+      else if (pk && pk.code && ZG.I18N.en && typeof ZG.I18N.en[s] === "string" && ZG.I18N.en[s]) out = ZG.I18N.en[s];
     }
     for (let i = 1; i < arguments.length; i++) out = out.split("{" + (i - 1) + "}").join(String(arguments[i]));
     return out;
@@ -207,7 +210,7 @@
     const g = ZG.gender(), pick = g === "f" ? f : m;
     return ZG.t.apply(null, [pick].concat(Array.prototype.slice.call(arguments, 3)));
   };
-  ZG.setLang = (l) => { if (!ZG.LANGS[l]) return; ZG.lang = l; try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); p.lang = l; localStorage.setItem("zg2:profile", JSON.stringify(p)); } catch (e) {} document.documentElement.lang = l === "custom" ? "" : l; };
+  ZG.setLang = (l) => { if (!ZG.LANGS[l]) return; ZG.lang = l; try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); p.lang = l; localStorage.setItem("zg2:profile", JSON.stringify(p)); } catch (e) {} document.documentElement.lang = l === "custom" ? ZG.customPack().code || "" : l; };
 
   /* ---------- кодування в посилання ---------- */
   ZG.enc = (obj) => LZString.compressToEncodedURIComponent(JSON.stringify(obj));
@@ -219,6 +222,53 @@
      ZG.API — адреса сервера (Cloudflare Worker), без «/» у кінці. Порожньо = сервер вимкнено:
      статистика не надсилається, ділимося довгими посиланнями. */
   ZG.API = "https://zgraya-api.suray2477.workers.dev";
+  /* ---------- автоматичний переклад інтерфейсу (12.12.2026) ----------
+     Мову обирають зі списку ZG.AUTO_LANGS → сервер (GET /api/i18n/<код>?v=…) віддає словник, перекладений один раз для всіх
+     (DeepL, запасний — Gemini) і збережений у його базі. Словник лягає в той самий zg2:langpack, що й «Інша мова»:
+     {name, code, v, dict}. Нова версія рядків (v) → пристрій тихо дозавантажує словник; сервер перекладає лише нові рядки.
+     Список рядків для сервера — i18n/strings.json (tools/i18n-strings.mjs); v = ZG.i18nHash(ZG.i18nStrings()). */
+  /* 12.12.2026, рішення власника: перші мови — нідерландська, іспанська, португальська, німецька, французька (англійська вбудована).
+     Нову мову додавати і тут, і в I18N_ALLOW сервера. */
+  ZG.AUTO_LANGS = { nl: "Nederlands", es: "Español", pt: "Português", de: "Deutsch", fr: "Français" };
+  ZG.autoLangByName = (n) => Object.keys(ZG.AUTO_LANGS).find((c) => ZG.AUTO_LANGS[c] === n) || "";
+  ZG.i18nHash = (list) => {
+    let h = 0x811c9dc5;
+    const s = list.join("\n");
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, "0") + "-" + list.length;
+  };
+  ZG.i18nStrings = () => {
+    const set = new Set();
+    (Array.isArray(window.ZG_STRINGS) ? window.ZG_STRINGS : []).forEach((k) => typeof k === "string" && k && set.add(k));
+    Object.keys((ZG.I18N && ZG.I18N.en) || {}).forEach((k) => k && set.add(k));
+    return Array.from(set).sort();
+  };
+  /** Завантажує словник мови з сервера. Поки сервер ще перекладає (complete:false) — до 4 повторів. → Promise<pack> */
+  ZG.i18nFetch = async (code, tries) => {
+    if (!ZG.API || !ZG.AUTO_LANGS[code]) throw new Error("lang");
+    const v = ZG.i18nHash(ZG.i18nStrings());
+    let d = null;
+    for (let i = 0; i < (tries || 5); i++) {
+      if (i) await new Promise((r) => setTimeout(r, 2500));
+      const r = await fetch(ZG.API + "/api/i18n/" + code + "?v=" + encodeURIComponent(v));
+      if (!r.ok) throw new Error("http " + r.status);
+      d = await r.json();
+      if (d.complete || d.error) break;
+    }
+    if (!d || !d.dict || !Object.keys(d.dict).length) throw new Error((d && d.error) || "empty");
+    const dict = {};
+    Object.keys(d.dict).forEach((k) => { if (typeof d.dict[k] === "string" && d.dict[k]) dict[k] = d.dict[k].replace(/[<>]/g, ""); });
+    const pack = { name: ZG.AUTO_LANGS[code], code, v: d.complete ? v : "", dict };
+    ZG.store.set("zg2:langpack", pack);
+    return pack;
+  };
+  /* Тиха перевірка оновлень словника: раз на запуск, коли змінилася версія рядків. */
+  setTimeout(() => {
+    try {
+      const pk = ZG.lang === "custom" ? ZG.customPack() : null;
+      if (pk && pk.code && navigator.onLine !== false && pk.v !== ZG.i18nHash(ZG.i18nStrings())) ZG.i18nFetch(pk.code, 2).catch(() => {});
+    } catch (e) {}
+  }, 4000);
   /* ---------- короткі посилання (?s=ID) ----------
      Довге посилання гри/картки зберігається на сервері, а в месенджер іде коротке. Якщо сервер недоступний — ділимося довгим. */
   const shortCache = {}, shortPending = {};
@@ -442,6 +492,9 @@
     ["chemistry", "Хімія", "⚗️", "nature"], ["physics", "Фізика", "⚡", "nature"], ["geography", "Географія", "🌍", "nature"],
     ["history", "Історія", "🏛️", "social"], ["civics", "Громадянська освіта й право", "⚖️", "social"], ["health", "Здоров'я, безпека та добробут", "🩺", "social"],
     ["informatics", "Інформатика", "💻", "tech"], ["technology", "Технології", "🛠️", "tech"], ["arts", "Мистецтво", "🎨", "arts"], ["pe", "Фізична культура", "🏃", "pe"],
+    /* 12.12.2026: предмети інших країн (5-й елемент — країна; українська «Шкільна програма» їх не показує) */
+    ["dutch", "Нідерландська мова", "🇳🇱", "lang", "NL"], ["french", "Французька мова", "🇫🇷", "lang", "NL"], ["german", "Німецька мова", "🇩🇪", "lang", "NL"],
+    ["economics", "Економіка", "💶", "social", "NL"],
     ["other", "Інше", "📘", ""],
   ];
   /* публічні джерела матеріалу: єдиний список для сторінок «Шкільна програма», «Конкурси» і конструктора */
@@ -807,6 +860,20 @@
   ZG.profile = {
     get: () => ZG.store.get("zg2:profile", { nick: "", age: "", role: "student" }),
     set: (p) => ZG.store.set("zg2:profile", Object.assign(ZG.profile.get(), p)),
+  };
+  /* Країна навчання (12.12.2026): профіль cc (ключ ZG.COUNTRIES) + ua — «також навчаюсь в українській школі».
+     Немає вибору → за мовою інтерфейсу (uk → UA, Nederlands → NL…), інакше «Інша». Від неї залежать каталоги програм і конкурсів
+     та країна школи нової гри. Перша країна з власними програмами після України — Нідерланди (рішення власника 12.12). */
+  ZG.studyCountry = () => {
+    const p = ZG.profile.get();
+    if (p.cc && ZG.COUNTRIES[p.cc]) return p.cc;
+    const l = ZG.lang === "custom" ? ZG.customPack().code || "" : ZG.lang;
+    return { uk: "UA", ru: "UA", nl: "NL", de: "DE", pl: "PL", cs: "CZ" }[l] || (l === "en" ? "XX" : "UA");
+  };
+  /** Каталоги яких країн показувати: країна навчання + Україна, якщо дитина навчається і в українській школі. */
+  ZG.studyCountries = () => {
+    const c = ZG.studyCountry(), p = ZG.profile.get();
+    return c === "UA" ? ["UA"] : p.ua ? [c, "UA"] : [c];
   };
   ZG.NICK_A = ["Швидкий", "Тихий", "Сміливий", "Хитрий", "Нічний", "Залізний", "Блискучий", "Крижаний", "Вогняний", "Зоряний"];
   ZG.NICK_B = ["Вовк", "Лис", "Сокіл", "Рись", "Ведмідь", "Борсук", "Орел", "Їжак", "Кіт", "Дракон"];
