@@ -424,7 +424,7 @@
   }
 
   /* ---------- профіль на головній ---------- */
-  const ui = { profOpen: null, themeOpen: false, linkOpen: false, custom: false };
+  const ui = { profOpen: null, themeOpen: false, linkOpen: false, custom: false, advOpen: false };
   const langLabel = (l) => (l === "custom" ? ZG.customPack().name || ZG.t("Інша мова") : ZG.LANGS[l]);
 
   function profileHTML() {
@@ -553,12 +553,19 @@
         <p class="mk-hint mute small" id="mk-sbh"${msb === "auto" ? "" : " hidden"}>${E(ZG.t("Зграя сама визначить предмет із матеріалу — потім можна виправити."))}</p></div>
       <div class="mk-blk"><span class="mk-l">${E(ZG.t("Налаштування"))}</span>${two("mset", mset, ["adv", ZG.t("Розширені")], ["auto", ZG.t("Стандартні")])}
         <p class="mk-hint mute small" id="mk-seth"${mset === "auto" ? "" : " hidden"}>${E(ZG.t("Середня складність, озвучка на повну гучність, для малечі — малюнки там, де вони потрібні."))}</p>
-        <div class="mk-more mk-adv" id="mk-adv"${mset === "adv" ? "" : " hidden"}>
+        ${mset === "adv" && !ui.advOpen ? (() => {
+          /* згорнуто, як «Про себе»: короткий підсумок + «Змінити» (12.12.2026) */
+          const cur = (key, vals) => { const v = key === "pi" ? piOf(Object.assign({ ag }, st)) : st[key] || { pc: "std", pd: "norm", pt: "short" }[key]; const i = Math.max(0, vals.indexOf(v)); return L[key][i][0]; };
+          const sum = [cur("pc", PC), cur("pd", PD), cur("pt", PT), cur("pi", PI)].join(" · ");
+          return `<button type="button" class="mk-advsum" id="mk-advedit" aria-expanded="false" aria-label="${E(ZG.t("Розширені") + ": " + sum + ". " + ZG.t("Змінити"))}"><small class="mute">${E(sum)}</small><span class="pf-chev" aria-hidden="true">${E(ZG.t("Змінити"))} ›</span></button>`;
+        })() : ""}
+        <div class="mk-more mk-adv" id="mk-adv"${mset === "adv" && ui.advOpen ? "" : " hidden"}>
           ${sw("pc", PC, ZG.t("Кількість питань"))}
           ${sw("pd", PD, ZG.t("Складність"))}
           ${sw("pt", PT, ZG.t("Скорочення тексту"))}
           ${sw("pi", PI, ZG.t("Картинки"))}
           ${ZG.sound && ZG.sound.settingsUI ? `<div id="mk-voice"></div>` : ""}
+          <button type="button" class="btn wide mk-advok" id="mk-advok">${E(ZG.t("Готово"))}</button>
         </div></div>
       <div class="mk-ways">
         <button type="button" class="btn mk-way mk-way1" id="mk-sheet"><span class="mk-ico">${ICO.cam}</span><b>${E(ZG.t("З аркуша"))}</b></button>
@@ -577,13 +584,15 @@
       if (k === "mset" && v === "auto") applyAutoSettings();
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       if (k === "msb") { $("#mk-sbbox").hidden = v !== "own"; $("#mk-sbh").hidden = v !== "auto"; }
-      if (k === "mset") { $("#mk-adv").hidden = v !== "adv"; $("#mk-seth").hidden = v !== "auto"; if (v === "auto") renderMake(); }
+      if (k === "mset") { ui.advOpen = v === "adv"; renderMake(); }
     }));
     if ($("#mk-sb")) $("#mk-sb").onchange = () => { const st = ZG.store.get("zg2:creator", {}); st.sb = $("#mk-sb").value; ZG.store.set("zg2:creator", st); };
     ZG.$$("[data-msw] button").forEach((b) => (b.onclick = () => {
       const st = ZG.store.get("zg2:creator", {}); st[b.parentNode.dataset.msw] = b.dataset.v; ZG.store.set("zg2:creator", st);
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     }));
+    if ($("#mk-advedit")) $("#mk-advedit").onclick = () => { ui.advOpen = true; renderMake(); const a = $("#mk-adv"); if (a) { const f = a.querySelector("button"); if (f) f.focus(); } };
+    if ($("#mk-advok")) $("#mk-advok").onclick = () => { ui.advOpen = false; renderMake(); ZG.haptic("success"); const m = $("#h-make"); if (m) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
     if ($("#mk-voice")) { try { ZG.sound.settingsUI($("#mk-voice"), { customOnly: true }); } catch (e) { $("#mk-voice").remove(); } }
     $("#mk-sheet").onclick = () => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.src) { delete s0.src; delete s0.srcName; ZG.store.set("zg2:creator", s0); } nav("create"); };
     $("#mk-file-way").onclick = () => { ui.way = "file"; nav("create"); };
