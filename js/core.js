@@ -168,6 +168,12 @@
       speechSynthesis.speak(u);
     } catch (e) {}
   };
+  /** Зупинити будь-яку озвучку: голос сервера, браузера і двомовний ланцюжок (перехід на іншу картку чи екран). */
+  ZG.hush = () => {
+    ZG._seqTok = null; ttsSeq++;
+    if (ttsAudio) { try { ttsAudio.onended = null; ttsAudio.pause(); } catch (e) {} ttsAudio = null; }
+    try { if (ZG.canSpeak()) speechSynthesis.cancel(); } catch (e) {}
+  };
   ZG.speak = (text, opts) => {
     try {
       if (!text) return;
@@ -888,7 +894,21 @@
   };
   ZG.NICK_A = ["Швидкий", "Тихий", "Сміливий", "Хитрий", "Нічний", "Залізний", "Блискучий", "Крижаний", "Вогняний", "Зоряний"];
   ZG.NICK_B = ["Вовк", "Лис", "Сокіл", "Рись", "Ведмідь", "Борсук", "Орел", "Їжак", "Кіт", "Дракон"];
-  ZG.randomNick = () => ZG.NICK_A[Math.floor(Math.random() * 10)] + ZG.NICK_B[Math.floor(Math.random() * 10)] + "-" + (10 + Math.floor(Math.random() * 90));
+  /* нік мовою інтерфейсу (12.12.2026): прикметник + тварина без узгодження роду, тож обидва слова — однієї форми */
+  ZG.NICKS = {
+    en: [["Swift", "Quiet", "Brave", "Sly", "Night", "Iron", "Shiny", "Frost", "Fire", "Star"], ["Wolf", "Fox", "Falcon", "Lynx", "Bear", "Badger", "Eagle", "Hedgehog", "Cat", "Dragon"]],
+    nl: [["Snelle", "Stille", "Dappere", "Slimme", "Nacht", "IJzer", "Glans", "IJs", "Vuur", "Ster"], ["Wolf", "Vos", "Valk", "Lynx", "Beer", "Das", "Arend", "Egel", "Kat", "Draak"]],
+    de: [["Flink", "Leise", "Mutig", "Schlau", "Nacht", "Eisen", "Glanz", "Frost", "Feuer", "Stern"], ["Wolf", "Fuchs", "Falke", "Luchs", "Bär", "Dachs", "Adler", "Igel", "Kater", "Drache"]],
+    fr: [["Loup", "Renard", "Faucon", "Lynx", "Ours", "Blaireau", "Aigle", "Hérisson", "Chat", "Dragon"], ["Rapide", "Discret", "Brave", "Malin", "Nocturne", "DeFer", "Brillant", "Glacé", "DeFeu", "Étoilé"], 1],
+    es: [["Lobo", "Zorro", "Halcón", "Lince", "Oso", "Tejón", "Águila", "Erizo", "Gato", "Dragón"], ["Veloz", "Callado", "Valiente", "Astuto", "Nocturno", "DeHierro", "Brillante", "Helado", "DeFuego", "Estelar"], 1],
+    pt: [["Lobo", "Raposo", "Falcão", "Lince", "Urso", "Texugo", "Águia", "Ouriço", "Gato", "Dragão"], ["Veloz", "Calado", "Valente", "Astuto", "Noturno", "DeFerro", "Brilhante", "Gelado", "DeFogo", "Estelar"], 1],
+    ru: [["Быстрый", "Тихий", "Смелый", "Хитрый", "Ночной", "Железный", "Блестящий", "Ледяной", "Огненный", "Звёздный"], ["Волк", "Лис", "Сокол", "Рысь", "Медведь", "Барсук", "Орёл", "Ёж", "Кот", "Дракон"]],
+  };
+  ZG.randomNick = () => {
+    const l = ZG.lang === "custom" ? ZG.customPack().code || "en" : ZG.lang;
+    const w = ZG.NICKS[l] || [ZG.NICK_A, ZG.NICK_B], r = () => Math.floor(Math.random() * 10);
+    return w[0][r()] + w[1][r()] + "-" + (10 + Math.floor(Math.random() * 90));
+  };
   /** Нік без персональних даних: без телефонів, @, посилань; до 20 символів. */
   /** Очищення коротких підписів, які бачать інші люди (нік, автор, назва). Невидимі й RTL-символи, посилання, t.me/домени, e-mail,
       телефони (7+ цифр, навіть з пробілами й дефісами), «<>»; для ніка й автора — ще й лайка (ZG.isBad з app.js).
@@ -1141,7 +1161,7 @@
      Модулі реєструють сторінки: ZG.route('play', fn), 'card', 'teacher', 'home', 'create'. */
   ZG.routes = {};
   ZG.route = (name, fn) => { ZG.routes[name] = fn; };
-  ZG.go = (name, arg) => { const fn = ZG.routes[name]; if (fn) { window.scrollTo(0, 0); fn(arg); } else ZG.$("#app").innerHTML = `<div class="panel">${ZG.esc(ZG.t("Розділ «{0}» ще не готовий.", name))}</div>`; };
+  ZG.go = (name, arg) => { if (ZG.hush) ZG.hush(); const fn = ZG.routes[name]; if (fn) { window.scrollTo(0, 0); fn(arg); } else ZG.$("#app").innerHTML = `<div class="panel">${ZG.esc(ZG.t("Розділ «{0}» ще не готовий.", name))}</div>`; };
   /* Навігація «Назад»: внутрішній перехід за хешем позначаємо, щоб «← Назад» і кнопка «Назад» телефона
      поверталися на попередній екран Зграї, а не виходили з сайту. */
   window.addEventListener("hashchange", () => {
