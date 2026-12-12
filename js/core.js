@@ -216,7 +216,7 @@
     const g = ZG.gender(), pick = g === "f" ? f : m;
     return ZG.t.apply(null, [pick].concat(Array.prototype.slice.call(arguments, 3)));
   };
-  ZG.setLang = (l) => { if (!ZG.LANGS[l]) return; ZG.lang = l; try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); p.lang = l; localStorage.setItem("zg2:profile", JSON.stringify(p)); } catch (e) {} document.documentElement.lang = l === "custom" ? ZG.customPack().code || "" : l; const mb = document.getElementById("zg-menubtn"); if (mb && mb.lastChild) { mb.lastChild.textContent = ZG.t("Меню"); mb.setAttribute("aria-label", ZG.t("Відкрити меню розділів")); } };
+  ZG.setLang = (l) => { if (!ZG.LANGS[l]) return; ZG.lang = l; try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); p.lang = l; localStorage.setItem("zg2:profile", JSON.stringify(p)); } catch (e) {} document.documentElement.lang = l === "custom" ? ZG.customPack().code || "" : l; const mb = document.getElementById("zg-menubtn"); if (mb && mb.lastChild) { mb.lastChild.textContent = ZG.t("Меню"); mb.setAttribute("aria-label", ZG.t("Відкрити меню розділів")); } if (ZG.applyBrand) ZG.applyBrand(); };
 
   /* ---------- кодування в посилання ---------- */
   ZG.enc = (obj) => LZString.compressToEncodedURIComponent(JSON.stringify(obj));
@@ -885,7 +885,7 @@
     const p = ZG.profile.get();
     if (p.cc && ZG.COUNTRIES[p.cc]) return p.cc;
     const l = ZG.lang === "custom" ? ZG.customPack().code || "" : ZG.lang;
-    return { uk: "UA", ru: "UA", nl: "NL", de: "DE", pl: "PL", cs: "CZ" }[l] || (l === "en" ? "XX" : "UA");
+    return { uk: "UA", ru: "UA", nl: "NL", de: "DE", pl: "PL", cs: "CZ" }[l] || (l ? "XX" : "UA"); /* es, pt, fr… — «інша країна», не Україна */
   };
   /** Каталоги яких країн показувати: країна навчання + Україна, якщо дитина навчається і в українській школі. */
   ZG.studyCountries = () => {

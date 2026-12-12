@@ -451,7 +451,7 @@
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Мова"))}</span>${seg("lang", langs, ui.custom ? "custom" : ZG.lang)}</div>
       <div id="h-langc"></div>
       <div class="pf-row pf-cc"><label class="pf-l" for="pf-cc">${E(ZG.t("Країна навчання"))}</label>
-        <select id="pf-cc">${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ZG.studyCountry() ? " selected" : ""}>${E(ZG.t(ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
+        <select id="pf-cc">${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ZG.studyCountry() ? " selected" : ""}>${E(ZG.t(k === "XX" ? "Інша країна" : ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
       <label class="ck pf-ua"${ZG.studyCountry() === "UA" ? ' style="display:none"' : ""}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Вік"))}</span>${seg("age", ages, pr.age)}</div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Я"))}</span>${seg("role", roles, role)}</div>
@@ -798,7 +798,7 @@
     ZG.setTheme(myTheme());
     proChip();
     seedSamples();
-    $("#app").innerHTML = `<div class="zg-home" data-route="home">${nyHTML()}${profileHTML()}${parentTasksHTML()}${todayHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
+    $("#app").innerHTML = `<div class="zg-home" data-route="home">${nyHTML()}${ZG.brand ? `<p class="zg-slogan">${E(ZG.brand().line)}</p>` : ""}${profileHTML()}${parentTasksHTML()}${todayHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
     bindNy(); bindProfile(); bindMake(); bindVideo(); bindLib(); bindSubj(); bindExtra();
   }
   ZG.route("home", () => { ui.linkOpen = false; ui.themeOpen = false; renderHome(); });

@@ -359,3 +359,6 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.ny-toy{animation:none}}
 .ny-pop{position:absolute;top:10px;left:0;right:0;background:var(--panel,#141a2e);border:1px solid var(--line,#2a3558);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .ny-pop h3{margin:0;font-size:18px}.ny-pop audio{width:100%;display:block;margin-top:6px}
+
+.zg-slogan{margin:2px 4px 10px;font:600 15px/1.35 var(--display);letter-spacing:.3px;color:var(--mute,#9aa3c7)}
+.ny-wrap+.zg-slogan{padding-left:84px}
