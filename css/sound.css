@@ -34,3 +34,5 @@
 .snd-ai .f{margin:6px 0 0}
 .snd-aibtn{justify-self:start}
 .snd-prompt{min-height:150px;font-size:13px}
+
+.snd-custom summary{gap:10px;flex-wrap:wrap}.snd-hint{display:inline-flex;align-items:center;min-height:36px;padding:4px 14px;border-radius:999px;background:var(--accent);color:#0a0e1a;font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.3)}.snd-custom[open] .snd-hint{display:none}
