@@ -76,7 +76,12 @@
      Набір підбирається за віком профілю й мовою; приклади іншого набору без прогресу прибираються.
      Зміст колод — навчальний матеріал, тому не перекладається. */
   const LEGACY_SAMPLE_IDS = ["vjht42", "5ju2ck", "1o0n1ld", "1dn9qc4"];
-  const sampleRegion = () => (ZG.lang === "uk" || ZG.lang === "ru" ? "ua" : "eu");
+  const sampleRegion = () => {
+    if (ZG.lang === "uk" || ZG.lang === "ru") return "ua";
+    /* приклади мовою інтерфейсу, якщо є такий набір (12.12.2026: нідерландські), інакше англійські */
+    const c = ZG.lang === "custom" ? ZG.customPack().code || "" : "";
+    return c && ZG.SAMPLE_SETS && ZG.SAMPLE_SETS[c] ? c : "eu";
+  };
   const sampleAge = () => { const a = ZG.profile.get().age; return ZG.AGES[a] ? a : "p"; };
   /** Стабільний об'єкт гри-прикладу (той самий raw → той самий id на кожному пристрої). */
   function sampleGame(s, ag) {

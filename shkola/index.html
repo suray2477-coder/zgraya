@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0a0e1a">
 <meta name="robots" content="noindex">
 <title>Зграя — шкільна програма</title>
-<link rel="stylesheet" href="../css/base.css?v=20261212m">
+<link rel="stylesheet" href="../css/base.css?v=20261212n">
 <style>
 .sk{display:grid;gap:12px;padding-bottom:32px}
 .sk .panel{display:grid;gap:10px;margin:0}
@@ -21,32 +21,42 @@
 </style>
 </head>
 <body data-theme="arena">
-<header class="topbar"><a class="logo" href="../"><i></i>Зграя</a><span class="tb-right"><button type="button" class="menu-btn" id="zg-menubtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Відкрити меню розділів"><i aria-hidden="true"></i><span>Меню</span></button></span></header>
+<header class="topbar"><a class="logo" href="../"><i></i>Зграя</a><span class="tb-right"><button type="button" class="menu-btn" id="zg-menubtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Відкрити меню розділів" data-ta><i aria-hidden="true"></i><span data-t>Меню</span></button></span></header>
 <main class="wrap sk">
   <div class="panel">
-    <h1>Шкільна програма</h1>
-    <p class="mute">Обери предмет і клас: покажемо готові набори карток. Їх склала Зграя, це не текст підручника. Пілотна версія: звіряй із підручником.</p>
+    <h1 data-t>Шкільна програма</h1>
+    <p class="mute" data-t>Обери предмет і клас: покажемо готові набори карток. Їх склала Зграя, це не текст підручника. Пілотна версія: звіряй із підручником.</p>
   </div>
   <div class="panel">
-    <h2>1. Предмет</h2>
-    <div id="sb" class="chips" role="group" aria-label="Предмет"></div>
-    <h2>2. Клас</h2>
-    <div id="gr" class="chips" role="group" aria-label="Клас"></div>
+    <h2 data-t>1. Предмет</h2>
+    <div id="sb" class="chips" role="group" aria-label="Предмет" data-ta></div>
+    <h2 data-t>2. Клас</h2>
+    <div id="gr" class="chips" role="group" aria-label="Клас" data-ta></div>
   </div>
   <div id="res" class="sk" aria-live="polite"></div>
   <div class="panel">
-    <h2>Де знайти матеріал</h2>
+    <h2 data-t>Де знайти матеріал</h2>
     <div id="src"></div>
-    <p class="mute">📒 Також твій зошит, аркуш від учителя, паперовий підручник.</p>
+    <p class="mute" data-t>📒 Також твій зошит, аркуш від учителя, паперовий підручник.</p>
   </div>
 </main>
-<script src="../lib/lz-string.min.js?v=20261212m"></script>
-<script src="../js/core.js?v=20261212m"></script>
-<script src="sets.js?v=20261212m"></script>
-<script src="sets-nl.js?v=20261212m"></script>
+<script src="../lib/lz-string.min.js?v=20261212n"></script>
+<script src="../js/core.js?v=20261212n"></script>
+<script src="../js/i18n.js?v=20261212n"></script>
+<script src="../js/brand.js?v=20261212n"></script>
+<script src="sets.js?v=20261212n"></script>
+<script src="sets-nl.js?v=20261212n"></script>
 <script>
 (function () {
   var KEY = "zg2:shk", root = new URL("../", location.href).pathname;
+  /* 12.12.2026: сторінка мовою інтерфейсу Зграї (ZG.t + автопереклад сервера) */
+  var T = function () { return ZG.t.apply(null, arguments); };
+  var LC = ZG.lang === "custom" ? (ZG.customPack().code || "") : ZG.lang;
+  document.documentElement.lang = LC || "uk";
+  [].forEach.call(document.querySelectorAll("[data-t]"), function (e) { e.textContent = T(e.textContent); });
+  [].forEach.call(document.querySelectorAll("[data-ta]"), function (e) { e.setAttribute("aria-label", T(e.getAttribute("aria-label"))); });
+  try { document.title = T("Шкільна програма") + " — " + (ZG.brand ? ZG.brand().name : "Зграя"); } catch (e) {}
+  var cname = function (k) { var c = ZG.COUNTRIES[k]; return c ? T(c.name) : k; };
   var subs = ZG.SUBJECTS.filter(function (s) { return s[0] !== "other" && !s[4]; });
   /* 12.12.2026: каталог за країною навчання. Набір без cc — український. Інша країна без наборів → «готуємо» + як зробити свій. */
   var cs = ZG.studyCountries ? ZG.studyCountries() : ["UA"];
@@ -57,37 +67,38 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   function chip(box, label, on, fn, dot) {
     var b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.setAttribute("aria-pressed", on ? "true" : "false");
-    b.textContent = label; if (dot) { var d = document.createElement("i"); d.className = "dot"; d.setAttribute("aria-label", "є готові набори"); b.appendChild(d); }
+    b.textContent = label; if (dot) { var d = document.createElement("i"); d.className = "dot"; d.setAttribute("aria-label", T("є готові набори")); b.appendChild(d); }
     b.onclick = fn; box.appendChild(b);
   }
   function hasSets(key, g) { var x = ready[key]; return !!(x && x.sets.length && (!g || x.gr.indexOf(g) >= 0)); }
   function draw() {
     var sb = $("sb"), gr = $("gr"); sb.textContent = ""; gr.textContent = "";
-    subs.forEach(function (s) { chip(sb, s[2] + " " + s[1], st.sb === s[0], function () { st.sb = s[0]; save(); draw(); $("gr").scrollIntoView({ block: "nearest" }); }, hasSets(s[0])); });
+    subs.forEach(function (s) { chip(sb, s[2] + " " + T(s[1]), st.sb === s[0], function () { st.sb = s[0]; save(); draw(); $("gr").scrollIntoView({ block: "nearest" }); }, hasSets(s[0])); });
     for (var g = 1; g <= 11; g++) (function (g) { chip(gr, String(g), st.gr === g, function () { st.gr = g; save(); draw(); }, st.sb && hasSets(st.sb, g)); })(g);
     result();
   }
   function result() {
     var box = $("res"); box.textContent = "";
     if (!st.sb || !st.gr) {
-      var p = document.createElement("div"); p.className = "panel"; p.innerHTML = "<p class='mute'>Обери предмет і клас, щоб побачити набори. Позначка ● поруч із предметом або класом: там уже є готові картки.</p>"; box.appendChild(p); return;
+      var p = document.createElement("div"); p.className = "panel"; p.innerHTML = "<p class='mute'></p>"; p.firstChild.textContent = T("Обери предмет і клас, щоб побачити набори. Позначка ● поруч із предметом або класом: там уже є готові картки."); box.appendChild(p); return;
     }
-    var sub = subs.filter(function (s) { return s[0] === st.sb; })[0], name = sub ? sub[1] : "";
+    var sub = subs.filter(function (s) { return s[0] === st.sb; })[0], name = sub ? T(sub[1]) : "";
     var x = ready[st.sb];
     if (hasSets(st.sb, st.gr)) {
       var head = document.createElement("div"); head.className = "panel"; head.innerHTML = "<h2></h2>";
-      head.firstChild.textContent = name + ", " + st.gr + " клас: готові набори"; box.appendChild(head);
+      head.firstChild.textContent = T("{0}, {1} клас: готові набори", name, st.gr); box.appendChild(head);
       x.sets.forEach(function (set) {
         var m = ZG.parseMaterial(set.text);
         var game = { v: 2, t: m.title, r: "student", ag: "m", cc: x.cc || "UA", p: m.pairs, e: [], sb: x.sb };
         var link = root + "?g=" + ZG.enc(game);
         var el = document.createElement("div"); el.className = "panel";
-        el.innerHTML = "<h2></h2><p class='mute'>" + m.pairs.length + " карток</p><a class='btn wide'>Вчити і грати</a><a class='btn alt wide'>Шпаргалка</a>";
+        el.innerHTML = "<h2></h2><p class='mute'></p><a class='btn wide'></a><a class='btn alt wide'></a>";
+        el.querySelector("p").textContent = T("{0} карток", m.pairs.length); el.querySelectorAll("a")[0].textContent = T("Вчити і грати"); el.querySelectorAll("a")[1].textContent = T("Шпаргалка");
         el.querySelector("h2").textContent = m.title;
         var a = el.querySelectorAll("a"); a[0].href = link; a[1].href = link + "&sheet=1";
         if (set.videos && set.videos.length) {
           var p = document.createElement("p"); p.className = "mute";
-          p.appendChild(document.createTextNode("🎬 Відео до теми (YouTube, " + x.moreAuthor + "): "));
+          p.appendChild(document.createTextNode(T("🎬 Відео до теми (YouTube, {0}): ", x.moreAuthor)));
           set.videos.forEach(function (v, i) { if (i) p.appendChild(document.createTextNode("; ")); p.appendChild(ext(document.createElement("a"), v[0], v[1])); });
           el.appendChild(p);
         }
@@ -95,31 +106,26 @@
       });
       if (x.more && x.more.length) {
         var more = document.createElement("div"); more.className = "panel";
-        more.innerHTML = "<h2>Ще відео до предмета</h2><p class='mute'></p><ul></ul>";
-        more.querySelector("p").textContent = x.moreAuthor + ". Це її матеріали на YouTube, ми лише даємо посилання.";
+        more.innerHTML = "<h2></h2><p class='mute'></p><ul></ul>"; more.firstChild.textContent = T("Ще відео до предмета");
+        more.querySelector("p").textContent = T("{0}. Це її матеріали на YouTube, ми лише даємо посилання.", x.moreAuthor);
         var ul = more.querySelector("ul");
         x.more.forEach(function (v) { var li = document.createElement("li"); li.appendChild(ext(document.createElement("a"), v[0], v[1])); ul.appendChild(li); });
         box.appendChild(more);
       }
-      var add0 = document.createElement("p"); add0.className = "mute"; add0.innerHTML = "Потрібна інша тема? <a href='#how'>Як додати свою</a>."; box.appendChild(add0);
+      var add0 = document.createElement("p"); add0.className = "mute"; add0.innerHTML = "<span></span> <a href='#how'></a>"; add0.firstChild.textContent = T("Потрібна інша тема?"); add0.querySelector("a").textContent = T("Як додати свою"); box.appendChild(add0);
       add0.querySelector("a").onclick = function (e) { e.preventDefault(); var t = $("how"); if (t) t.scrollIntoView({ behavior: "smooth" }); };
       box.appendChild(howPanel(name, true));
     } else {
       var no = document.createElement("div"); no.className = "panel";
-      no.innerHTML = "<h2></h2><p class='mute'>Для цього класу готових наборів поки немає. Зроби їх самостійно, це займе кілька хвилин.</p>";
-      no.firstChild.textContent = name + ", " + st.gr + " клас";
+      no.innerHTML = "<h2></h2><p class='mute'></p>"; no.querySelector("p").textContent = T("Для цього класу готових наборів поки немає. Зроби їх самостійно, це займе кілька хвилин.");
+      no.firstChild.textContent = T("{0}, {1} клас", name, st.gr);
       box.appendChild(no); box.appendChild(howPanel(name, false));
     }
   }
   function howPanel(name, compact) {
     var el = document.createElement("div"); el.className = "panel"; el.id = "how";
-    el.innerHTML = "<h2>Як додати свій набір</h2><ol>" +
-      "<li>Візьми тему з підручника, зошита або аркуша від учителя.</li>" +
-      "<li>У Зграї натисни «Зробити гру» → «З аркуша», сфотографуй сторінку (або обери знімок екрана).</li>" +
-      "<li>Зачекай 10–20 секунд: картки з'являться самі. Перевір їх за підручником і грай.</li></ol>" +
-      "<p class='mute'>Не виходить з фото? Там же є «📋 Копіювати запит»: з дозволу дорослих встав його у свій AI-чат разом із фото, а відповідь скопіюй у Зграю.</p>" +
-      "<p class='mute'>Маєш файл Word, Excel або текст? Обери «З файлу». PDF напряму поки не приймається, тому зроби знімок потрібної сторінки.</p>" +
-      "<a class='btn wide' href='../#create'>Додати свій матеріал</a>";
+    var H = ["Як додати свій набір", "Візьми тему з підручника, зошита або аркуша від учителя.", "У Зграї натисни «Зробити гру» → «З аркуша», сфотографуй сторінку (або обери знімок екрана).", "Зачекай 10–20 секунд: картки з'являться самі. Перевір їх за підручником і грай.", "Не виходить з фото? Там же є «📋 Копіювати запит»: з дозволу дорослих встав його у свій AI-чат разом із фото, а відповідь скопіюй у Зграю.", "Маєш файл Word, Excel або текст? Обери «З файлу». PDF напряму поки не приймається, тому зроби знімок потрібної сторінки.", "Додати свій матеріал"].map(function (x) { return ZG.esc(T(x)); });
+    el.innerHTML = "<h2>" + H[0] + "</h2><ol><li>" + H[1] + "</li><li>" + H[2] + "</li><li>" + H[3] + "</li></ol><p class='mute'>" + H[4] + "</p><p class='mute'>" + H[5] + "</p><a class='btn wide' href='../#create'>" + H[6] + "</a>";
     return el;
   }
   $("src").innerHTML = ZG.sourcesHTML();
@@ -138,42 +144,42 @@
     nlBox.textContent = "";
     var nst = st.nl || (st.nl = {}), tr = M.tracks.filter(function (t) { return t.id === nst.tr; })[0];
     var p1 = el("div", "panel");
-    p1.appendChild(el("h2", "", "1. Тип школи"));
-    var c1 = el("div", "chips"); c1.setAttribute("role", "group"); c1.setAttribute("aria-label", "Тип школи");
+    p1.appendChild(el("h2", "", T("1. Тип школи")));
+    var c1 = el("div", "chips"); c1.setAttribute("role", "group"); c1.setAttribute("aria-label", T("Тип школи"));
     M.tracks.forEach(function (t) { chip(c1, t.name, nst.tr === t.id, function () { nst.tr = t.id; nst.gr = ""; nst.sb = ""; save(); drawNL(); }, nlHas(t)); });
     p1.appendChild(c1);
-    if (tr) p1.appendChild(el("p", "mute", tr.name + ": " + tr.sub));
+    if (tr) p1.appendChild(el("p", "mute", tr.name + ": " + T(tr.sub)));
     if (tr) {
-      p1.appendChild(el("h2", "", "2. Клас"));
-      var c2 = el("div", "chips"); c2.setAttribute("role", "group"); c2.setAttribute("aria-label", "Клас");
+      p1.appendChild(el("h2", "", T("2. Клас")));
+      var c2 = el("div", "chips"); c2.setAttribute("role", "group"); c2.setAttribute("aria-label", T("Клас"));
       tr.grades.forEach(function (g) { chip(c2, g, nst.gr === g, function () { nst.gr = g; save(); drawNL(); }, nlHas(tr, g)); });
       p1.appendChild(c2);
     }
     var subsNL = tr && nst.gr ? M.subjects.filter(function (s) { var f = s[5][tr.id]; return f && num(nst.gr) >= f; }) : [];
     if (subsNL.length) {
-      p1.appendChild(el("h2", "", "3. Предмет"));
-      var c3 = el("div", "chips"); c3.setAttribute("role", "group"); c3.setAttribute("aria-label", "Предмет");
-      subsNL.forEach(function (s) { chip(c3, s[3] + " " + s[1] + " (" + s[2] + ")", nst.sb === s[0], function () { nst.sb = s[0]; save(); drawNL(); }, nlSets(s[0], nst.gr).length > 0); });
+      p1.appendChild(el("h2", "", T("3. Предмет")));
+      var c3 = el("div", "chips"); c3.setAttribute("role", "group"); c3.setAttribute("aria-label", T("Предмет"));
+      subsNL.forEach(function (s) { chip(c3, s[3] + " " + s[1] + (LC === "nl" ? "" : " (" + T(s[2]) + ")"), nst.sb === s[0], function () { nst.sb = s[0]; save(); drawNL(); }, nlSets(s[0], nst.gr).length > 0); });
       p1.appendChild(c3);
     }
-    var note = el("p", "mute small", "Структура й предмети — за державною моделлю: kerndoelen SLO (9 leergebieden) і examenprogramma's. Держава задає цілі, а теми й порядок обирає школа (за методикою), тому звіряйте набори з підручником класу.");
+    var note = el("p", "mute small", T("Структура й предмети — за державною моделлю: kerndoelen SLO (9 leergebieden) і examenprogramma's. Держава задає цілі, а теми й порядок обирає школа (за методикою), тому звіряйте набори з підручником класу."));
     p1.appendChild(note);
     var lk = el("p", "small"); M.links.forEach(function (l, i) { if (i) lk.appendChild(document.createTextNode(" · ")); lk.appendChild(ext(document.createElement("a"), l[0], l[1])); }); p1.appendChild(lk);
     nlBox.appendChild(p1);
     var sub = subsNL.filter(function (s) { return s[0] === nst.sb; })[0];
-    if (!sub) { if (tr && nst.gr) nlBox.appendChild(el("div", "panel", "")).appendChild(el("p", "mute", "Обери предмет. Позначка ● — там уже є готові набори.")); return; }
+    if (!sub) { if (tr && nst.gr) nlBox.appendChild(el("div", "panel", "")).appendChild(el("p", "mute", T("Обери предмет. Позначка ● — там уже є готові набори."))); return; }
     var sets = nlSets(sub[0], nst.gr);
     if (!sets.length) {
       var no = el("div", "panel"); no.appendChild(el("h2", "", sub[1] + ", " + nst.gr));
-      no.appendChild(el("p", "mute", "Для цього класу готових наборів поки немає. Зроби гру з підручника чи аркуша: сфотографуй сторінку — картки з'являться за 10–20 секунд."));
+      no.appendChild(el("p", "mute", T("Для цього класу готових наборів поки немає. Зроби гру з підручника чи аркуша: сфотографуй сторінку — картки з'являться за 10–20 секунд.")));
       nlBox.appendChild(no); nlBox.appendChild(howPanel(sub[1], false)); return;
     }
-    var head = el("div", "panel"); head.appendChild(el("h2", "", sub[1] + " (" + sub[2] + "), " + nst.gr + ": готові набори"));
-    head.appendChild(el("p", "mute", "Картки нідерландською з українським перекладом; у грі можна обрати рівень: з перекладом або лише нідерландською.")); nlBox.appendChild(head);
+    var head = el("div", "panel"); head.appendChild(el("h2", "", T("{0}, {1}: готові набори", sub[1] + (LC === "nl" ? "" : " (" + T(sub[2]) + ")"), nst.gr)));
+    head.appendChild(el("p", "mute", T("Картки нідерландською з українським перекладом; у грі можна обрати рівень: з перекладом або лише нідерландською."))); nlBox.appendChild(head);
     sets.forEach(function (x) { x.sets.forEach(function (set) {
       var g = gameOf(set, x), link = root + "?g=" + ZG.enc(g), card = el("div", "panel");
-      card.appendChild(el("h2", "", g.t)); card.appendChild(el("p", "mute", g.p.length + " карток"));
-      var a1 = el("a", "btn wide", "Вчити і грати"); a1.href = link; var a2 = el("a", "btn alt wide", "Шпаргалка"); a2.href = link + "&sheet=1";
+      card.appendChild(el("h2", "", g.t)); card.appendChild(el("p", "mute", T("{0} карток", g.p.length)));
+      var a1 = el("a", "btn wide", T("Вчити і грати")); a1.href = link; var a2 = el("a", "btn alt wide", T("Шпаргалка")); a2.href = link + "&sheet=1";
       card.appendChild(a1); card.appendChild(a2); nlBox.appendChild(card);
     }); });
     nlBox.appendChild(howPanel(sub[1], true));
@@ -183,8 +189,8 @@
   function drawCC() {
     var cur = st.cc && cs.indexOf(st.cc) >= 0 ? st.cc : cs[0];
     ccBox.textContent = ""; ccBox.style.display = cs.length > 1 ? "" : "none";
-    var c = el("div", "chips"); c.setAttribute("role", "group"); c.setAttribute("aria-label", "Країна");
-    cs.forEach(function (k) { chip(c, (k === "UA" ? "🇺🇦 " : k === "NL" ? "🇳🇱 " : "") + ((ZG.COUNTRIES[k] || {}).name || k), cur === k, function () { st.cc = k; save(); drawCC(); }); });
+    var c = el("div", "chips"); c.setAttribute("role", "group"); c.setAttribute("aria-label", T("Країна"));
+    cs.forEach(function (k) { chip(c, (k === "UA" ? "🇺🇦 " : k === "NL" ? "🇳🇱 " : "") + cname(k), cur === k, function () { st.cc = k; save(); drawCC(); }); });
     ccBox.appendChild(c);
     var isNL = cur === "NL", isUA = cur === "UA";
     nlBox.style.display = isNL ? "" : "none"; uaPanel.style.display = isUA ? "" : "none"; $("res").style.display = isUA ? "" : "none";
@@ -193,10 +199,10 @@
     var other = $("cc-other"); if (other) other.remove();
     if (!isNL && !isUA) {
       var o = el("div", "panel"); o.id = "cc-other";
-      o.appendChild(el("h2", "", "Програма: " + ((ZG.COUNTRIES[cur] || {}).name || cur)));
-      o.appendChild(el("p", "", "Програму цієї країни ще не додано. Зроби гру з підручника чи аркуша: сфотографуй сторінку — картки з'являться за 10–20 секунд."));
-      o.appendChild(el("p", "mute", "Дитина вчиться і в українській школі? Познач це в профілі («Про себе» → «Країна навчання») — тут з'явиться українська програма."));
-      var a = el("a", "btn wide", "Зробити гру зі свого матеріалу"); a.href = "../#create"; o.appendChild(a);
+      o.appendChild(el("h2", "", T("Програма: {0}", cname(cur))));
+      o.appendChild(el("p", "", T("Програму цієї країни ще не додано. Зроби гру з підручника чи аркуша: сфотографуй сторінку — картки з'являться за 10–20 секунд.")));
+      o.appendChild(el("p", "mute", T("Дитина вчиться і в українській школі? Познач це в профілі («Про себе» → «Країна навчання») — тут з'явиться українська програма.")));
+      var a = el("a", "btn wide", T("Зробити гру зі свого матеріалу")); a.href = "../#create"; o.appendChild(a);
       uaPanel.parentNode.insertBefore(o, uaPanel);
     }
   }
@@ -211,8 +217,8 @@ var l=document.getElementById("zg-menubtn");if(!l)return;
 function close(b){var m=document.getElementById("zg-menu");if(m)m.remove();document.removeEventListener("keydown",k,true);l.setAttribute("aria-expanded","false");if(b)l.focus();}
 function k(e){if(e.key==="Escape"){e.preventDefault();close(true);}}
 l.addEventListener("click",function(e){e.preventDefault();if(document.getElementById("zg-menu"))return close(true);
-var m=document.createElement("div");m.id="zg-menu";m.setAttribute("role","dialog");m.setAttribute("aria-label","Розділи");
-m.innerHTML='<div class="zm-bg"></div><nav class="zm-box">'+M.map(function(x){return '<a class="zm-it" href="'+x[2]+'"><span aria-hidden="true">'+x[0]+'</span>'+x[1]+'</a>';}).join("")+'</nav>';
+var m=document.createElement("div");m.id="zg-menu";m.setAttribute("role","dialog");m.setAttribute("aria-label",ZG.t("Розділи"));
+m.innerHTML='<div class="zm-bg"></div><nav class="zm-box">'+M.map(function(x){return '<a class="zm-it" href="'+x[2]+'"><span aria-hidden="true">'+x[0]+'</span>'+ZG.esc(ZG.t(x[1]))+'</a>';}).join("")+'</nav>';
 document.body.appendChild(m);l.setAttribute("aria-expanded","true");m.querySelector(".zm-bg").onclick=function(){close(true);};
 document.addEventListener("keydown",k,true);m.querySelector(".zm-it").focus();});})();
 </script>
