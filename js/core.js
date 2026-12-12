@@ -443,6 +443,16 @@
     ["informatics", "Інформатика", "💻", "tech"], ["technology", "Технології", "🛠️", "tech"], ["arts", "Мистецтво", "🎨", "arts"], ["pe", "Фізична культура", "🏃", "pe"],
     ["other", "Інше", "📘", ""],
   ];
+  /* публічні джерела матеріалу: єдиний список для сторінок «Шкільна програма», «Конкурси» і конструктора */
+  ZG.SOURCES = [
+    ["📘", "Підручники: бібліотека ІМЗО", "https://lib.imzo.gov.ua", "клас → предмет → автор, як у твого підручника"],
+    ["📘", "Підручники 1–11 класів: Електронна шкільна бібліотека", "https://shkola.in.ua/pidruchnyky/", "PDF, підручники НУШ можна читати онлайн"],
+    ["📘", "Смарт-підручники", "https://book1.smarttextbook.com.ua/course/index.php?categoryid=4", "електронні курси за класами"],
+    ["🎬", "Всеукраїнська школа онлайн", "https://lms.e-school.net.ua", "відеоуроки й конспекти; безкоштовний акаунт, реєструйся разом з дорослими"],
+    ["📝", "Тести минулих років: УЦОЯО", "https://testportal.gov.ua", "для старших класів і підготовки до конкурсів"],
+    ["📋", "Навчальні програми: МОН", "https://mon.gov.ua", "перелік тем за класом і предметом"],
+  ];
+  ZG.sourcesHTML = () => "<ul class=\"src-list\">" + ZG.SOURCES.map((x) => "<li>" + x[0] + " <a href=\"" + ZG.esc(x[2]) + "\" target=\"_blank\" rel=\"noopener\">" + ZG.esc(ZG.t(x[1])) + "</a>: " + ZG.esc(ZG.t(x[3])) + "</li>").join("") + "</ul>";
   ZG.subjectInfo = (k) => { const s = ZG.SUBJECTS.find((x) => x[0] === k); return s ? { key: s[0], name: ZG.t(s[1]), emo: s[2], area: s[3] } : null; };
   const B = "(?<![\\p{L}])";
   /* порядок важливий: вужчі предмети перед ширшими */
@@ -1093,6 +1103,7 @@
     if (location.hash === "#create") return ZG.go("create");
     if (location.hash === "#pro") return ZG.go("pro");
     if (location.hash === "#contests") return ZG.go("contests");
+    if (location.hash === "#openlink") return ZG.go("openlink");
     return ZG.go("home");
   };
 })();

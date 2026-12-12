@@ -81,6 +81,7 @@
       <section class="panel"><h2>${E(ZG.t("Готові набори"))}</h2>${sets}</section>
       <section class="panel"><h2>${E(ZG.t("Як підготуватися: 7 кроків"))}</h2><ol class="ct-steps">${steps.map((s) => `<li><b>${E(ZG.t(s[0]))}.</b> ${E(ZG.t(s[1]))}</li>`).join("")}</ol>
         <div class="row"><button class="btn" id="ct-new">${E(ZG.t("Зробити свою гру"))}</button></div></section>
+      <section class="panel"><h2>${E(ZG.t("Де взяти матеріал"))}</h2>${ZG.sourcesHTML()}</section>
       <section class="panel"><h2>${E(ZG.t("Офіційні умови конкурсу Яцика (Київ, 2026/27)"))}</h2>
         <p class="mute">${E(ZG.t("Зграя не пов'язана з організаторами. Дати, класи й правила завжди перевіряйте в них."))}</p>
         <p><a href="https://docs.google.com/document/d/1s-tLbKtdtwAOGc-WL4KGjHTGVsFjpa4P/edit" target="_blank" rel="noopener">${E(ZG.t("Умови II та III етапів"))}</a></p></section></div>`;
