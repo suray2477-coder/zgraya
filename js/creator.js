@@ -599,6 +599,39 @@
     };
   }
 
+  /* ---------- «Сьогодні повторити»: картки, що чекають повтору в усіх іграх (інтервали WAIT) ---------- */
+  function todayHTML() {
+    const rows = [];
+    ZG.library.list().forEach((x) => {
+      const raw = ZG.store.get(ZG.progress.key(x.id), null); if (!raw) return;
+      const p = ZG.progress.load(x.id), ks = Object.keys(p.cards || {});
+      const due = ks.filter((k) => p.cards[k] && p.cards[k].seen > 0 && ZG.mastery.isDue(p.cards[k])).length;
+      if (due > 0) rows.push({ x, due });
+    });
+    if (!rows.length) return `<div id="h-today" hidden></div>`;
+    rows.sort((a, b) => b.due - a.due);
+    const total = rows.reduce((a, r) => a + r.due, 0);
+    const list = rows.slice(0, 3).map((r) => `<a class="today-it" href="${E(ZG.link({ g: r.x.raw }))}"><span class="today-t">${E(r.x.t || "")}</span><span class="today-n">${E(ZG.t("Чекає повтору: {0}", r.due))}</span><b class="today-go" aria-hidden="true">▶</b></a>`).join("");
+    return `<section class="panel home-today" id="h-today"><div class="sec-h"><h2>${E(ZG.t("Сьогодні повторити"))}</h2><span class="pill">${total}</span></div>
+      <p class="mute small">${E(ZG.t("Повтор через день, три дні, тиждень — так запам'ятовується надовго."))}</p><div class="today-list">${list}</div></section>`;
+  }
+  /* ---------- «Завдання від батьків»: ігри, отримані за посиланням від батьків (позначка from в бібліотеці) ---------- */
+  function parentTasksHTML() {
+    const rows = [];
+    ZG.library.list().forEach((x) => {
+      if (!x || x.from !== "parent") return;
+      let g = null; try { g = ZG.dec(String(x.raw).replace(/ /g, "+")); } catch (e) { g = null; }
+      if (!g || !Array.isArray(g.p)) return;
+      const p = ZG.progress.load(x.id), s = ZG.progress.summary(Object.assign({}, g, { p: g.p }), p);
+      rows.push({ x, g, s, played: Object.keys(p.cards || {}).length > 0 });
+    });
+    if (!rows.length) return `<div id="h-ptask" hidden></div>`;
+    const list = rows.slice(0, 3).map((r) => {
+      const pm = ZG.cleanText(r.g.pm || "", 140, { phones: false, bad: false });
+      return `<a class="today-it" href="${E(ZG.link({ g: r.x.raw }))}"><span class="today-t">${E(r.x.t || "")}${pm ? `<small class="mute ptask-pm">💬 ${E(pm)}</small>` : ""}</span><span class="today-n">${E(r.played ? ZG.t("Опановано: {0} з {1}", r.s.master, r.s.total) : ZG.t("Ще не грав"))}</span><b class="today-go" aria-hidden="true">▶</b></a>`;
+    }).join("");
+    return `<section class="panel home-today" id="h-ptask"><div class="sec-h"><h2>${E(ZG.t("Завдання від батьків"))}</h2><span class="pill">${rows.length}</span></div><div class="today-list">${list}</div></section>`;
+  }
   /* ---------- «Мої ігри» ---------- */
   function libHTML() {
     /* свої ігри — зверху (свіжі першими), 3 приклади поточного віку — під ними; приклади можна сховати */
@@ -735,7 +768,7 @@
     ZG.setTheme(myTheme());
     proChip();
     seedSamples();
-    $("#app").innerHTML = `<div class="zg-home" data-route="home">${profileHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
+    $("#app").innerHTML = `<div class="zg-home" data-route="home">${profileHTML()}${parentTasksHTML()}${todayHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
     bindProfile(); bindMake(); bindVideo(); bindLib(); bindSubj(); bindExtra();
   }
   ZG.route("home", () => { ui.linkOpen = false; ui.themeOpen = false; renderHome(); });
@@ -962,11 +995,12 @@
       ZG.t("КРОК 4. ХИБНІ ВАРІАНТИ. Для кожної картки дай 3 правдоподібні неправильні відповіді з того самого предмета й теми, того самого типу й формату, що й правильна: числа — близькі за величиною й з тими ж одиницями, слова — та сама частина мови, формули — схожі. Вони мають бути неправильними для того, хто знає тему, але не абсурдними і не збігатися з правильною."),
       emo ? "- " + ZG.t("Для карток з емодзі хибні варіанти — теж емодзі.") : "",
       "",
-      ZG.t("ІНОЗЕМНА МОВА. Якщо матеріал написано іншою мовою, ніж {0} (наприклад, англійською), роби двомовну гру:", o.explLang),
+      ZG.t("ІНОЗЕМНА МОВА. Якщо матеріал написано іншою мовою, ніж {0} (наприклад, англійською), роби двомовну гру:", (o.explLang || "").toLowerCase()),
       "- " + ZG.t("Після рядка «Предмет:» додай рядок «Мова: код» — код мови матеріалу (en, de, nl, pl, fr…)."),
-      "- " + ZG.t("Кожне поле картки (питання, відповідь, пояснення, кожну хибну) пиши як «оригінал // переклад»: оригінал — мовою матеріалу, переклад — {0}. Роздільник — « // » з пробілами з обох боків. У перекладі не став крапку з комою.", o.explLang),
+      "- " + ZG.t("Кожне поле картки (питання, відповідь, пояснення, кожну хибну) пиши як «оригінал // переклад»: оригінал — мовою матеріалу, переклад — {0}. Роздільник — « // » з пробілами з обох боків. У перекладі не став крапку з комою.", (o.explLang || "").toLowerCase()),
       "- " + ZG.t("Хибні варіанти: «A // переклад A | B // переклад B | C // переклад C». Заголовки тем: «## Original // Переклад»."),
-      "- " + ZG.t("Терміни перекладай послідовно. Якщо матеріал вже мовою {0} — нічого цього не роби, пиши як зазвичай.", o.explLang),
+      "- " + ZG.t("У двомовній грі «Мова питань і відповідей» з параметрів — це мова оригіналу."),
+      "- " + ZG.t("Терміни перекладай послідовно. Якщо матеріал вже мовою {0} — нічого цього не роби, пиши як зазвичай.", (o.explLang || "").toLowerCase()),
       "",
       ZG.t("ПАРАМЕТРИ:"),
       "- " + ZG.t("Вік гравця: {0}", o.age),
@@ -985,7 +1019,21 @@
       "- " + ZG.t("Групуй картки за темами: перед кожною групою — рядок «## Назва теми» (2–6 тем). Якщо тема одна — не пиши заголовків."),
       "- " + ZG.t("Якщо правильних відповідей кілька, розділи їх вертикальною рискою в полі відповіді: варіант1 | варіант2. Формули пиши як є (наприклад 360 / КОБ), тут коса риска — це ділення."),
       emo ? "" : "- " + ZG.t("Хімічні рівняння пиши окремими рядками зі стрілкою -> і без коефіцієнтів, наприклад: H2 + O2 -> H2O"),
-      "- " + ZG.t("Пояснення: одне коротке речення з матеріалу — чому саме так (факт, причина, правило). Простими словами для віку {0}. Підказку, як запам'ятати, додавай лише коли вона справді влучна; порожні фрази на кшталт «Запам'ятай: …», «Шукай слово …», «Асоціюй з …» не пиши.", o.age),
+      ZG.t("ПОЯСНЕННЯ (до 220 символів) розкриває принцип, а не повторює відповідь:"),
+      "- " + ZG.t("математика, фізика, хімія: формула або правило і короткий хід розв'язку;"),
+      "- " + ZG.t("мови: граматичне правило, переклад або приклад у реченні;"),
+      "- " + ZG.t("історія, біологія, географія: причина і наслідок або функція процесу."),
+      ZG.t("У поясненні не став крапку з комою."),
+      "- " + ZG.t("Пиши пояснення простими словами для віку {0}; порожні фрази на кшталт «Запам'ятай: …» не додавай.", o.age),
+      "",
+      ZG.t("ПЕРЕД ВІДПОВІДДЮ ПЕРЕВІР КОЖНУ КАРТКУ:"),
+      ZG.t("1. Відповідь збігається з матеріалом."),
+      ZG.t("2. Розрахунки, формули, рівняння й одиниці правильні."),
+      ZG.t("3. Питання зрозуміле без підручника та малюнка, усі дані є в ньому."),
+      ZG.t("4. Жоден хибний варіант не є правильним."),
+      ZG.t("Якщо фото розмите, текст обрізаний, умова неповна або розрахунок чи факт викликає сумнів, одразу після картки додай окремий рядок:"),
+      ZG.t("? коротка причина, що саме перевірити"),
+      "",
       "- " + ZG.t("Хибні варіанти не можуть бути теж правильними за текстом (наприклад, інший ізотоп, який теж згадано, чи інша допустима одиниця). Числа пиши з десятковою комою, як у матеріалі; формули — символами (φ, ′, ², √, ≠, Δ, →), а не словами «phi», «delta»."),
       "- " + ZG.t("Пиши грамотно, без вигаданих слів і без символів інших абеток."),
       "- " + ZG.t("Факти бери лише з матеріалу, нічого не вигадуй (власні тут — тільки розв'язки завдань і хибні варіанти)."),
@@ -1032,7 +1080,7 @@
     const pr = ZG.profile.get();
     /* вік гравців: учень грає сам — його вік; батьки й вчителі роблять гру для дітей — не «Дорослі» */
     const roleNow = validRole(pr.role);
-    const agDef = roleNow === "student" ? (ZG.AGES[pr.age] ? pr.age : DEF.ag) : roleNow === "parent" ? "p" : "m";
+    const agDef = roleNow === "student" ? (ZG.AGES[pr.age] ? pr.age : DEF.ag) : roleNow === "parent" ? (ZG.AGES[pr.age] && pr.age !== "a" ? pr.age : "p") : "m";
     const st = Object.assign({}, DEF, { role: roleNow, ag: agDef }, ZG.store.get("zg2:creator", {}));
     if (ROLE_KEYS.indexOf(st.role) < 0) st.role = "student";
     if (!ZG.COUNTRIES[st.cc]) st.cc = "UA";
@@ -1101,6 +1149,8 @@
             <li>${E(ZG.t("Хімічні рівняння пиши зі стрілкою, без коефіцієнтів — гра підбере їх сама:"))} <code>CH4 + O2 -> CO2 + H2O</code></li>
             <li><code>## ${E(ZG.t("Метали"))}</code> — ${E(ZG.t("заголовок теми: картки під ним групуються в шпаргалці."))}</li>
             <li>${E(ZG.t("Інші рядки, що починаються з #, ігноруються."))}</li>
+            <li>${E(ZG.t("Двомовна гра: додай рядок «Мова: en» і пиши кожне поле як «оригінал // переклад»:"))} <code>Hello // Привіт</code></li>
+            <li>${E(ZG.t("Рядок «? причина» одразу після картки — позначка сумніву: її видно лише тобі на екрані перевірки."))}</li>
           </ul></details>
         <div class="cr-stats" id="cr-stats" aria-live="polite"></div>
         <div class="cr-preview" id="cr-preview"></div>
@@ -1113,6 +1163,8 @@
         <p class="cr-rolehint" id="cr-rolehint"></p>
         <label class="f" for="cr-au">${E(ZG.t("Підпис автора"))}</label>
         <input id="cr-au" maxlength="30">
+        <div id="cr-pmrow" hidden><label class="f" for="cr-pm">${E(ZG.t("Повідомлення дитині (необов'язково)"))}</label>
+          <input id="cr-pm" maxlength="140" placeholder="${E(ZG.t("Напр.: Ти впораєшся! Потренуйся 10 хвилин."))}"></div>
         <div class="grid2">
           <div><label class="f" for="cr-ag">${E(ZG.t("Вік гравців"))}</label><select id="cr-ag">${ageOpts}</select></div>
           <div><label class="f" for="cr-cc">${E(ZG.t("Країна школи"))}</label><select id="cr-cc">${ccOpts}</select></div>
@@ -1144,6 +1196,7 @@
       ZG.$$(".cr-roles button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.role === r)));
       $("#cr-rolehint").textContent = roleInfo(r).hint;
       $("#cr-au").placeholder = ZG.t("Напр.: {0}", roleInfo(r).au);
+      $("#cr-pmrow").hidden = r !== "parent";
     };
     const fillEx = () => {
       const ex = ZG.COUNTRIES[st.cc].exams;
@@ -1157,7 +1210,7 @@
     };
     const fillTL = () => { const el = $("#cr-tlang"); el.placeholder = defTaskLang(st.cc); el.value = st.tl || ""; };
     const fillForm = () => {
-      ta.value = st.text; $("#cr-t").value = st.t; $("#cr-sb").value = st.sb || ""; $("#cr-au").value = st.au; $("#cr-ag").value = st.ag; $("#cr-cc").value = st.cc;
+      ta.value = st.text; $("#cr-t").value = st.t; $("#cr-sb").value = st.sb || ""; $("#cr-au").value = st.au; $("#cr-pm").value = st.pm || ""; $("#cr-ag").value = st.ag; $("#cr-cc").value = st.cc;
       $("#cr-q").value = st.q; $("#cr-a").value = st.a; $("#cr-ul").value = st.ul;
       fillEx(); fillTh(); fillTL(); setRole(st.role);
     };
@@ -1192,8 +1245,22 @@
         const side = (arr, off) => arr.map((f, i) => (c[off + i] > 1 ? `<b>${c[off + i]}</b>` : "") + ZG.fmt(f)).join(" + ");
         return `<div class="pv-eq">${side(Lf, 0)} → ${side(R, Lf.length)}</div>`;
       }).join("");
-      $("#cr-preview").innerHTML = (cards ? `<p class="mute small">${E(n > 5 ? ZG.t("Перші 5 з {0}:", n) : ZG.t("Так це виглядатиме:"))}</p>${cards}` : "") +
+      const nDoubt = Object.keys(parsed.doubts || {}).length;
+      const nTr = parsed.pairs.filter((x) => Array.isArray(x[4])).length;
+      const bilMsg = nTr && !parsed.lang ? ZG.t("Є переклади « // », але немає рядка «Мова: en» — гра не стане двомовною.")
+        : parsed.lang && !nTr ? ZG.t("Є рядок «Мова: {0}», але жодна картка не має перекладу « // ».", parsed.lang)
+        : nTr && nTr < n ? ZG.t("Двомовна гра: {0} із {1} карток мають переклад.", nTr, n) : "";
+      if (bilMsg) $("#cr-stats").insertAdjacentHTML("beforeend", `<span class="st warn">${E(bilMsg)}</span>`);
+      else if (nTr) $("#cr-stats").insertAdjacentHTML("beforeend", `<span class="st ok">${E(ZG.t("Двомовна гра: усі картки з перекладом"))}</span>`);
+      $("#cr-preview").innerHTML = (nDoubt ? `<p class="st warn cr-doubt">⚠ ${E(ZG.t("AI не впевнений у картках: {0}. Перевір їх перед грою.", nDoubt))}</p>` : "") +
+        (n && ZG.review ? `<p><button type="button" class="btn ghost sm" id="cr-review">🔍 ${E(ZG.t("Перевірити всі картки ({0})", n))}${st.vf && st.vf === ZG.hash(st.text || "") ? " ✔" : ""}</button></p>` : "") +
+        (cards ? `<p class="mute small">${E(n > 5 ? ZG.t("Перші 5 з {0}:", n) : ZG.t("Так це виглядатиме:"))}</p>${cards}` : "") +
         (eqs ? `<p class="mute small">${E(ZG.t("Рівняння: коефіцієнти підібрано автоматично"))}</p>${eqs}` : "");
+      const rb = $("#cr-review");
+      if (rb) rb.onclick = () => ZG.review.open({
+        text: st.text, verified: !!st.vf && st.vf === ZG.hash(st.text || ""),
+        onApply: (txt, ver) => { const ta = $("#cr-text"); st.text = txt; if (ta) ta.value = txt; st.vf = ver ? ZG.hash(txt) : ""; save(); renderParse(); ZG.toast(ZG.t("Картки оновлено")); },
+      });
     };
 
     const makePrompt = () => buildMaterialPrompt({
@@ -1251,7 +1318,7 @@
     ta.oninput = () => { st.text = ta.value; clearTimeout(tmr); tmr = setTimeout(() => { save(); if (ta.isConnected) renderParse(); }, 150); };
     const bindField = (id, key, after) => { const el = $(id); el.oninput = el.onchange = () => { st[key] = el.value; save(); if (after) after(); }; };
     bindField("#cr-t", "t", () => { st.tAuto = 0; });
-    { const se = $("#cr-sb"); se.onchange = () => { st.sb = se.value; st.sbAuto = se.value ? 0 : 1; save(); }; } bindField("#cr-au", "au"); bindField("#cr-q", "q"); bindField("#cr-a", "a"); bindField("#cr-ex", "ex"); bindField("#cr-th", "th"); bindField("#cr-ul", "ul");
+    { const se = $("#cr-sb"); se.onchange = () => { st.sb = se.value; st.sbAuto = se.value ? 0 : 1; save(); }; } bindField("#cr-au", "au"); bindField("#cr-pm", "pm"); bindField("#cr-q", "q"); bindField("#cr-a", "a"); bindField("#cr-ex", "ex"); bindField("#cr-th", "th"); bindField("#cr-ul", "ul");
     const agSync = () => ZG.$$("[data-agv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agv === st.ag)));
     agSync();
     ZG.$$("[data-agv]").forEach((b) => (b.onclick = () => { const sel = $("#cr-ag"); sel.value = b.dataset.agv; sel.dispatchEvent(new Event("change")); agSync(); }));
@@ -1279,13 +1346,15 @@
   });
 
   function buildGame(st, parsed, cs) {
-    const game = { v: 2, t: (st.t || "").trim() || ZG.t("Тренування"), au: (st.au || "").trim(), r: st.role, ag: st.ag, cc: st.cc, ex: st.ex || "",
+    const game = { v: 2, t: ZG.cleanTitle(st.t || "") || ZG.t("Тренування"), au: ZG.cleanAuthor(st.au || ""), r: st.role, ag: st.ag, cc: st.cc, ex: st.ex || "",
       q: (st.q || "").trim() || ZG.t("Питання"), a: (st.a || "").trim() || ZG.t("Відповідь"), cs };
     if (st.th && ZG.THEMES[st.th]) game.th = st.th;
     if (st.ul) game.ul = st.ul;
     if (parsed.task) game.tk = parsed.task;
     if (parsed.lang && (parsed.pairs || []).some((c) => Array.isArray(c[4]))) { game.l = parsed.lang; game.tl = ZG.lang; } /* двомовна гра: мова завдання й мова перекладу */
     if (st.sb) game.sb = st.sb;
+    if (st.role === "parent") { const pm = ZG.cleanText(st.pm || "", 140, { phones: false, bad: false }); if (pm) game.pm = pm; } /* коротке повідомлення від батьків: бачить дитина */
+    if (st.vf && st.vf === ZG.hash(st.text || "")) game.vf = 1; /* «Перевірено дорослим» — довіра, не доказ; скидається, якщо текст змінили */
     game.p = parsed.pairs; game.e = parsed.eqs;
     return game;
   }
@@ -1400,12 +1469,12 @@
     box.innerHTML = `<section class="panel cr-done">
         <div class="done-h"><span class="done-badge">${E(ZG.t("Готово"))}</span><h2>${E(t)}</h2></div>
         <p class="mute small">${E(nCards(game.p.length))}${game.e.length ? ", " + E(nEqs(game.e.length)) : ""} · ${E(ZG.t("гра збережена в «Мої ігри» на цьому пристрої."))}</p>
-        ${long ? `<div class="cr-warn"><b>${E(ZG.t("Посилання дуже довге ({0} символів).", link.length))}</b> ${E(ZG.t("Деякі месенджери можуть його обрізати. Краще розбити матеріал на частини до 60 рядків."))}
+        ${long ? `<div class="cr-warn"><b>${E(ZG.t("Посилання дуже довге ({0}).", ZG.plural(link.length, ZG.t("символ"), ZG.t("символи"), ZG.t("символів"))))}</b> ${E(ZG.t("Деякі месенджери можуть його обрізати. Краще розбити матеріал на частини до 60 рядків."))}
           <button class="btn sm" id="cr-split">${E(ZG.t("Розбити на частини"))}</button><div id="cr-parts"></div></div>` : ""}
         <a class="btn wide cr-play" id="cr-play" href="${E(link)}">${E(ZG.t("Грати зараз"))}</a>
         <a class="btn ghost wide cr-sheet" id="cr-sheet" href="${E(link + "&sheet=" + (["teacher", "tutor"].indexOf(validRole(ZG.profile.get().role)) >= 0 ? "class" : "1"))}">📄 ${E(ZG.t("Зробити шпаргалку"))}</a>
         <div class="cr-share">${sb.html}</div>
-        <details class="cr-raw"><summary id="cr-linkh">${E(ZG.t("Посилання ({0} символів)", link.length))}</summary><textarea readonly rows="3" id="cr-link">${E(link)}</textarea><button class="btn ghost sm" id="cr-copylink">${E(ZG.t("Копіювати посилання"))}</button></details>
+        <details class="cr-raw"><summary id="cr-linkh">${E(ZG.t("Посилання ({0})", ZG.plural(link.length, ZG.t("символ"), ZG.t("символи"), ZG.t("символів"))))}</summary><textarea readonly rows="3" id="cr-link">${E(link)}</textarea><button class="btn ghost sm" id="cr-copylink">${E(ZG.t("Копіювати посилання"))}</button></details>
       </section>${extra}`;
     sb.sh.forEach(([id, txt]) => { ZG.bindShare(id, txt, link); localizeShare(id); });
     /* коротке посилання для копіювання, повідомлення батькам і QR */

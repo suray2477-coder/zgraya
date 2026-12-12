@@ -44,7 +44,12 @@
   function loadRun() {
     const r = G ? ZG.store.get(RUNKEY(), null) : null;
     if (!r) return null;
-    if (r.v !== 1 || ZG.now() - r.ts > 7 * ZG.DAY || !Array.isArray(r.queue) || r.i >= r.queue.length || r.queue.some((x) => !BY[x.k])) { dropRun(); return null; }
+    if (typeof r !== "object" || r.v !== 1 || ZG.now() - r.ts > 7 * ZG.DAY || !Array.isArray(r.queue) || r.i >= r.queue.length || r.queue.some((x) => !x || !BY[x.k])) { dropRun(); return null; }
+    /* дані зі сховища/?imp= не довіряємо: числа — у межі, режим — лише відомий формат */
+    const N = (v, lo, hi) => { v = +v; return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
+    ["i", "right", "total", "streak", "best", "t0", "r0", "lv0", "lives", "hp", "hpMax", "retries"].forEach((k) => { if (r[k] != null && typeof r[k] !== "object") r[k] = N(r[k], 0, 4e12); });
+    if (typeof r.mode !== "string" || !/^[a-z]{1,12}$/.test(r.mode)) { dropRun(); return null; }
+    if (r.i < 0 || r.i !== Math.floor(r.i)) { dropRun(); return null; }
     return r;
   }
   function resumeRun() {
@@ -63,7 +68,7 @@
   /** «← Мої ігри»: якщо гру відкрили з головної — назад туди (зі збереженою прокруткою), інакше — на головну. */
   function goLib() {
     let fromHome = false;
-    try { const u = new URL(document.referrer); fromHome = u.origin === location.origin && u.pathname === location.pathname && !u.searchParams.get("g"); } catch (e) {}
+    try { const u = new URL(document.referrer); fromHome = u.origin === location.origin && u.pathname === location.pathname && !u.searchParams.get("g") && !u.hash; } catch (e) {} /* з #create («Грати зараз») — на головну, а не назад у творець */
     if (fromHome && history.length > 1) history.back(); else location.href = ZG.base;
   }
 
@@ -72,7 +77,8 @@
     let c = null;
     try { c = ZG.dec(ZG.params.get("c")); } catch (e) { c = null; }
     if (!c || typeof c !== "object" || !(+c.total > 0)) return null;
-    return { n: ZG.cleanNick(c.n) || "?", right: Math.max(0, +c.right || 0), total: +c.total || 0, ms: Math.max(0, +c.ms || 0), rating: +c.rating || 0 };
+    const tot = Math.min(1000, Math.round(+c.total));
+    return { n: ZG.cleanNick(c.n) || "?", right: Math.max(0, Math.min(tot, Math.round(+c.right || 0))), total: tot, ms: Math.max(0, Math.min(36e5, +c.ms || 0)), rating: Math.max(0, Math.min(3000, Math.round(+c.rating || 0))) };
   }
   ZG.student = { challengeTarget: readChallenge() };
 
@@ -144,7 +150,7 @@
       const el = (ZG.now() - t0) / 1000, left = Math.max(0, lim - el), box = ZG.$("#s-qt");
       if (left > 0) {
         bar.style.width = ((left / lim) * 100).toFixed(1) + "%";
-        if (num) num.textContent = Math.ceil(left) + " с";
+        if (num) num.textContent = Math.ceil(left) + " " + ZG.t("с");
         if (box) box.classList.toggle("low", left <= 5);
         return;
       }
@@ -184,6 +190,8 @@
   const uniq = (a) => Array.from(new Set(a));
   /* звук події (js/sound.js — необов'язковий модуль) */
   const snd = (ev, meta) => { try { return !!(ZG.sound && ZG.sound.play(ev, meta)); } catch (e) { return false; } };
+  /** Кнопка «Далі» після відповіді інколи нижче екрана (малі телефони, довге пояснення) — підсуваємо її у видиму зону. */
+  function seeNext() { setTimeout(() => { const b = ZG.$("#s-next"); if (b && b.scrollIntoView) { try { b.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {} } }, 60); }
   /** Пояснення після помилки: «Як запам'ятати: …» — одне перше речення, решта під «ще». */
   function explHtml(expl) {
     const x = String(expl || "").trim();
@@ -194,7 +202,7 @@
     else if (x.length > 140) { const cut = x.lastIndexOf(" ", 110); head = x.slice(0, cut > 60 ? cut : 110) + "…"; rest = x; }
     const full = x.length > 140 && !m;
     const more = rest ? ` <button type="button" class="s-more"${full ? ' data-full="1"' : ""}>${E(ZG.t("ще"))}</button><span class="s-rest" hidden>${E(full ? x : rest)}</span>` : "";
-    return `<div class="s-expl"><b>${E(ZG.t("Як запам'ятати:"))}</b> <span class="s-eh">${E(head)}</span>${more}</div>`;
+    return `<div class="s-expl"><b>${E(ZG.t("Чому так:"))}</b> <span class="s-eh">${E(head)}</span>${more}</div>`;
   }
   document.addEventListener("click", (e) => {
     const b = e.target && e.target.closest && e.target.closest(".s-more");
@@ -330,12 +338,13 @@
     const total = nodes.reduce((a, x) => a + x[1].length, 0); if (!total) return;
     els[0].style.minHeight = els[0].offsetHeight + "px";
     nodes.forEach((x) => (x[0].nodeValue = "")); els[0].classList.add("dos-typing");
+    els.forEach((el) => el.setAttribute("aria-busy", "true")); /* читалка екрана чекає, поки питання допишеться, а не читає по літері */
     const step = Math.max(1, Math.ceil(total / 90)); let shown = 0;
     _typeT = setInterval(() => {
       shown += step;
       if (!els[0].isConnected) { clearInterval(_typeT); return; }
       let left = shown; nodes.forEach((x) => { const k = Math.max(0, Math.min(x[1].length, left)); x[0].nodeValue = x[1].slice(0, k); left -= k; });
-      if (shown >= total) { clearInterval(_typeT); els[0].classList.remove("dos-typing"); els[0].style.minHeight = ""; }
+      if (shown >= total) { clearInterval(_typeT); els[0].classList.remove("dos-typing"); els[0].style.minHeight = ""; els.forEach((el) => el.removeAttribute("aria-busy")); }
     }, 28);
   }
   /** Після відмальовки питання: рядки перекладу під питанням і варіантами, перемикач рівня. */
@@ -356,10 +365,12 @@
   /** Вибір рівня просто в грі: картка перемальовується, прогрес не скидається. */
   function bilPicker(S) {
     if (ZG.$("#s-blvp")) { ZG.$("#s-blvp").remove(); return; }
-    const d = document.createElement("div"); d.id = "s-blvp"; d.className = "s-blvp"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", ZG.t("Рівень"));
+    const d = document.createElement("div"); d.id = "s-blvp"; d.className = "s-blvp"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", ZG.t("Рівень"));
+    const prevFocus = document.activeElement;
     d.innerHTML = `<div class="s-blvp-bg"></div><div class="s-blvp-box"><h3>${E(ZG.t("Рівень"))}</h3>${ZG.bil.tiles(G.id)}<button type="button" class="btn ghost wide" id="s-blvp-x">${E(ZG.t("Закрити"))}</button></div>`;
     document.body.appendChild(d);
-    const close = () => { d.remove(); document.removeEventListener("keydown", esc, true); };
+    const release = ZG.trapFocus(d);
+    const close = () => { d.remove(); release(); document.removeEventListener("keydown", esc, true); const bk = prevFocus && prevFocus.isConnected ? prevFocus : ZG.$("#s-blv"); try { bk && bk.focus(); } catch (e) {} };
     const esc = (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
     document.addEventListener("keydown", esc, true);
     ZG.bil.bindTiles(d, G.id, () => { close(); if (S && S.cur && !S.cur.done && !S.cur.retry && S.queue && S.queue[S.i] && !S.cfg.sim) { renderQ(S); } });
@@ -421,7 +432,11 @@
     if (ZG.wiki && ZG.wiki.prefetchStress) setTimeout(() => ZG.wiki.prefetchStress(G), 400); /* наголоси з Вікіпедії для озвучки */
     BY = {};
     KEYS = uniq(G.p.map((p) => { const k = ZG.cardKey(p); if (!BY[k]) BY[k] = p; return k; }));
-    try { ZG.library.add(G); } catch (e) {}
+    try {
+      /* гра від батьків, відкрита вперше за посиланням (а не створена на цьому пристрої) → «Завдання від батьків» */
+      const known = ZG.library.list().some((x) => x.id === G.id);
+      ZG.library.add(!known && G.r === "parent" ? Object.assign({}, G, { from: "parent" }) : G);
+    } catch (e) {}
     ZG.setTheme(ZG.themeFor(G));
     P = ZG.progress.load(G.id);
     P.conf = P.conf || {};
@@ -478,7 +493,7 @@
     out.push({ id: "train", ico: "train", rec: true, name: ZG.t("Тренування"),
       sub: due ? (due % 10 === 1 && due % 100 !== 11 ? ZG.t("{0} картка чекає повтору", due) : due % 10 >= 2 && due % 10 <= 4 && (due % 100 < 12 || due % 100 > 14) ? ZG.t("{0} картки чекають повтору", due) : ZG.t("{0} карток чекають повтору", due)) : ZG.t("Усе повторено — можна закріпити") });
     out.push({ id: "runaways", ico: "run", name: ZG.t("Втікачі"),
-      sub: run ? ZG.t("Втікачів: {0}. Спіймай кожного!", run) : ZG.t("Втікачів немає — чисто"), off: !run, offWhy: ZG.t("Утікачів немає — чисто") });
+      sub: run ? ZG.t("Втікачів: {0}. Спіймай кожного!", run) : ZG.t("Втікачів немає — чисто"), off: !run, offWhy: ZG.t("Втікачів немає — чисто") });
     if (G.ag !== "k") out.push({ id: "boss", ico: "boss", pro: "boss", name: ZG.t("Бос теми"), sub: ZG.t("Найважчі картки. 3 життя.") });
     if (ZG.isTeen(G.ag)) {
       out.push({ id: "speed", ico: "speed", pro: "speed", name: ZG.t("Спідран"),
@@ -530,9 +545,11 @@
     app().innerHTML = `<div class="s-hub${G.ag === "k" ? " kid" : ""}">
       <div class="s-topbar s-hubtop"><button class="btn ghost sm" id="s-lib">← ${E(ZG.t("Мої ігри"))}</button></div>
       <div class="panel s-head">
-        <div class="s-kicker">${E(ZG.t("Гра"))} · ${E(ZG.t("{0} карток", KEYS.length))}</div>
+        <div class="s-kicker">${E(ZG.t("Гра"))} · ${E(ZG.plural(KEYS.length, ZG.t("картка"), ZG.t("картки"), ZG.t("карток")))}</div>
         <h1 class="s-title">${E(G.t)}</h1>
         ${G.au ? `<p class="mute s-au">${E(ZG.t("Автор: {0}", G.au))}</p>` : ""}
+        ${G.pm ? `<div class="s-pm"><span class="s-kicker">${E(ZG.t("Повідомлення від батьків"))}</span><p>💬 ${E(ZG.cleanText(G.pm, 140, { phones: false, bad: false }))}</p></div>` : ""}
+        ${G.vf ? `<p class="s-vf">✔ ${E(ZG.t("Перевірено дорослим"))}</p>` : ""}
         <div class="row s-headrow">
           <span class="pill s-me">${E(P.nick)}</span>
           <button class="s-chip" id="s-style" aria-expanded="${ui.themeOpen}">${E(ZG.t("Стиль: {0}", ZG.t(ZG.THEMES[curTheme] || ZG.THEMES.arena)))}</button>
@@ -1027,7 +1044,8 @@
     app().innerHTML = `<div class="s-play s-m-${S.mode}">
       <div class="s-topbar"><button class="btn ghost sm" id="s-exit">← ${E(ZG.t("До меню гри"))}</button><span class="s-modename">${E(modeTitle(S.mode))}</span>${qTimed(S) && RH() ? `<button class="s-rhy" id="s-rhy" aria-pressed="${RH().isOn()}" aria-label="${E(ZG.t("Фоновий ритм"))}" title="${E(ZG.t("Фоновий ритм"))}">${RH().isOn() ? "🎵" : "🔇"}</button>` : ""}</div>
       ${hudHtml(S)}
-      <div class="s-flashbox">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}</div>
+      <div class="s-flashbox" role="status" aria-live="polite">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}${fl && fl.why ? `<button type="button" class="s-whyb" id="s-why" aria-expanded="false">💡 ${E(ZG.t("Чому так?"))}</button>` : ""}</div>
+      ${fl && fl.why ? `<div class="s-whybox" id="s-whybox" hidden><div class="mute small s-whyq">${E(ZG.plain(fl.why.q))} → <b>${fmtAlts(fl.why.a)}</b></div>${explHtml(fl.why.e)}</div>` : ""}
       <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
         ${qTimed(S) ? `<div class="s-qt" id="s-qt" aria-hidden="true"><span class="s-qti">⏱</span><span class="s-qtbar"><i></i><span class="s-qte"></span></span><b></b><span class="s-qtm" aria-live="polite"></span></div>` : ""}
         <div class="s-from${kid ? " s-from-kid" : ""}"><span>${kid ? "" : E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
@@ -1046,6 +1064,7 @@
       </div>
     </div>`;
     onSubExit = () => exitRound(S); ZG.$("#s-exit").onclick = () => onSubExit(); enterSub();
+    { const wb = ZG.$("#s-why"); if (wb) wb.onclick = () => { const bx = ZG.$("#s-whybox"), open = bx.hidden; bx.hidden = !open; wb.setAttribute("aria-expanded", String(open)); }; }
     if (pausable(S) && S.total) saveRun(S);
     if (choice) {
       ZG.$$(".s-opt").forEach((b) => (b.onclick = () => submit(S, opts[+b.dataset.i], true, b)));
@@ -1092,7 +1111,7 @@
     }
     bilDecorate(S);
     typeQ();
-    S.qStart = ZG.now(); S.paused = false;
+    S.qStart = ZG.now(); S.qReady = S.qStart + 350; S.paused = false; /* 350 мс після нового питання відповіді не приймаємо: подвійний тап по «Далі» */
     startTick(S);
     startQ(S);
     { const rb = ZG.$("#s-rhy"); if (rb) rb.onclick = () => { const r = RH(), on = !r.isOn(); r.setOn(on); rb.textContent = on ? "🎵" : "🔇"; rb.setAttribute("aria-pressed", on); if (on && !S.cur.done && ZG.sound.isEnabled()) r.start(); }; }
@@ -1109,6 +1128,7 @@
   function submit(S, given, viaChoice, btn) {
     const c = S.cur;
     if (!c || c.done) return;
+    if (S.qReady && ZG.now() < S.qReady) return;
     /* малеча: друга спроба після помилки — без балів, лише показати й пояснити */
     if (pre() && c.choice && c.retry) {
       c.done = true;
@@ -1203,7 +1223,26 @@
         ZG.$("#s-next").onclick = nx; onEnter = nx;
         return;
       }
-      S.i++; renderQ(S); return;
+      if (S.cfg.speed) { S.i++; renderQ(S); return; } /* спідран — на час, там без зупинки */
+      /* правильно: лишаємо відповідь і пояснення на екрані, далі — лише кнопкою «Далі» (12.12, рішення власника: треба час побачити правильну відповідь) */
+      if (c.choice) ZG.$$(".s-opt").forEach((b) => { b.disabled = true; if (judge(c.opts[+b.dataset.i], c.v.alts) === "ok") b.classList.add("right"); });
+      else { const inp = ZG.$("#s-in"); if (inp) inp.readOnly = true; }
+      ZG.$("#s-fb").innerHTML = `<div class="s-okbox">
+        <div class="s-fbt ok">${E(S.flash ? S.flash.text : ZG.t("Правильно"))}${S.flash && S.flash.plus ? ` <b>${E(S.flash.plus)}</b>` : ""}</div>
+        <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts.join(" ")).trim()}">${fmtAlts(c.v.alts)}</b></div>
+        ${explHtml(c.v.expl)}
+        ${G.ag !== "k" && ZG.feedback ? `<button type="button" class="s-fbq" id="s-fbq">⚑ ${E(ZG.t("Тут помилка? Повідом нам"))}</button>` : ""}
+      </div>`;
+      if (bil() && blv() !== "e") { const tv = trView(c.v), box = ZG.$("#s-fb .s-okbox"); if (tv && box) { const an = box.querySelector(".s-ans"), ex = box.querySelector(".s-expl");
+        if (an && tv.alts[0]) an.insertAdjacentHTML("afterend", trLine(tv.alts.join(" / "), "s-tra")); if (ex && tv.expl) ex.insertAdjacentHTML("afterend", trLine(tv.expl, "s-tre")); } }
+      const last0 = S.cfg.iron || (S.cfg.boss && S.hp <= 0);
+      ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last0 ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
+      { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
+      const nx0 = () => { snd("ui_click"); S.i++; renderQ(S); };
+      ZG.$("#s-next").onclick = nx0; onEnter = nx0;
+      try { ZG.$("#s-next").focus({ preventScroll: true }); } catch (e) {}
+      seeNext();
+      return;
     }
     /* помилка: показати правильну відповідь і пояснення */
     ZG.haptic("error");
@@ -1242,6 +1281,7 @@
     ZG.$("#s-next").onclick = nx;
     onEnter = nx;
     if (c.choice || !ZG.$("#s-in")) { try { ZG.$("#s-next").focus({ preventScroll: true }); } catch (e) {} }
+    seeNext();
   }
 
   /** Малеча відповіла правильно: картинка світиться, гра хвалить і читає пояснення, далі — сама. */
@@ -1387,7 +1427,7 @@
     const useFirst = !S.cfg.sim && ft && ft < S.total;
     const showR = useFirst ? fr : S.right, showT = useFirst ? ft : S.total;
     renderEnd({
-      mode: S.mode, kicker, title, sub, right: showR, total: showT, r0: S.r0, r1, up, nb, wrongHtml,
+      mode: S.mode, kicker, title, sub, right: showR, total: showT, r0: S.r0, r1, up, nb, wrongHtml, ms: Math.round(ms), nWrong: uniq(S.wrong).length, sim: !!S.cfg.sim,
       extra: extra + simHtml, snd: aborted ? "" : endSnd,
       fixN: fixKeys.length, fix: fixKeys.length ? () => session({ mode: "train", keys: ZG.shuf(fixKeys), retry: 2 }) : null,
       again: () => (S.mode === "sim" ? simSetup() : startMode(S.mode)),
@@ -1448,6 +1488,9 @@
         </div>${d < 0 ? `<p class="s-micro">${E(ZG.t("Рейтинг повернеться, коли потренуєш помилки."))}</p>` : ""}`}
         ${R.mode !== "sim" && R.mode !== "eq" ? "" : ""}
       </div>
+      ${G.ag === "k" ? "" : `<div class="panel s-nextp"><div class="s-kicker">${E(ZG.t("Що далі"))}</div>
+        <p class="mute">${E(ZG.t("Повтори через день-два — тоді знання закріпиться надовго."))}</p>
+        <div class="row"><button type="button" class="btn ghost" id="s-dare">⚔ ${E(ZG.t("Кинути виклик другу"))}</button><a class="btn ghost" id="s-addmat" href="${E(ZG.base + "#create")}">＋ ${E(ZG.t("Додати матеріал"))}</a>${G.r === "parent" && R.total ? `<button type="button" class="btn ghost" id="s-toparents">✉ ${E(ZG.t("Надіслати результат батькам"))}</button>` : ""}</div></div>`}
       ${R.nb.length ? `<div class="panel s-newb"><div class="s-kicker">${E(ZG.t("Нові бейджі"))}</div><div class="s-bgrid">${R.nb.map((id) => { const b = badgeInfo(id); return `<div class="s-badge got new"><span class="s-medal"></span><b>${E(b.name)}</b><small>${E(b.desc)}${b.rare ? " · " + E(b.rare) : ""}</small></div>`; }).join("")}</div></div>` : ""}
       ${R.up.length ? `<div class="panel s-ups"><div class="s-kicker">${E(ZG.t("Картки піднялися: {0}", R.up.length))}</div><p class="s-micro s-lvlpath">${E(ZG.t("Шлях картки: {0}", L.join(" → ")))}<br>${E(ZG.t("Перша правильна відповідь — «Майже знаю». Кожен наступний раунд без помилки на картці — крок вище: «Знаю», потім «Майстер»."))}${G.ag !== "k" ? " " + E(ZG.t("Вибір із варіантів піднімає до «Майже знаю»; щоб вище — напиши відповідь сам.")) : ""}</p>${R.up.map((k) => `<div class="s-up"><span>${ZG.fmt(BY[k][0])}</span><span class="s-lvl l${lvl(k)}">${E(L[lvl(k)])}</span></div>`).join("")}</div>` : ""}
       ${R.wrongHtml || ""}
@@ -1455,6 +1498,11 @@
       <div id="s-cards"></div>
     </div>`;
     ZG.$("#s-again").onclick = R.again;
+    { const tp = ZG.$("#s-toparents"); if (tp) tp.onclick = () => {
+      const pct = R.total ? Math.round((100 * R.right) / R.total) : 0, sec = Math.max(1, Math.round((R.ms || 0) / 1000)), tm = sec >= 60 ? ZG.t("{0} хв {1} с", Math.floor(sec / 60), sec % 60) : ZG.t("{0} с", sec);
+      ZG.share(ZG.t("Тренування «{0}»: правильних {1}% ({2} з {3}), помилок: {4}, час: {5}.", G.t, pct, R.right, R.total, R.nWrong != null ? R.nWrong : R.total - R.right, tm), ZG.base);
+    }; }
+    { const d = ZG.$("#s-dare"); if (d) d.onclick = () => ZG.share(ZG.t("Кидаю виклик: гра «{0}». Мій рейтинг {1} — побий!", G.t, R.r1), ZG.gameLink(G)); }
     if (R.fix) ZG.$("#s-fix").onclick = R.fix;
     ZG.$("#s-hub").onclick = hub; onSubExit = hub; enterSub();
     onEnter = R.fix || R.again;

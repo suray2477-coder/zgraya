@@ -90,13 +90,15 @@
     if (cancelled) return;
     if (!navigator.onLine) { fail("offline"); return; }
     let r, data = {};
+    const tmo = setTimeout(() => ctl.abort(), 45000); /* без відповіді 45 с — не крутимо індикатор вічно */
     try {
       r = await fetch(ZG.API + "/api/ai/cards", {
         method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
         body: JSON.stringify({ dev: devId(), pro: isPro(), prompt: ctx.makePrompt(), images }),
       });
       data = await r.json().catch(() => ({}));
-    } catch (e) { if (!cancelled) fail(navigator.onLine ? "unavailable" : "offline"); return; }
+    } catch (e) { clearTimeout(tmo); if (!cancelled) fail(navigator.onLine ? "unavailable" : "offline"); return; }
+    clearTimeout(tmo);
     if (cancelled) return;
     if (!r.ok || !data.text) { fail(data.error || "unavailable"); return; }
     close();

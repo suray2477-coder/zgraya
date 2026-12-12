@@ -554,7 +554,8 @@
     else if (card.kind === "sim") did = ZG.gt("Написав пробну контрольну з теми «{0}».", "Написала пробну контрольну з теми «{0}».", "Пробну контрольну з теми «{0}» написано.", t);
     else if (card.kind === "badge" && badgeName(card.badge)) did = ZG.gt("Отримав відзнаку «{0}» у грі «{1}».", "Отримала відзнаку «{0}» у грі «{1}».", "Нова відзнака «{0}» у грі «{1}».", badgeName(card.badge), t);
     else did = ZG.gt("Потренувався з теми «{0}».", "Потренувалася з теми «{0}».", "Тренування з теми «{0}» виконано.", t);
-    const pct = card.mp != null ? card.mp : card.total ? Math.round((100 * (card.master || 0)) / card.total) : 0;
+    let pct = +(card.mp != null ? card.mp : card.total ? Math.round((100 * (card.master || 0)) / card.total) : 0);
+    pct = isFinite(pct) ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
     const lines = [];
     if (card.q) lines.push(T("Остання сесія: {0} правильних із {1}.", card.r || 0, card.q));
     if (card.cg) lines.push(T("Виправлено карток, на яких раніше були помилки: {0}.", card.cg));

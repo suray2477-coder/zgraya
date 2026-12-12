@@ -55,7 +55,14 @@
   /* ---------- сховище (localStorage з захистом) ---------- */
   ZG.store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    set(k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+      catch (e) {
+        /* пам'ять браузера повна або заборонена: прогрес не збережеться — кажемо про це (раз на сесію) */
+        if (!ZG._storeWarned && ZG.toast) { ZG._storeWarned = true; ZG.toast(ZG.t("Не вдалося зберегти: на пристрої немає місця. Прогрес може не зберегтися."), true); }
+        return false;
+      }
+    },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} },
   };
 
@@ -109,7 +116,7 @@
     anime: ["Autonoe", "Leda"],             /* Аніме: молодий, яскравий */
     cyber: ["Erinome", "Iapetus"],          /* Кіберпанк: чіткий, «системний» */
     field: ["Puck", "Fenrir"],              /* Стадіон: емоційний коментатор */
-    dos: ["Iapetus", "Charon"],             /* Командир (DOS): чіткий, «системний» */
+    dos: ["Iapetus", "Charon"],             /* Термінал (DOS): чіткий, «системний» */
     space: ["Charon", "Erinome"],           /* Космос: спокійний, інформативний */
   };
   ZG.KID_VOICE = ["Sulafat", "Achernar"];   /* малеча 4–6 у «дорослому» скіні: теплий / м'який */
@@ -133,11 +140,13 @@
     const [v1, v2] = ZG.voiceFor();
     const one = (voice) => {
       const url = ttsUrl(lang, clean, voice);
-      if (!ttsMem.has(url)) ttsMem.set(url, fetch(url).then((r) => {
+      const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 5000) : 0; /* голос не відповів 5 с — не висимо, лишається браузерний */
+      if (!ttsMem.has(url)) ttsMem.set(url, fetch(url, ac ? { signal: ac.signal } : undefined).then((r) => {
+        clearTimeout(tm);
         if (r.status === 503 || r.status === 404) ZG.ttsServer = false; /* сервер без голосу — більше не питаємо в цій сесії */
         if (!r.ok) throw new Error("tts " + r.status);
         return r.blob();
-      }).then((b) => URL.createObjectURL(b)).catch((e) => { ttsMem.delete(url); throw e; }));
+      }).then((b) => URL.createObjectURL(b)).catch((e) => { clearTimeout(tm); ttsMem.delete(url); throw e; }));
       return ttsMem.get(url);
     };
     return one(v1).catch((e) => (v2 && v2 !== v1 && ZG.ttsServer ? one(v2) : Promise.reject(e)));
@@ -204,7 +213,7 @@
   ZG.dec = (s) => { try { return s ? JSON.parse(LZString.decompressFromEncodedURIComponent(s)) : null; } catch (e) { return null; } };
   ZG.params = new URLSearchParams(location.search);
   ZG.base = location.origin + location.pathname;
-  ZG.link = (params) => ZG.base + "?" + Object.entries(params).filter(([, v]) => v != null && v !== "").map(([k, v]) => k + "=" + v).join("&");
+  ZG.link = (params) => ZG.base + "?" + Object.entries(params).filter(([, v]) => v != null && v !== "").map(([k, v]) => k + "=" + String(v).replace(/[^\w+\-$%.~!*(),:;\/@=]/g, encodeURIComponent)).join("&");
   /* ---------- сервер (статистика й короткі посилання) ----------
      ZG.API — адреса сервера (Cloudflare Worker), без «/» у кінці. Порожньо = сервер вимкнено:
      статистика не надсилається, ділимося довгими посиланнями. */
@@ -541,7 +550,7 @@
     run(0);
   };
   ZG.parseMaterial = (text) => {
-    const pairs = [], eqs = [], bad = [], heads = [];
+    const pairs = [], eqs = [], bad = [], heads = [], pl = [], dl = [], doubts = {};
     let title = "", task = "", subject = "", lang = "";
     const seenQ = new Set();
     /* картинки: синоніми (en/ru, «конюшня») → українська назва з набору, щоб відповіді й хибні варіанти збігалися */
@@ -564,6 +573,8 @@
       if (lg && ZG.langCode(lg[1])) { if (!lang) lang = ZG.langCode(lg[1]); return; }
       if (/^##\s+\S/.test(line)) { const hb = biSplit(line.replace(/^##\s+/, "").trim()), t = hb[0].slice(0, 60); if (heads.length && heads[heads.length - 1][0] === pairs.length) heads[heads.length - 1][1] = t; else heads.push([pairs.length, t]); return; }
       if (!line || line.startsWith("#")) return;
+      /* «? причина» одразу після картки — позначка сумніву від AI (для дорослого на екрані перевірки; дитині не показується, гра її не бачить) */
+      if (/^[?？]\s+\S/.test(line)) { if (pairs.length && dl[pairs.length - 1] == null) { dl[pairs.length - 1] = i; doubts[pairs.length - 1] = line.replace(/^[?？]\s*/, "").slice(0, 200); } return; }
       if (/->|→|=>/.test(line)) {
         const [l, r] = line.split(/->|→|=>/);
         const side = (s) => s.split("+").map((x) => x.trim().replace(/^\d+\s*/, "")).filter(Boolean);
@@ -594,10 +605,10 @@
         const trLast = parts.length >= 4 && /\|/.test(parts[parts.length - 1]) ? tr[parts.length - 1] : "";
         const t2 = [tr[0] || "", tr[1] || "", (rest.length ? tr.slice(2, parts.length - (d ? 1 : 0)).filter(Boolean).join(" ") : ""), d ? trLast || "" : ""];
         if (t2.some(Boolean)) { while (card.length < 4) card.push(""); card.push(t2); }
-        pairs.push(card);
+        pairs.push(card); pl.push(i);
       } else bad.push(i + 1);
     });
-    return { pairs, eqs, bad, title, task, subject, lang, heads: heads.filter((h) => h[0] < pairs.length) };
+    return { pairs, eqs, bad, title, task, subject, lang, heads: heads.filter((h) => h[0] < pairs.length), src, pl, dl, doubts };
   };
 
   /* ---------- гра з посилання ----------
@@ -680,8 +691,40 @@
                   badges:{id:ts}, nick } */
   ZG.progress = {
     key: (gid) => "zg2:p:" + gid,
+    /** Приводить прогрес до безпечного вигляду: усі числа — числа в межах, рядки коротші й без «<>», зайве відкидається.
+        Застосовується при читанні зі сховища, при ?imp= і при зведенні пристроїв (дані ззовні не довіряємо). */
+    sanitize(p) {
+      if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+      const N = (v, lo, hi, d) => { v = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? +v : NaN; return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+      const S = (v, n) => String(v == null ? "" : v).replace(/[<>"'`]/g, "").slice(0, n);
+      const K = (k) => typeof k === "string" && k.length <= 40;
+      const out = {};
+      out.theta = N(p.theta, -20, 20, 0); out.answers = Math.round(N(p.answers, 0, 1e7, 0));
+      out.items = {}; if (p.items && typeof p.items === "object") Object.keys(p.items).slice(0, 2000).forEach((k) => { if (K(k)) out.items[k] = N(p.items[k], -20, 20, 0); });
+      out.cards = {}; if (p.cards && typeof p.cards === "object") Object.keys(p.cards).slice(0, 2000).forEach((k) => {
+        const c = p.cards[k]; if (!K(k) || !c || typeof c !== "object") return;
+        out.cards[k] = { lvl: Math.round(N(c.lvl, 0, 4, 0)), due: N(c.due, 0, 4e12, 0), lapses: Math.round(N(c.lapses, 0, 1e4, 0)), seen: Math.round(N(c.seen, 0, 1e6, 0)), right: Math.round(N(c.right, 0, 1e6, 0)), last: N(c.last, 0, 4e12, 0) };
+        if (c.lapseR != null) out.cards[k].lapseR = typeof c.lapseR === "number" ? N(c.lapseR, 0, 4e12, 0) : S(c.lapseR, 20);
+        if (c.upR != null) out.cards[k].upR = typeof c.upR === "number" ? N(c.upR, 0, 4e12, 0) : S(c.upR, 20);
+        if (c.lapseT != null) out.cards[k].lapseT = N(c.lapseT, 0, 4e12, 0);
+      });
+      out.best = {}; if (p.best && typeof p.best === "object") Object.keys(p.best).slice(0, 30).forEach((k) => { if (K(k)) out.best[k] = N(p.best[k], 0, 1e9, 0); });
+      out.sessions = (Array.isArray(p.sessions) ? p.sessions : []).slice(-60).filter((e) => e && typeof e === "object").map((e) => ({ ts: N(e.ts, 0, 4e12, 0), mode: S(e.mode, 12), right: Math.round(N(e.right, 0, 1e5, 0)), total: Math.round(N(e.total, 0, 1e5, 0)), ms: Math.round(N(e.ms, 0, 1e9, 0)), dRating: N(e.dRating, -3000, 3000, 0) }));
+      out.sims = (Array.isArray(p.sims) ? p.sims : []).slice(-20).filter((e) => e && typeof e === "object").map((e) => {
+        const g = (v) => (typeof v === "number" && isFinite(v) ? v : v == null || v === "" ? v : S(v, 8));
+        return { ts: N(e.ts, 0, 4e12, 0), ex: S(e.ex, 40), pred: g(e.pred), predPct: N(e.predPct, 0, 100, 0), total: Math.round(N(e.total, 0, 1e5, 0)), right: Math.round(N(e.right, 0, 1e5, 0)), wrong: (Array.isArray(e.wrong) ? e.wrong : []).filter(K).slice(0, 500), real: g(e.real), realPct: N(e.realPct, 0, 100, 0) };
+      });
+      out.badges = {}; if (p.badges && typeof p.badges === "object") Object.keys(p.badges).slice(0, 60).forEach((k) => { if (/^[a-z0-9_]{1,30}$/i.test(k)) out.badges[k] = N(p.badges[k], 0, 4e12, 0); });
+      out.nick = ZG.cleanNick(p.nick || "");
+      if (p.lvfix) out.lvfix = 1;
+      if (p.toldParents != null) out.toldParents = N(p.toldParents, 0, 4e12, 0);
+      if (p.conf && typeof p.conf === "object") { out.conf = {}; Object.keys(p.conf).filter(K).slice(0, 2000).forEach((k) => { if (Array.isArray(p.conf[k])) out.conf[k] = p.conf[k].slice(0, 20).map((x) => S(x, 200)); }); }
+      if (p.revenge && typeof p.revenge === "object") out.revenge = { keys: (Array.isArray(p.revenge.keys) ? p.revenge.keys : []).filter(K).slice(0, 500), from: N(p.revenge.from, 0, 4e12, 0) };
+      if (p.eq && typeof p.eq === "object") out.eq = { solved: (Array.isArray(p.eq.solved) ? p.eq.solved : []).filter(K).slice(0, 500) };
+      return out;
+    },
     load(gid) {
-      const p = ZG.store.get(ZG.progress.key(gid), null) || {};
+      const p = ZG.progress.sanitize(ZG.store.get(ZG.progress.key(gid), null)) || {};
       /* до 06.12 перша правильна відповідь давала лише «Вчу»: картки без помилок піднімаємо до «Майже знаю» */
       if (p.cards && !p.lvfix) { Object.keys(p.cards).forEach((k) => { const c = p.cards[k]; if (c && c.lvl === 1 && !c.lapses && c.right > 0) c.lvl = 2; }); p.lvfix = 1; }
       return Object.assign({ theta: 0, answers: 0, items: {}, cards: {}, best: {}, sessions: [], sims: [], badges: {}, nick: ZG.profile.get().nick || "" }, p);
@@ -709,6 +752,7 @@
         сесії, контрольні й бейджі — об'єднати, рекорди — кращий; рейтинг — з пристрою, де грали пізніше. local — цей пристрій. */
     merge(local, inc) {
       if (!inc || typeof inc !== "object" || typeof inc.cards !== "object") return local;
+      inc = ZG.progress.sanitize(inc); local = ZG.progress.sanitize(local) || null;
       if (!local) return inc;
       const S = ZG.progress.stamp, nw = S(inc) > S(local) ? inc : local, old = nw === inc ? local : inc;
       const out = Object.assign({}, old, nw);
@@ -755,7 +799,45 @@
   ZG.NICK_B = ["Вовк", "Лис", "Сокіл", "Рись", "Ведмідь", "Борсук", "Орел", "Їжак", "Кіт", "Дракон"];
   ZG.randomNick = () => ZG.NICK_A[Math.floor(Math.random() * 10)] + ZG.NICK_B[Math.floor(Math.random() * 10)] + "-" + (10 + Math.floor(Math.random() * 90));
   /** Нік без персональних даних: без телефонів, @, посилань; до 20 символів. */
-  ZG.cleanNick = (s) => { s = String(s || "").replace(/https?:\S+|www\.\S+|@\S+|\d{5,}/gi, "").replace(/[<>]/g, "").trim().slice(0, 20); return s; };
+  /** Очищення коротких підписів, які бачать інші люди (нік, автор, назва). Невидимі й RTL-символи, посилання, t.me/домени, e-mail,
+      телефони (7+ цифр, навіть з пробілами й дефісами), «<>»; для ніка й автора — ще й лайка (ZG.isBad з app.js).
+      opts.phones=false — не чіпати цифри (назви на кшталт «1914–1918»), opts.bad=false — не фільтрувати слова. */
+  /** Утримує Tab/Shift+Tab усередині діалогу (доступність). Повертає функцію зняття. */
+  ZG.trapFocus = (box) => {
+    const onKey = (e) => {
+      if (e.key !== "Tab") return;
+      const f = Array.from(box.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')).filter((x) => !x.disabled && x.offsetParent !== null);
+      if (!f.length) return;
+      const a = f[0], z = f[f.length - 1];
+      if (!box.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+      else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  };
+  /** Множина: uk/ru/custom — 3 форми, en — 2. Форми передавати вже перекладеними. → «4 картки» */
+  ZG.plural = (n, one, few, many) => {
+    n = Math.abs(+n) || 0;
+    if (ZG.lang === "en") return n + " " + (n === 1 ? one : many);
+    const m10 = n % 10, m100 = n % 100;
+    return n + " " + (m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many);
+  };
+  ZG.cleanText = (s, max, opts) => {
+    opts = opts || {};
+    s = String(s == null ? "" : s).replace(/[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0\u0000-\u001F]/g, "");
+    s = s.replace(/(?:https?|tg|ftp):\/*\S*|www\.\S+|\bt\.me\S*|[\w.+-]+@[\w.-]+|@\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|ua|me|ru|io|gg|ly|co|tv|app|dev|info|biz|xyz|link|site|online|club|shop|top|cc|to|by|pl)\b\S*/gi, "");
+    if (opts.phones !== false) {
+      s = s.replace(/\+?\d(?:[\s\-().\u2010-\u2015]*\d){6,}/g, "");
+      s = s.replace(/\d{5,}/g, "");
+    } else s = s.replace(/\d{9,}/g, "");
+    s = s.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max || 20).trim();
+    if (opts.bad !== false && ZG.isBad && ZG.isBad(s)) return "";
+    return s;
+  };
+  ZG.cleanNick = (s) => ZG.cleanText(s, 20);
+  ZG.cleanAuthor = (s) => ZG.cleanText(s, 40);
+  ZG.cleanTitle = (s) => ZG.cleanText(s, 80, { phones: false, bad: false });
   /** Одноразове прибирання дублікатів у «Моїх іграх» (до 06.12 id рахувався від адреси з пробілами замість «+»):
       нормалізує raw, переносить прогрес на новий id, зливає однакові ігри (лишає ту, де більше прогресу). */
   ZG.libFix = () => {
@@ -780,7 +862,13 @@
   ZG.library = {
     list: () => { ZG.libFix(); return ZG.store.get("zg2:lib", []); },
     /** Додає/оновлює гру в бібліотеці пристрою: {id, raw, t, ts} */
-    add(game) { const l = ZG.library.list().filter((x) => x.id !== game.id); l.unshift({ id: game.id, raw: game.raw || ZG.enc(game), t: game.t, ts: ZG.now() }); ZG.store.set("zg2:lib", l.slice(0, 40)); },
+    add(game) {
+      const all = ZG.library.list(), old = all.find((x) => x.id === game.id), l = all.filter((x) => x.id !== game.id);
+      const e = { id: game.id, raw: game.raw || ZG.enc(game), t: game.t, ts: ZG.now() };
+      /* from:"parent" — гра отримана від батьків за посиланням (блок «Завдання від батьків»); ставиться один раз і зберігається */
+      if (game.from === "parent" || (old && old.from === "parent")) e.from = "parent";
+      l.unshift(e); ZG.store.set("zg2:lib", l.slice(0, 60));
+    },
     touch(gid) { const l = ZG.library.list(); const x = l.find((y) => y.id === gid); if (x) { x.ts = ZG.now(); ZG.store.set("zg2:lib", l.sort((a, b) => b.ts - a.ts)); } },
   };
 
@@ -881,7 +969,7 @@
   /** Теми: arena (за замовч. 12+), space, field, kids (до 12). Встановлює data-theme на <body>. */
   /* Топ-10 ігрових стилів (власні жанрові теми, без чужих назв, логотипів і персонажів) + базові. */
   ZG.THEMES = { arena: "Неон-арена", blocks: "Кубічний світ", royale: "Королівська битва", brawl: "Мультяшний бій", racing: "Гонки",
-    pixel: "Ретро-аркада", fantasy: "Фентезі-RPG", anime: "Аніме", cyber: "Кіберпанк", field: "Стадіон", dos: "Командир (DOS)", space: "Космос", kids: "Яскрава",
+    pixel: "Ретро-аркада", fantasy: "Фентезі-RPG", anime: "Аніме", cyber: "Кіберпанк", field: "Стадіон", dos: "Термінал (DOS)", space: "Космос", kids: "Яскрава",
     forest: "Казковий ліс", ocean: "Підводний світ", dino: "Динозаври", candy: "Цукерковий світ" };
   /** Мультяшні світи для малечі (власні, без чужих персонажів). */
   ZG.TOONS = ["forest", "ocean", "dino", "candy"];
@@ -1004,6 +1092,7 @@
     if (P.get("teacher") != null || location.hash === "#teacher") return ZG.go("teacher");
     if (location.hash === "#create") return ZG.go("create");
     if (location.hash === "#pro") return ZG.go("pro");
+    if (location.hash === "#contests") return ZG.go("contests");
     return ZG.go("home");
   };
 })();

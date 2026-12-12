@@ -44,6 +44,7 @@
   const BAD = ["хуй", "хує", "хуе", "хуї", "хуя", "пизд", "пізд", "бляд", "блят", "ебат", "ебан", "ебал", "єбат", "єбан", "єбал", "ёбан", "йоба", "сука", "сучк", "сучар", "мудак", "мудил", "підар", "пидар", "пидор", "підор", "педик", "гандон", "залуп", "дроч", "шлюх", "курв", "гівн", "говн", "срак", "жоп", "дебіл", "дебил", "секс", "порн", "fuck", "fck", "shit", "bitch", "cunt", "dick", "pussy", "whore", "slut", "nigg", "fag", "asshole", "bastard", "porn", "sex", "nazi", "hitler", "гітлер", "гитлер", "нацист"];
   const squash = (s) => String(s).toLowerCase().replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/@/g, "a").replace(/\$/g, "s").replace(/[^a-zа-яіїєґё]/g, "");
   const isBad = (s) => { const x = squash(s); return BAD.some((w) => x.includes(w)); };
+  ZG.isBad = isBad;
   const cleanName = (s, max) => String(s || "").replace(/https?:\S+|www\.\S+|@\S+|\d{5,}/gi, "").replace(/[<>"]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
   /* ================= іконка ================= */
@@ -194,7 +195,7 @@
     merge(d) {
       const lib = ZG.library.list(), have = new Set(lib.map((x) => x.id));
       const add = d.lib.filter((x) => x && typeof x.id === "string" && /^[0-9a-z]{1,13}$/.test(x.id) && typeof x.raw === "string" && !have.has(x.id) && ZG.dec(x.raw))
-        .map((x) => ({ id: x.id, raw: x.raw, t: String(x.t || "").slice(0, 80), ts: +x.ts || ZG.now() }));
+        .map((x) => (x.from === "parent" ? { id: x.id, raw: x.raw, t: String(x.t || "").slice(0, 80), ts: +x.ts || ZG.now(), from: "parent" } : { id: x.id, raw: x.raw, t: String(x.t || "").slice(0, 80), ts: +x.ts || ZG.now() }));
       ZG.store.set("zg2:lib", lib.concat(add).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 60));
       let np = 0;
       Object.keys(d.prog || {}).forEach((gid) => {
@@ -233,8 +234,9 @@
         const cur = ZG.store.get(TKEY, null) || {}, r = Array.isArray(cur.r) ? cur.r : [], a = Array.isArray(cur.a) ? cur.a : [];
         const uid = (x) => x.gid + "|" + String(x.n || "").trim().toLowerCase() + "|" + x.ts;
         const sr = new Set(r.map(uid)), sa = new Set(a.map(uid));
-        (d.tch.r || []).forEach((x) => { if (x && x.gid && x.n && x.ts && !sr.has(uid(x))) { sr.add(uid(x)); r.push(x); nr++; } });
-        (d.tch.a || []).forEach((x) => { if (x && x.gid && x.n && x.ts && !sa.has(uid(x))) { sa.add(uid(x)); a.push(x); nr++; } });
+        /* вхідні звіти очищаємо тим самим кодом, що й кабінет вчителя */
+        (Array.isArray(d.tch.r) ? d.tch.r : []).map(ZG.teacher.cleanR).forEach((x) => { if (x && !sr.has(uid(x))) { sr.add(uid(x)); r.push(x); nr++; } });
+        (Array.isArray(d.tch.a) ? d.tch.a : []).map(ZG.teacher.cleanA).forEach((x) => { if (x && !sa.has(uid(x))) { sa.add(uid(x)); a.push(x); nr++; } });
         ZG.store.set(TKEY, { r, a });
       }
       return { games: add.length, prog: np, rep: nr };
@@ -958,10 +960,11 @@
   /* ===== Меню розділів: натискання на лого ===== */
   const MENU = [
     ["🏠", "Головна", "home"], ["✨", "Зробити гру", "#h-make"], ["📚", "Мої предмети", "#h-subj"], ["🎮", "Мої ігри", "#h-lib"],
-    ["🎓", "Шкільна програма", "shkola"], ["🔁", "Перенести на інший пристрій", "transfer"], ["⭐", "Тарифи", "pro"],
+    ["🎓", "Шкільна програма", "shkola"], ["🏆", "Підготовка до конкурсів", "contests"], ["🔁", "Перенести на інший пристрій", "transfer"], ["⭐", "Тарифи", "pro"],
     ["👩‍🏫", "Кабінет вчителя", "teacher"], ["📄", "Умови і приватність", "legal"]
   ];
-  function closeMenu(back) { const m = document.getElementById("zg-menu"); if (m) m.remove(); document.removeEventListener("keydown", menuKey, true); const l = document.querySelector(".topbar .logo"); if (l) { l.setAttribute("aria-expanded", "false"); if (back) l.focus(); } }
+  let menuRelease = null;
+  function closeMenu(back) { const m = document.getElementById("zg-menu"); if (m) m.remove(); if (menuRelease) { menuRelease(); menuRelease = null; } document.removeEventListener("keydown", menuKey, true); const l = document.querySelector(".topbar .logo"); if (l) { l.setAttribute("aria-expanded", "false"); if (back) l.focus(); } }
   function menuKey(e) { if (e.key === "Escape") { e.preventDefault(); closeMenu(true); } }
   function menuGo(t) {
     closeMenu();
@@ -978,12 +981,13 @@
   }
   function openMenu(l) {
     if (document.getElementById("zg-menu")) return closeMenu(true);
-    const m = document.createElement("div"); m.id = "zg-menu"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", ZG.t("Розділи"));
+    const m = document.createElement("div"); m.id = "zg-menu"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", ZG.t("Розділи"));
     m.innerHTML = `<div class="zm-bg"></div><nav class="zm-box">${MENU.map((x, i) => `<button type="button" class="zm-it" data-i="${i}"><span aria-hidden="true">${x[0]}</span>${ZG.esc(ZG.t(x[1]))}</button>`).join("")}</nav>`;
     document.body.appendChild(m); l.setAttribute("aria-expanded", "true");
     m.querySelector(".zm-bg").onclick = () => closeMenu(true);
     m.querySelectorAll(".zm-it").forEach((b) => { b.onclick = () => menuGo(MENU[+b.dataset.i][2]); });
     document.addEventListener("keydown", menuKey, true);
+    menuRelease = ZG.trapFocus(m);
     const f = m.querySelector(".zm-it"); if (f) f.focus();
   }
   document.addEventListener("click", (e) => {

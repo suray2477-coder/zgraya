@@ -8,25 +8,46 @@
   const KEY = "zg2:teacher:reports";
   const ACK_RE = /(?:ZGP1:|[?&]ack=)([A-Za-z0-9+\-$_]+)/g;
 
-  const load = () => { const d = ZG.store.get(KEY, null) || {}; return { r: Array.isArray(d.r) ? d.r : [], a: Array.isArray(d.a) ? d.a : [] }; };
-  const save = (d) => ZG.store.set(KEY, d);
   const nk = (n) => String(n || "").trim().toLowerCase();
   const uid = (x) => x.gid + "|" + nk(x.n) + "|" + x.ts;
   const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+  const short = (v, n) => String(v == null ? "" : v).replace(/[<>]/g, "").slice(0, n);
+  const gradeVal = (v) => (typeof v === "number" && isFinite(v) ? v : v == null ? v : short(v, 8));
+
+  /** Очищає один звіт учня (з тексту, з імпорту/зведення пристроїв, зі сховища). → об'єкт або null. */
+  function cleanR(x) {
+    if (!x || typeof x !== "object" || !x.gid || !x.n || !x.ts) return null;
+    const o = {
+      v: 1, gid: short(x.gid, 20), t: short(x.t, 80), n: ZG.cleanNick(x.n) || "?", ag: typeof x.ag === "number" ? num(x.ag, 0) : short(x.ag, 8), cc: ZG.COUNTRIES[x.cc] ? x.cc : "XX", ts: num(x.ts, 0),
+      rating: num(x.rating, 1000), league: short(x.league, 20), master: num(x.master, 0), total: num(x.total, 0), runaways: num(x.runaways, 0),
+      s: x.s && typeof x.s === "object" ? { right: num(x.s.right, 0), total: num(x.s.total, 0) } : { right: 0, total: 0 },
+      sim: x.sim && typeof x.sim === "object" ? { pred: gradeVal(x.sim.pred), real: gradeVal(x.sim.real), ex: short(x.sim.ex, 60) } : null,
+      badges: Array.isArray(x.badges) ? x.badges.map((b) => short(b, 20)).slice(0, 30) : [],
+    };
+    if (typeof x.mp === "number" && isFinite(x.mp)) o.mp = Math.max(0, Math.min(100, x.mp));
+    if (!o.ts) return null;
+    return o;
+  }
+  /** Очищає підтвердження батьків. */
+  function cleanA(o) {
+    if (!o || typeof o !== "object" || !o.gid || !o.n || !o.ts) return null;
+    const ts = num(o.ts, 0); if (!ts) return null;
+    return { v: 1, gid: short(o.gid, 20), t: short(o.t, 80), n: ZG.cleanNick(o.n) || "?", ts, react: ["respect", "proud", "keep", "help"].indexOf(o.react) >= 0 ? o.react : "respect" };
+  }
+  const load = () => {
+    const d = ZG.store.get(KEY, null) || {};
+    /* очищаємо й уже збережене: старі записи могли потрапити сирими */
+    return { r: (Array.isArray(d.r) ? d.r : []).map(cleanR).filter(Boolean), a: (Array.isArray(d.a) ? d.a : []).map(cleanA).filter(Boolean) };
+  };
+  const save = (d) => ZG.store.set(KEY, d);
 
   /** Розбирає вставлений текст. Повертає {r:[звіти], a:[підтвердження]} (уже очищені). */
   function parse(text) {
-    const r = ZG.report.parseAll(text).filter((x) => x && x.gid && x.n && x.ts).map((x) => ({
-      v: 1, gid: String(x.gid), t: String(x.t || ""), n: ZG.cleanNick(x.n) || "?", ag: x.ag, cc: ZG.COUNTRIES[x.cc] ? x.cc : "XX", ts: num(x.ts, 0),
-      rating: num(x.rating, 1000), league: String(x.league || ""), master: num(x.master, 0), total: num(x.total, 0), runaways: num(x.runaways, 0),
-      s: x.s && typeof x.s === "object" ? { right: num(x.s.right, 0), total: num(x.s.total, 0) } : { right: 0, total: 0 },
-      sim: x.sim && typeof x.sim === "object" ? { pred: x.sim.pred, real: x.sim.real, ex: x.sim.ex } : null,
-      badges: Array.isArray(x.badges) ? x.badges.map(String).slice(0, 30) : [],
-    }));
+    const r = ZG.report.parseAll(text).map(cleanR).filter(Boolean);
     const a = [];
     for (const m of String(text).matchAll(ACK_RE)) {
-      const o = ZG.dec(m[1]);
-      if (o && o.v === 1 && o.gid && o.n && o.ts) a.push({ v: 1, gid: String(o.gid), t: String(o.t || ""), n: ZG.cleanNick(o.n) || "?", ts: num(o.ts, 0), react: ["respect", "proud", "keep", "help"].indexOf(o.react) >= 0 ? o.react : "respect" });
+      const o = cleanA(ZG.dec(m[1]));
+      if (o && o.v === 1) a.push(o);
     }
     return { r, a };
   }
@@ -277,5 +298,5 @@
     };
   });
 
-  ZG.teacher = { parse, buildRows, studentEng, parentEng };
+  ZG.teacher = { parse, cleanR, cleanA, buildRows, studentEng, parentEng };
 })();
