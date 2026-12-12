@@ -1001,7 +1001,7 @@
     if ($("#ap-upd")) return;
     const el = document.createElement("div");
     el.id = "ap-upd"; el.setAttribute("role", "status");
-    el.innerHTML = `<span>✨ ${E(T("Є нова версія"))}</span><button class="btn sm" id="ap-updgo">${E(T("Оновити"))}</button><button class="ap-updx" id="ap-updx" aria-label="${E(T("Закрити"))}">✕</button>`;
+    el.innerHTML = `<div class="ap-updt"><b>✨ ${E(T("Вийшла нова версія Зграї"))}</b><span>${E(T("Натисніть «Оновити», щоб отримати виправлення й нові можливості. Ваші ігри й прогрес збережуться."))}</span></div><button class="btn" id="ap-updgo">${E(T("Оновити"))}</button><button class="ap-updx" id="ap-updx" aria-label="${E(T("Закрити"))}">✕</button>`;
     document.body.appendChild(el);
     $("#ap-updgo").onclick = () => { if (reg && reg.waiting) { wantReload = true; reg.waiting.postMessage({ type: "skip" }); setTimeout(() => location.reload(), 1500); } else location.reload(); };
     $("#ap-updx").onclick = () => el.remove();

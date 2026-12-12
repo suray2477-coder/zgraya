@@ -326,7 +326,7 @@
         <label class="snd-vol"><span>${esc(ZG.t("Гучність"))}</span>
           <input type="range" min="0" max="100" step="5" data-snd-vol value="${Math.round(S.volume * 100)}" aria-label="${esc(ZG.t("Гучність"))}"></label>
       </div>
-      <details class="snd-custom"><summary>${esc(ZG.t("Власна озвучка"))}</summary>
+      <details class="snd-custom"><summary><span>${esc(ZG.t("Власна озвучка"))}</span><span class="snd-hint" aria-hidden="true">${esc(ZG.t("Цікаво? Натисни!"))}</span></summary>
         <p class="snd-note">${esc(ZG.t("Постав свої короткі звуки: mp3, wav, ogg або m4a, до 1 МБ (краще до 1 секунди). Файли зберігаються лише на цьому пристрої."))}</p>
         <p class="snd-note bad snd-noidb" hidden>${esc(ZG.t("У цьому режимі браузера (наприклад, приватному) власні звуки зберегти не вийде. Стандартні звуки працюють."))}</p>
         <div class="snd-list"></div>

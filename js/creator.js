@@ -518,7 +518,6 @@
           ${sw("pd", PD, ZG.t("Складність"))}
           ${sw("pt", PT, ZG.t("Скорочення тексту"))}
           ${sw("pi", PI, ZG.t("Картинки"))}
-          <p class="mute small mk-advn">${E(ZG.t("Вік, мова завдань, роль, країна й стиль — на наступному екрані, у «Налаштуваннях» і «Розширених налаштуваннях»."))}</p>
           ${ZG.sound && ZG.sound.settingsUI ? `<div id="mk-voice"></div>` : ""}
         </div></div>
       <div class="mk-ways">
