@@ -215,7 +215,7 @@
       <p class="mute small">${E(ZG.t("Інтерфейс сайту ми самі не перекладаємо: оберіть мову — і AI-чат зробить переклад."))}</p>
       <div class="seg lc-chips" role="group" aria-label="${E(ZG.t("Назва мови"))}">${LANG_CHOICES.map((n) => `<button type="button" data-n="${E(n)}">${E(n)}</button>`).join("")}</div>
       <label class="f" for="lc-name">${E(ZG.t("Назва мови"))}</label>
-      <input id="lc-name" maxlength="30" value="${E(pack.name || "")}" placeholder="${E(ZG.t("Напр.: Nederlands, Polski, Deutsch"))}">
+      <input id="lc-name" maxlength="30" value="${E(pack.name || ZG.store.get("zg2:langwant", "") || "")}" placeholder="${E(ZG.t("Напр.: Nederlands, Polski, Deutsch"))}">
       <ol class="lc-steps">
         <li>${E(ZG.t("Скопіюй запит і встав його в AI-чат."))}</li>
         <li>${E(ZG.t("Скопіюй відповідь (JSON) і встав у поле нижче."))}</li>
