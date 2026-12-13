@@ -192,17 +192,14 @@
   const snd = (ev, meta) => { try { return !!(ZG.sound && ZG.sound.play(ev, meta)); } catch (e) { return false; } };
   /** Кнопка «Далі» після відповіді інколи нижче екрана (малі телефони, довге пояснення) — підсуваємо її у видиму зону. */
   function seeNext() { setTimeout(() => { const b = ZG.$("#s-next"); if (b && b.scrollIntoView) { try { b.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {} } }, 60); }
-  /** Пояснення після помилки: «Як запам'ятати: …» — одне перше речення, решта під «ще». */
+  /** Пояснення після відповіді — завжди повністю, без «ще» (рішення власника 13.12: відповіді не обрізаються).
+      Структуроване пояснення від AI («Формула: … Розв'язання: … Пояснення: …») — окремими рядками, формула першою й помітно. */
   function explHtml(expl) {
     const x = String(expl || "").trim();
     if (!x) return "";
-    let head = x, rest = "";
-    const m = x.match(/^([\s\S]{12,}?[.!?…])\s+([\s\S]+)$/);
-    if (x.length > 90 && m) { head = m[1]; rest = m[2]; }
-    else if (x.length > 140) { const cut = x.lastIndexOf(" ", 110); head = x.slice(0, cut > 60 ? cut : 110) + "…"; rest = x; }
-    const full = x.length > 140 && !m;
-    const more = rest ? ` <button type="button" class="s-more"${full ? ' data-full="1"' : ""}>${E(ZG.t("ще"))}</button><span class="s-rest" hidden>${E(full ? x : rest)}</span>` : "";
-    return `<div class="s-expl"><b>${E(ZG.t("Чому так:"))}</b> <span class="s-eh">${E(head)}</span>${more}</div>`;
+    const parts = ZG.explParts ? ZG.explParts(x) : null;
+    if (parts) return `<div class="s-expl s-expl-st"><b>${E(ZG.t("Чому так:"))}</b>${parts.map(([l, t]) => `<div class="s-exr${ZG.isFormulaLabel(l) ? " s-exf" : ""}">${l ? `<span class="s-exl">${E(l)}:</span> ` : ""}<span>${E(t)}</span></div>`).join("")}</div>`;
+    return `<div class="s-expl"><b>${E(ZG.t("Чому так:"))}</b> <span class="s-eh">${E(x)}</span></div>`;
   }
   document.addEventListener("click", (e) => {
     const b = e.target && e.target.closest && e.target.closest(".s-more");
@@ -941,6 +938,8 @@
       } else if (ZG.norm(raw) === ZG.norm(a) || loose(raw) === loose(a) || (/[\d\/+*=×÷^()]/.test(a) && ZG.norm(raw).replace(/\s+/g, "") === ZG.norm(a).replace(/\s+/g, ""))) return "ok";
     }
     if (near) return "case";
+    /* 13.12: число збігається — зараховуємо («450» = «450 м», «1» = «на 1 мм рт. ст.») */
+    for (const a of alts) if (!ZG.isChem(a) && ZG.numMatch && ZG.numMatch(raw, a)) return "ok";
     for (const a of alts) if (!(G.cs && ZG.isChem(a)) && ZG.isTypo(raw, a)) return "typo";
     return "no";
   }
@@ -1221,6 +1220,7 @@
           <div class="s-fbt ok">${E(ZG.t("Зараховано! Але є описка"))}</div>
           <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts[0]).trim()}">${ZG.fmt(c.v.alts[0])}</b></div>
           <div class="s-your">${E(ZG.gt("Ти написав", "Ти написала", "Твоя відповідь"))}: <s>${E(given)}</s></div>
+          ${explHtml(c.v.expl)}
           ${G.ag !== "k" && ZG.feedback ? `<button type="button" class="s-fbq" id="s-fbq">⚑ ${E(ZG.t("Тут помилка? Повідом нам"))}</button>` : ""}
         </div>`;
         ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(ZG.t("Далі"))}</button>`;
@@ -1232,7 +1232,7 @@
       if (S.cfg.speed) { S.i++; renderQ(S); return; } /* спідран — на час, там без зупинки */
       /* правильно: лишаємо відповідь і пояснення на екрані, далі — лише кнопкою «Далі» (12.12, рішення власника: треба час побачити правильну відповідь) */
       if (c.choice) ZG.$$(".s-opt").forEach((b) => { b.disabled = true; if (judge(c.opts[+b.dataset.i], c.v.alts) === "ok") b.classList.add("right"); });
-      else { const inp = ZG.$("#s-in"); if (inp) inp.readOnly = true; }
+      else { const inp = ZG.$("#s-in"); if (inp) { inp.readOnly = true; inp.classList.add("ok"); } }
       ZG.$("#s-fb").innerHTML = `<div class="s-okbox">
         <div class="s-fbt ok">${E(S.flash ? S.flash.text : ZG.t("Правильно"))}${S.flash && S.flash.plus ? ` <b>${E(S.flash.plus)}</b>` : ""}</div>
         <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts.join(" ")).trim()}">${fmtAlts(c.v.alts)}</b></div>

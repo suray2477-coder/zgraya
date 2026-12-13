@@ -461,3 +461,12 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 
 .s-vf{margin:2px 0 6px;color:var(--ok);font-weight:700;font-size:14px}
 .s-pm{margin:8px 0;padding:10px 12px;border-radius:14px;background:var(--deep);border:1.5px solid var(--line)}.s-pm p{margin:4px 0 0}
+/* 13.12: структуроване пояснення — формула, розв'язання, пояснення окремими рядками; нічого не обрізається */
+.s-expl{overflow-wrap:anywhere}
+.s-expl-st .s-exr{margin-top:4px;line-height:1.4}
+.s-expl-st .s-exl{font-weight:700;color:var(--accent2)}
+.s-expl-st .s-exf{font-weight:600;font-size:16px;padding:4px 8px;margin:6px 0 2px;border-radius:6px;background:var(--panel)}
+body[data-theme=kids] .s-expl-st .s-exl,body[data-theme=anime] .s-expl-st .s-exl,body[data-theme=fantasy] .s-expl-st .s-exl,body[data-theme=brawl] .s-expl-st .s-exl{color:var(--ink)}
+/* 13.12: правильну відповідь не закреслюємо */
+.s-in.ok[readonly]{text-decoration:none;opacity:1;border-color:var(--ok)}
+.s-expl-st{text-align:left}

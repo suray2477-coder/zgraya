@@ -21,6 +21,26 @@
   ZG.isFormula = (s) => ZG.isChem(s) && /\d/.test(s);
   /** HTML-рядок; хімічні формули отримують нижні індекси. Безпечно (екранує). */
   ZG.fmt = (s) => (ZG.isFormula(s) ? ZG.esc(s).replace(/(\d+)/g, (m, d, o) => (o === 0 ? m : "<sub>" + m + "</sub>")) : ZG.emoWrap(ZG.esc(s)));
+  /* 13.12: структуроване пояснення від AI — «Формула: … Розв'язання: … Пояснення: …», «Правило: … Приклад: …» тощо.
+     Повертає [[мітка, текст], …] (мітка може бути порожньою для тексту перед першою міткою) або null, якщо міток немає (одна мітка рахується, лише якщо стоїть на початку). */
+  const EXPL_L = ["Формула", "Розв'язання", "Розв’язання", "Розв'язок", "Пояснення", "Правило", "Приклад", "Факт", "Причина", "Наслідок", "Суть", "Доказ", "Перевірка",
+    "Решение", "Пояснение", "Пример", "Следствие", "Доказательство", "Проверка",
+    "Formula", "Solution", "Explanation", "Rule", "Example", "Fact", "Cause", "Effect", "Key idea", "Evidence", "Check",
+    "Formel", "Lösung", "Erklärung", "Regel", "Beispiel", "Oplossing", "Uitleg", "Voorbeeld", "Wzór", "Rozwiązanie", "Wyjaśnienie", "Reguła", "Przykład"];
+  const EXPL_RE = new RegExp("(^|[\\s.!?])(" + EXPL_L.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\s*:\\s+", "gu");
+  ZG.explParts = (x) => {
+    x = String(x || "").trim();
+    const marks = [];
+    let m; EXPL_RE.lastIndex = 0;
+    while ((m = EXPL_RE.exec(x))) marks.push({ at: m.index + m[1].length, body: m.index + m[0].length, l: m[2] });
+    if (!marks.length || (marks.length < 2 && marks[0].at > 0)) return null; /* одна мітка — лише на початку («Суть: …») */
+    const out = [];
+    if (marks[0].at > 0) out.push(["", x.slice(0, marks[0].at).trim()]);
+    marks.forEach((k, i) => out.push([k.l, x.slice(k.body, i + 1 < marks.length ? marks[i + 1].at : x.length).trim()]));
+    return out.filter((p) => p[1]);
+  };
+  /** Мітка «формули» — її виділяємо першою й помітніше (рішення власника 13.12: спершу формула). */
+  ZG.isFormulaLabel = (l) => /^(формула|formula|formel|wzór)$/i.test(String(l || ""));
   /* ---------- емодзі-картинки ----------
      Емодзі в тексті картки збільшуються (span.emo); картка лише з емодзі (і «?») — це «картинка». */
   const EMO = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
@@ -447,6 +467,8 @@
   ZG.explodeLine = (line) => {
     if (/\t/.test(line) || /->|→|=>/.test(line)) return [line];
     const t = line.split(";").map((x) => x.trim());
+    /* 13.12: одна зайва «;» у поясненні («Розв'язання: 8000 / 10 = 800; 12 + 800 = 812») — це одна картка, а не дві */
+    if (t.length === 5 && /\|/.test(t[4]) && !/\|/.test(t[2]) && !/\|/.test(t[3])) return [[t[0], t[1], t[2] + ", " + t[3], t[4]].join(" ; ")];
     if (t.length >= 5 && t.length % 2 === 1) {
       const cards = [], cut = (x) => { const m = x.match(/^(.*[.!…])\s+(\S.*)$/s); return m ? [m[1], m[2]] : null; };
       let q = t[0], a = t[1], ok = true;
@@ -464,6 +486,37 @@
   };
   /** Текст, де кожна картка — окремий рядок (для поля вводу). */
   ZG.normalizeMaterial = (text) => String(text || "").split(/\r?\n/).flatMap((l) => (l.trim() && !l.trim().startsWith("#") ? ZG.explodeLine(l.trim()) : [l])).join("\n");
+  /* 13.12 (рішення власника): для точних наук правильність — за числовим значенням.
+     «450» = «450 м», «1» = «на 1 мм рт. ст.», «2.5» = «2,5 кг». Одиниці й слова навколо не обов'язкові, але й не можуть суперечити:
+     «450 км» ≠ «450 м» (короткі позначення — лише точний збіг). Працює, лише коли і у відповіді, і у введенні рівно одне число. */
+  const NUM_RE = /[-−–]?\d+(?:[.,]\d+)?/g;
+  const numPrep = (s) => String(s == null ? "" : s)
+    .replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, "$1")
+    .replace(/(?:мінус|минус|minus)\s*(?=\d)/gi, "-").replace(/(^|\s)[-−–]\s+(?=\d)/g, "$1-").replace(/[−–](?=\d)/g, "-")
+    .replace(/(^|[^\d])[.,](\d)/g, "$10.$2")
+    .replace(/^\s*[a-zA-Zа-яА-ЯіїєґІЇЄҐ]\s*=\s*/, "") /* «h = 450 м», «x=3» */
+    .replace(/°\s*[CС]\b/g, "°").replace(/°/g, " градус ").replace(/%/g, " відсот ");
+  const numOf = (s) => { const m = numPrep(s).match(NUM_RE); return m && m.length === 1 ? Number(m[0].replace(",", ".").replace(/^[−–]/, "-")) : null; };
+  const numWords = (s) => numPrep(s).replace(NUM_RE, " ").toLowerCase().replace(/ё/g, "е").split(/[^\p{L}\p{N}°%²³]+/u).filter(Boolean);
+  const NUM_FILL = new Set(["на", "у", "в", "до", "приблизно", "близько", "around", "about", "approximately", "примерно", "около", "це", "is", "відповідь", "answer", "ответ"]);
+  const LAT_UNIT = { m: "м", km: "км", cm: "см", mm: "мм", dm: "дм", kg: "кг", g: "г", s: "с", l: "л", ml: "мл", c: "градус" };
+  const pre = (n, a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i >= n; };
+  /* позначення одиниці ↔ слово: «450 метрів» = «450 м», але «450 м» ≠ «450 мм» */
+  const UNIT_W = { м: "метр", км: "кілометр", см: "сантиметр", мм: "міліметр", дм: "дециметр", кг: "кілограм", г: "грам", т: "тон", с: "секунд", хв: "хвилин", год: "годин", л: "літр", мл: "мілілітр",
+    m: "met", km: "kilomet", cm: "centimet", mm: "millimet", kg: "kilogram", g: "gram", s: "second", min: "minut", h: "hour", l: "lit" };
+  ZG.numMatch = (input, ans) => {
+    const a = numOf(ans), x = numOf(input);
+    if (a === null || x === null || !Number.isFinite(a) || !Number.isFinite(x)) return false;
+    if (Math.abs(a - x) > Math.max(1e-9, Math.abs(a) * 1e-9)) return false;
+    /* відповідь — дріб, степінь, діапазон чи вираз («3/4», «2^3», «10–12», «45 · 10») — тут числом не порівнюємо */
+    if (/\d\s*[\/^:×·*x]\s*\d|\d\s*[-–—]\s*\d/.test(numPrep(ans).replace(/^[-−–]/, ""))) return false;
+    const aw = numWords(ans);
+    const cu = (x) => LAT_UNIT[x] || x;
+    /* слова збігаються: однакові; або одне — початок іншого; або спільний початок ≥ довжина коротшого − 2 (метри/метрів), але «кілограм» ≠ «кілометр» */
+    const same = (v, w) => { v = cu(v); w = cu(w);
+      return v === w || v.replace(/[²³]$/, "") === w || (w.length > 3 && v.length > 3 && (v.startsWith(w) || w.startsWith(v) || pre(Math.max(4, Math.min(v.length, w.length) - 2), v, w))) || (UNIT_W[v] && w.startsWith(UNIT_W[v])) || (UNIT_W[w] && v.startsWith(UNIT_W[w])); };
+    return numWords(input).every((w) => NUM_FILL.has(w) || aw.some((v) => same(v, w)));
+  };
   /** Сусідні клавіші (ЙЦУКЕН українська/російська + QWERTY) — для поблажливої перевірки описок. */
   const KB = ["йцукенгшщзхїъ", "фівапролджєэы", "ячсмитьбю", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
   const near = (x, y) => {
