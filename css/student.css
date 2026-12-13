@@ -469,3 +469,4 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 body[data-theme=kids] .s-expl-st .s-exl,body[data-theme=anime] .s-expl-st .s-exl,body[data-theme=fantasy] .s-expl-st .s-exl,body[data-theme=brawl] .s-expl-st .s-exl{color:var(--ink)}
 /* 13.12: правильну відповідь не закреслюємо */
 .s-in.ok[readonly]{text-decoration:none;opacity:1;border-color:var(--ok)}
+.s-expl-st{text-align:left}
