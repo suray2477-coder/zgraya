@@ -1,13 +1,12 @@
-/* Шпаргалка: уся гра на одній сторінці A4 для повторення перед контрольною.
+/* Шпаргалка: уся гра на аркуші A4 для повторення перед контрольною.
+   13.12 (рішення власника): вертикальний формат — одна колонка, картка за карткою; пояснення повністю, без обрізання
+   (якщо не вміщається — друкується на кількох сторінках). На вузькому екрані питання й відповідь — одне під одним.
    Маршрут: ?g=<гра>&sheet=1 (учень, з персональним виділенням) або &sheet=class (для класу, без виділення).
    Усе формується на пристрої; на сервер іде лише анонімна подія друку. */
 (function () {
   const ZG = window.ZG, E = ZG.esc, T = ZG.t;
-  const MM = 3.7795; /* px у мм при 96 dpi */
-  const PAGE_W = 204, PAGE_H = 277 + 12; /* аркуш на екрані = вміст 190×277 мм + поля 7/6 мм */ /* A4 мінус поля 10 мм */
 
   const alts = (a) => String(a == null ? "" : a).split("|").map((x) => x.trim()).filter(Boolean).join(" / ");
-  const cut = (s, n) => { s = String(s || "").trim(); return s.length > n ? s.slice(0, n - 1).replace(/[\s,.;:–—-]+$/, "") + "…" : s; };
   const lev = (a, b) => {
     if (a === b) return 0;
     const m = a.length, n = b.length; if (!m || !n) return m || n;
@@ -62,24 +61,25 @@
     return out.filter((g) => g.rows.length);
   }
 
-  function pageHtml(G, opt, level) {
+  function pageHtml(G, opt) {
     const kid = G.ag === "k";
     const hl = opt.hl, hasHl = hl.size > 0;
-    const hintN = level >= 1 ? 38 : 60;
+    const hintHtml = (x) => {
+      x = String(x || "").trim(); if (!x) return "";
+      const parts = ZG.explParts ? ZG.explParts(x) : null;
+      if (!parts) return `<div class="h">${E(x)}</div>`;
+      return `<div class="h hst">${parts.map(([l, t]) => `<div class="${ZG.isFormulaLabel(l) ? "hf" : "hr"}">${l ? `<b>${E(l)}:</b> ` : ""}${E(t)}</div>`).join("")}</div>`;
+    };
     const row = (i) => {
       const p = G.p[i], on = hl.has(i);
-      const hint = level >= 3 || (level >= 2 && !on) ? "" : cut(p[2], hintN);
-      return `<tr class="${on ? "hl" : ""}"><td class="q">${fmt(p[0])}</td><td class="a">${fmt(alts(p[1]))}${hint ? `<div class="h">${E(hint)}</div>` : ""}</td></tr>`;
+      return `<tr class="${on ? "hl" : ""}"><td class="q">${fmt(p[0])}</td><td class="a"><div class="av">${fmt(alts(p[1]))}</div>${hintHtml(p[2])}</td></tr>`;
     };
     let body;
     if (kid) {
       body = `<div class="sh-kid">${G.p.map((p, i) => `<div class="sh-kc${hl.has(i) ? " hl" : ""}"><div class="kq">${fmt(p[0])}</div><div class="ka">${fmt(alts(p[1]))}</div></div>`).join("")}</div>`;
     } else {
-      const gr = groups(G);
-      /* одна тема — ділимо навпіл, щоб заповнити дві колонки рівно */
-      const halves = gr.length === 1 && !gr[0].t;
-      const blocks = halves ? (() => { const r = gr[0].rows, m = Math.ceil(r.length / 2); return [{ t: "", rows: r.slice(0, m) }, { t: "", rows: r.slice(m) }].filter((b) => b.rows.length); })() : gr;
-      body = `<div class="sh-cols${halves ? " two" : ""}">${blocks.map((b) => `<section class="sh-topic">${b.t ? `<h3>${E(b.t)}</h3>` : ""}
+      const blocks = groups(G);
+      body = `<div class="sh-list">${blocks.map((b) => `<section class="sh-topic">${b.t ? `<h3>${E(b.t)}</h3>` : ""}
         <table><thead><tr><th>${E(G.q)}</th><th>${E(G.a)}</th></tr></thead><tbody>${b.rows.map(row).join("")}</tbody></table></section>`).join("")}</div>`;
     }
     const conf = kid ? [] : opt.conf;
@@ -89,7 +89,7 @@
       hasHl ? T("Жовтим — те, що варто повторити саме тобі.") : "",
       kid ? T("Подивись на картинку й скажи відповідь уголос.") : T("Закрий праву колонку й згадуй, потім перевір себе."),
     ].filter(Boolean).join(" ");
-    return `<div class="sh-page${kid ? " kid" : ""}" data-fit="${level}">
+    return `<div class="sh-page${kid ? " kid" : ""}">
       <header class="sh-hd"><div><h1>${E(T("Шпаргалка: {0}", G.t))}</h1><p>${E(sub)}</p></div>${opt.who ? `<div class="sh-who">${E(opt.who)}</div>` : ""}</header>
       ${body}
       ${conf.length || eqs.length ? `<div class="sh-extra">
@@ -142,39 +142,22 @@
       ${note ? `<p class="sh-note">${E(note)}${!forClass && played && !pro ? ` <a href="#pro" id="sh-pro">${E(T("Що дає Pro"))}</a>` : ""}</p>` : ""}
       <p class="sh-note mute">${E(T("На iPhone: «Друкувати» → у вікні друку «Поділитися» → «Зберегти у Файли»."))}</p>
       <div class="sh-view"><div class="sh-scale" id="sh-scale"></div></div>
-      <p class="sh-note mute" id="sh-pages"></p>
     </div>`;
 
     const holder = ZG.$("#sh-scale");
     ZG._sheetOpt = opt;
     function render() {
       opt.who = who();
-      let level = 0, over = false;
-      holder.style.zoom = 1;
-      for (; level <= 4; level++) {
-        holder.innerHTML = pageHtml(G, opt, level);
-        const pg = holder.firstElementChild;
-        if (pg.scrollHeight <= PAGE_H * MM + 1) break;
-        if (level === 4) over = true;
-      }
-      const pages = ZG.$("#sh-pages");
-      pages.textContent = over ? T("Шпаргалка не вміщається на 1 сторінку — це багато. Краще розділи тему на дві гри.") : "";
-      fit();
-    }
-    function fit() {
-      const w = Math.min(window.innerWidth, document.documentElement.clientWidth) - 24;
-      holder.style.zoom = Math.min(1, w / (PAGE_W * MM));
+      holder.innerHTML = pageHtml(G, opt);
     }
     render();
-    window.addEventListener("resize", fit);
     if (ZG.short && ZG.shortable && ZG.shortable(gameUrl)) ZG.short(gameUrl).then((u) => { if (u && u !== gameUrl) { setLink(u); opt.qr = ZG.qr(u, 2); render(); } }).catch(() => {});
 
     const back = () => { if (history.state && history.state.zgsheet) { history.back(); return; } try { history.replaceState(null, "", gameUrl); } catch (e) {} ZG.params = new URLSearchParams(location.search); ZG.go("play"); };
     ZG.$("#sh-back").onclick = back;
     ZG.$("#sh-print").onclick = () => {
       try { ZG.track && ZG.track("share", { kind: "sheet", ch: "print", gid: G.id }); } catch (e) {}
-      holder.style.zoom = 1;
-      setTimeout(() => { window.print(); setTimeout(fit, 300); }, 50);
+      setTimeout(() => window.print(), 50);
     };
     ZG.$("#sh-share").onclick = () => ZG.share(T("Шпаргалка «{0}» — уся тема на одній сторінці. Відкрий і збережи як PDF:", G.t), gameUrl + "&sheet=" + (forClass ? "class" : "1"));
     const sg = ZG.$("#sh-sign"); if (sg) sg.onchange = () => { st.sign = sg.checked; render(); };
