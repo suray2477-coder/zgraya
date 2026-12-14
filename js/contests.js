@@ -75,13 +75,19 @@
       note: "Карток: {0}",
       info: "Готові набори для Kangoeroe ще готуємо. Поки що зробіть гру із завдань минулих років: на сайті конкурсу є архів. Зграя не пов'язана з організаторами.",
       links: [["Офіційний сайт Kangoeroe", "https://www.w4kangoeroe.nl"]] },
+    /* 14.12.2026: Канада (рішення власника). Gauss — CEMC, University of Waterloo: Grades 7–8, 25 тестових завдань за 60 хв, 10–21.05.2027, участь через школу.
+       Набори ще не готові: опис, офіційний сайт з архівом минулих завдань і «Зробити свою гру». */
+    { id: "gauss", cc: "CA", ico: "🇨🇦", name: "Gauss (Канада)", sub: "Математика: Grades 7–8, травень", sets: () => [],
+      note: "Карток: {0}",
+      info: "25 тестових завдань за 60 хвилин, конкурс пишуть у школі 10–21 травня 2027 року (англійською або французькою). Готові набори ще готуємо. Поки що зробіть гру із завдань минулих років: на сайті конкурсу є архів із розв'язаннями. Зграя не пов'язана з організаторами.",
+      links: [["Офіційний сайт Gauss", "https://cemc.uwaterloo.ca/contests/gauss"], ["Минулі завдання й розв'язання", "https://cemc.uwaterloo.ca/resources/past-contests"]] },
   ];
   /* Показуємо напрями країни навчання (+ українські, якщо дитина навчається і в українській школі). */
   const dirsFor = () => { const cs = ZG.studyCountries ? ZG.studyCountries() : ["UA"]; return DIRS.filter((d) => !d.cc || cs.indexOf(d.cc) >= 0); };
   const KEY = "zg2:ct";
   function loadSrc(d, done) {
     if (!d.src || d.sets()) { done(); return; }
-    const sc = document.createElement("script"); sc.src = d.src + "?v=20261213a";
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261214a";
     sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
   }
 
