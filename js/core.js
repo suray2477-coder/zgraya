@@ -117,7 +117,7 @@
     if (/[ґєіїҐЄІЇ]/.test(text)) return "uk-UA";
     if (/[ыэъёЫЭЪЁ]/.test(text)) return "ru-RU";
     if (/[А-Яа-я]/.test(text)) return "uk-UA";
-    return { NL: "nl-NL", DE: "de-DE", PL: "pl-PL", CZ: "cs-CZ" }[cc] || "en-US";
+    return { NL: "nl-NL", DE: "de-DE", PL: "pl-PL", CZ: "cs-CZ", CA: "en-CA" }[cc] || "en-US";
   };
   ZG.canSpeak = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
   /* Якісний голос: сервер Зграї озвучує фразу голосом Google Cloud Chirp 3 HD і кешує її (одна фраза — один раз для всіх).
@@ -353,6 +353,8 @@
     DE: { name: "Німеччина", lang: "de", scale: "1–6 (1 найкраща)", exams: ["Test", "Klassenarbeit", "Klausur", "Abitur"] },
     PL: { name: "Польща", lang: "pl", scale: "1–6", exams: ["Kartkówka", "Sprawdzian", "Egzamin ósmoklasisty", "Matura"] },
     CZ: { name: "Чехія", lang: "cs", scale: "1–5 (1 найкраща)", exams: ["Test", "Písemka", "Přijímačky", "Maturita"] },
+    /* 14.12.2026: Канада — освіта провінційна (Онтаріо — англійською, Квебек — французькою); оцінки у відсотках, рівні 1–4 */
+    CA: { name: "Канада", lang: "en", scale: "0–100% (рівні 1–4)", exams: ["Quiz", "Test", "Unit test / Examen", "Final exam / Épreuve ministérielle", "EQAO"] },
     XX: { name: "Інша / відсотки", lang: "", scale: "0–100%", exams: ["Тест", "Контрольна", "Іспит"] },
   };
   /** Типові шкали «відсоток → оцінка» (орієнтир; у школах пороги можуть відрізнятися).
@@ -392,9 +394,10 @@
       default: return c(g / 100);
     }
   };
-  ZG.gradeLabel = (g, cc) => (cc === "XX" || !ZG.COUNTRIES[cc] ? g + "%" : String(g).replace(".", ","));
+  ZG.gradeLabel = (g, cc) => (cc === "XX" || cc === "CA" || !ZG.COUNTRIES[cc] ? g + "%" : String(g).replace(".", ","));
   /** Мінімальна оцінка «зараховано» в шкалі країни (орієнтир, не офіційна норма). */
-  ZG.PASS_GRADE = { UA: 4, NL: 5.5, DE: 4, PL: 2, CZ: 4, XX: 50 };
+  /* CA: 50% — межа заліку в Онтаріо (у Квебеку 60%) */
+  ZG.PASS_GRADE = { UA: 4, NL: 5.5, DE: 4, PL: 2, CZ: 4, CA: 50, XX: 50 };
   const better = (a, b, cc) => (cc === "DE" || cc === "CZ" ? a < b : a > b);
   /** Рівень результату за ОЦІНКОЮ країни (не за відсотком): zero | low (UA 1–3, «початковий рівень», не провал) |
       fail (офіційно незадовільна: NL <5,5, DE 5–6, PL 1, CZ 5, XX <50%) | pass | good | great | perfect (100%). */
@@ -404,6 +407,8 @@
     DE: (g) => (g >= 5 ? "fail" : g === 4 ? "pass" : g >= 2 ? "good" : "great"),
     PL: (g) => (g <= 1 ? "fail" : g <= 3 ? "pass" : g === 4 ? "good" : "great"),
     CZ: (g) => (g >= 5 ? "fail" : g >= 3 ? "pass" : g === 2 ? "good" : "great"),
+    /* CA (Онтаріо): рівень 3 (70–79%) — провінційний стандарт, рівень 4 — 80%+ */
+    CA: (g) => (g < 50 ? "fail" : g < 70 ? "pass" : g < 80 ? "good" : "great"),
     XX: (g) => (g < 50 ? "fail" : g < 75 ? "pass" : g < 90 ? "good" : "great"),
   };
   const TIER_RANK = { zero: 0, low: 1, fail: 1, pass: 2, good: 3, great: 4, perfect: 5 };
@@ -565,6 +570,7 @@
     /* 12.12.2026: предмети інших країн (5-й елемент — країна; українська «Шкільна програма» їх не показує) */
     ["dutch", "Нідерландська мова", "🇳🇱", "lang", "NL"], ["french", "Французька мова", "🇫🇷", "lang", "NL"], ["german", "Німецька мова", "🇩🇪", "lang", "NL"],
     ["economics", "Економіка", "💶", "social", "NL"],
+    ["science", "Природничі науки", "🔬", "nature", "CA"], /* 14.12.2026: Science and Technology (Онтаріо), Science et technologie (Квебек) */
     ["other", "Інше", "📘", ""],
   ];
   /* публічні джерела матеріалу: єдиний список для сторінок «Шкільна програма», «Конкурси» і конструктора */
