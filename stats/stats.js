@@ -5,6 +5,31 @@
   const root = document.getElementById("root");
   const tip = document.getElementById("tip");
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  /* 15.12.2026: курси «Підготовки до конкурсів» — що цікаво, а що ні, по кожній темі (етапу).
+     view — відкрили сторінку курсу (n — % курсу); play — «Вчитися і грати» (n — тем у грі); play_topic — «Грати весь курс» з окремої теми;
+     open — відкрили тему окремо; stage_start — почали етап; round / round_t — завершений раунд гри курсу / окремої теми (n — % правильних); stage_done — етап пройдено;
+     quit — кинули раунд (кнопкою чи закрили вкладку; n — відповідей до виходу); leave — вийшли з гри без питання;
+     ask_yes / ask_no — «Так, продовжити» / «Не зараз» (n — % етапу); like / dislike — «Тема була цікава?».
+     У дужках «уч.» — скільки разів уперше на пристрої (≈ кількість учнів). */
+  function courseTable(rows) {
+    if (!rows.length) return "";
+    const K = [["view", "Сторінка"], ["play", "Вчитися і грати"], ["play_topic", "Весь курс з теми"], ["open", "Тема окремо"], ["stage_start", "Етап почали"], ["round", "Раундів курсу"], ["round_t", "Раундів теми"], ["stage_done", "Етап пройдено"],
+      ["quit", "Кинули раунд"], ["leave", "Вийшли"], ["ask_yes", "«Так, продовжити»"], ["ask_no", "«Не зараз»"], ["like", "👍"], ["dislike", "👎"]];
+    const by = {}; rows.forEach((r) => { (by[r.route] = by[r.route] || {})[r.kind] = r; });
+    const name = (rt) => { const m = /^crs:([a-z0-9]+)(?:\.(\d+))?$/.exec(rt || ""); return m ? m[1] + (m[2] != null ? " · тема " + (+m[2] + 1) : " · курс") : rt; };
+    const num = (v) => (v == null ? 0 : v);
+    const cell = (x, k) => {
+      if (!x) return "";
+      const f = num(x.f) ? ` <small>(${num(x.f)} уч.)</small>` : "", n = num(x.n);
+      if (k === "round") return `${x.c} <small>(${n}%)</small>${f}`;
+      if (k === "quit") return `${x.c} <small>(~${n} відп.)</small>`;
+      if (k === "view") return `${x.c} <small>(${n}%)</small>${f}`;
+      return String(x.c) + f;
+    };
+    return `<section class="panel"><h2>Курси: цікаво чи ні</h2><p class="sub">По кожній темі. «Раундів» — у дужках середній % правильних; «уч.» — уперше на пристрої (≈ учнів); «Кинули раунд» — сер. відповідей до виходу</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>Тема</th>${K.map(([, h]) => `<th class="n">${esc(h)}</th>`).join("")}</tr></thead><tbody>${Object.keys(by).sort().map((rt) =>
+        `<tr><td>${esc(name(rt))}</td>${K.map(([k]) => `<td class="n">${cell(by[rt][k], k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+  }
   const fmt = (n) => Number(n || 0).toLocaleString("uk-UA");
   let days = 30, data = null;
 
@@ -115,6 +140,7 @@
         ${tile(c("app_install"), "Встановлень додатка", c("app_open_offline") ? fmt(c("app_open_offline")) + " відкриттів без інтернету" : "")}
         ${tile(c("app_transfer"), "Перенесень на інший пристрій")}
       </div>
+      ${courseTable(data.courses || [])}
       ${(data.app || []).length ? `<section class="panel"><h2>Офлайн-додаток</h2><p class="sub">Хто збирає (kid — учень/батьки, teacher — вчитель), де встановлюють, як переносять</p>${hbars((data.app || []).map((r) => ({ k: r.type.replace("app_", "") + (r.kind ? " · " + r.kind : ""), c: r.c })), {})}</section>` : ""}
 
       <div class="grid g2">

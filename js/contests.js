@@ -95,11 +95,154 @@
   /* Показуємо напрями країни навчання (+ українські, якщо дитина навчається і в українській школі). */
   const dirsFor = () => { const cs = ZG.studyCountries ? ZG.studyCountries() : ["UA"]; return DIRS.filter((d) => !d.cc || cs.indexOf(d.cc) >= 0); };
   const KEY = "zg2:ct";
+  const ui = { adv: false, games: false };
   function loadSrc(d, done) {
     if (!d.src || d.sets()) { done(); return; }
-    const sc = document.createElement("script"); sc.src = d.src + "?v=20261215b";
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261215c";
     sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
   }
+
+  /* ---------- Курс (15.12.2026, рішення власника): набори одного напряму = курс ----------
+     Мета — щоб учень лишався в Зграї: «Вчитися і грати» для всього курсу, прогрес по курсу, «Поділитися курсом»,
+     «Далі в курсі» після теми й при виході з неї, налаштування курсу (рівень, карток за раунд; без змін — середній рівень).
+     Гра теми лишається звичайною грою (id = hash(g), прогрес не губиться); належність до курсу — параметр &ks=<напрям>.<номер теми>
+     у посиланні та пам'ять пристрою zg2:crs {id гри: "напрям.номер"}. Параметр ks приймаємо, лише якщо id гри збігається з темою курсу. */
+  const CRS = "zg2:crs", SNZ = "zg2:crs:snz", SET = "zg2:crs:set", SEL = "zg2:crs:sel", GAMES = "zg2:crs:games", DONE = "zg2:crs:done", ONCE = "zg2:crs:once", KS_RE = /^([a-z0-9]{1,20})\.(\d{1,2})$/;
+  const itemsCache = {};
+  let opening = false;
+  ZG.course = {
+    dir: (id) => DIRS.find((d) => d.id === id) || null,
+    isCourse: (d) => !!d && (!!d.src || (d.sets() || []).length > 1),
+    /** Кандидат курсу для гри: { d, i } або null (ще не звірено з наборами — див. check). */
+    of(gid) {
+      const m = ZG.store.get(CRS, {}) || {}, q = String(ZG.params.get("ks") || "");
+      const r = KS_RE.exec(KS_RE.test(q) ? q : m[gid] || ""); if (!r) return null;
+      const d = ZG.course.dir(r[1]); return ZG.course.isCourse(d) ? { d, i: +r[2] } : null;
+    },
+    /** Звірити кандидата з наборами (вони мають бути завантажені): тема i справді ця гра? Тоді запам'ятати. */
+    check(gid, c) {
+      const x = c && c.d.sets() && ZG.course.items(c.d)[c.i];
+      if (!x || x.id !== gid || ZG.course.items(c.d).length < 2) return false;
+      const m = ZG.store.get(CRS, {}) || {}; if (m[gid] !== c.d.id + "." + c.i) { m[gid] = c.d.id + "." + c.i; ZG.store.set(CRS, m); }
+      return true;
+    },
+    /** Курс гри, лише вже звірений (набори завантажені). */
+    sure(gid) { const c = ZG.course.of(gid); return c && c.d.sets() && ZG.course.check(gid, c) ? c : null; },
+    /** Набори напряму завантажені? Якщо ні — вантажимо (файл курсу) і кличемо cb. */
+    load(d, cb) { const l = d.sets(); if (l) return cb(); loadSrc(d, () => cb()); },
+    /** Теми курсу як ігри: [{ i, t, raw, id, n, g }] (id той самий, що в «Моїх іграх»). Запам'ятовує належність ігор до курсу. */
+    items(d) {
+      const list = d.sets() || [];
+      if (itemsCache[d.id] && itemsCache[d.id].length === list.length) return itemsCache[d.id];
+      const m = ZG.store.get(CRS, {}) || {}; let ch = false;
+      const out = list.map((s, i) => { const g = gameOf(s), raw = ZG.enc(g), id = ZG.hash(raw); if (m[id] !== d.id + "." + i) { m[id] = d.id + "." + i; ch = true; } return { i, t: g.t, raw, id, n: g.p.length, g }; });
+      if (ch) ZG.store.set(CRS, m);
+      return (itemsCache[d.id] = out);
+    },
+    /** Прогрес по курсу — за тим самим правилом, що й етапи гри курсу: тема (етап) пройдена, коли щонайменше 80% її карток
+        на рівні «Майже знаю» і вище (найкращий стан картки з усіх ігор курсу на пристрої) або коли етап уже зараховано раніше.
+        ki — теми, які рахуємо (за замовчуванням — обрані для гри курсу). */
+    OK: 0.8,
+    stat(d, ki) {
+      const its = ZG.course.items(d), best = ZG.course.bestCards(d), sel = ki || ZG.course.sel(d), dn = ZG.course.doneList(d);
+      let passed = 0, started = 0, cards = 0;
+      const per = its.map((x) => {
+        const ks = Array.from(new Set(x.g.p.map(ZG.cardKey))), good = ks.filter((k) => best[k] && best[k].lvl >= 2).length;
+        const on = ks.some((k) => best[k]), share = ks.length ? good / ks.length : 0, ok = share >= ZG.course.OK || dn.indexOf(x.i) >= 0;
+        const inSel = sel.indexOf(x.i) >= 0;
+        if (inSel) { if (on) started++; if (ok) passed++; cards += x.n; }
+        return { i: x.i, t: x.t, n: x.n, id: x.id, raw: x.raw, on, ok, inSel, pct: Math.round(share * 100) };
+      });
+      return { per, started, passed, total: sel.length, cards, pct: sel.length ? Math.round((100 * passed) / sel.length) : 0 };
+    },
+    /** Етапи (теми), уже зараховані на цьому пристрої: повтор старих карток не «відкочує» учня назад. */
+    doneList: (d) => { const l = (ZG.store.get(DONE, {}) || {})[d.id]; return Array.isArray(l) ? l.filter(Number.isInteger) : []; },
+    markDone(d, i) { const all = ZG.store.get(DONE, {}) || {}, l = ZG.course.doneList(d); if (l.indexOf(i) >= 0) return false; all[d.id] = l.concat(i); ZG.store.set(DONE, all); return true; },
+    /** Позначка «вперше на цьому пристрої» для подій (ключ — довільний рядок). */
+    once(key) { const m = ZG.store.get(ONCE, {}) || {}; if (m[key]) return false; m[key] = 1; ZG.store.set(ONCE, m); return true; },
+    /** Розширені налаштування курсу. lv: e — легкий (завжди варіанти відповіді), m — середній (як у темі: нові картки з варіантами,
+        далі ввести відповідь), h — складний (одразу ввести відповідь); n — карток за раунд. Не задано — середній рівень, 10 карток. */
+    LV: ["e", "m", "h"], NS: [5, 10, 15],
+    settings(d) { const s = (ZG.store.get(SET, {}) || {})[d.id] || {}; return { lv: ZG.course.LV.indexOf(s.lv) >= 0 ? s.lv : "m", n: ZG.course.NS.indexOf(+s.n) >= 0 ? +s.n : 10, set: !!(s.lv || s.n) }; },
+    setSettings(d, v) { const all = ZG.store.get(SET, {}) || {}; all[d.id] = Object.assign({}, all[d.id] || {}, v); ZG.store.set(SET, all); },
+    /** Посилання на весь курс: відкриває «Підготовку до конкурсів» з обраним напрямом. */
+    link: (d) => ZG.link({ ct: d.id }) + "#contests",
+    /** Анонімна подія курсу для аналізу «що цікаво, а що ні» (15.12.2026, рішення власника).
+        Іде через ZG.track: лише після згоди на старті й якщо статистику не вимкнено (Політика, DNT/GPC).
+        Без ніків, відповідей і id пристрою: вид події, route = курс[.тема, звідки], n — одне число (для переходів — номер теми, куди),
+        first — уперше на цьому пристрої (щоб рахувати учнів, а не натискання). */
+    ev(kind, d, i, n, first) {
+      try { if (ZG.track) ZG.track("course", { kind, route: "crs:" + d.id + (i != null ? "." + i : ""), n: n == null ? undefined : Math.max(0, Math.round(n)), first: first ? true : undefined }); } catch (e) {}
+    },
+    share(d) {
+      const st = ZG.course.stat(d);
+      ZG.share(ZG.t("Курс «{0}» у Зграї ({1}): {2}, {3} з поясненнями. Відкрий посилання й натисни «Вчитися і грати». Без реєстрації.", ZG.t(d.name), ZG.t(d.sub),
+        ZG.plural(st.total, ZG.t("тема"), ZG.t("теми"), ZG.t("тем")), ZG.plural(st.cards, ZG.t("картка"), ZG.t("картки"), ZG.t("карток"))), ZG.course.link(d));
+    },
+    /** Відкрити тему курсу як гру. how — звідки (для статистики), from — номер теми, з якої перейшли; go — одразу почати раунд. */
+    open(d, i, how, from, go) {
+      if (opening) return;
+      const x = ZG.course.items(d)[i]; if (!x) return;
+      opening = true; setTimeout(() => { opening = false; }, 3000);
+      const fresh = ZG.course.once("open:" + d.id + "." + i);
+      if (from != null) ZG.course.ev(how, d, from, i, fresh); else ZG.course.ev(how || "open", d, i, null, fresh);
+      ZG.library.add(Object.assign({}, x.g, { id: x.id, raw: x.raw }));
+      location.href = ZG.link({ g: x.raw, ks: d.id + "." + i, go: go ? 1 : null });
+    },
+    /* ---------- гра курсу (уточнення власника 15.12.2026): курс головний — одна гра з обраних тем курсу ----------
+       Теми — етапи гри (розділи «## …»). Які теми включити — прапорці в розкривному списку «Ігри курсу» (за замовчуванням усі).
+       Гра курсу описує сама себе: kc — напрям, ki — номери тем; її id = hash(g), як у будь-якої гри. */
+    sel(d) {
+      const n = ZG.course.items(d).length, s = (ZG.store.get(SEL, {}) || {})[d.id];
+      const out = Array.isArray(s) ? s.filter((i) => Number.isInteger(i) && i >= 0 && i < n) : [];
+      return out.length ? Array.from(new Set(out)).sort((a, b) => a - b) : ZG.course.items(d).map((x) => x.i);
+    },
+    setSel(d, list) { const all = ZG.store.get(SEL, {}) || {}; all[d.id] = list; ZG.store.set(SEL, all); },
+    game(d, sel) {
+      const its = ZG.course.items(d), ki = (sel || ZG.course.sel(d)).filter((i) => its[i]);
+      const p = [], h = [];
+      ki.forEach((i) => { h.push([p.length, its[i].t]); its[i].g.p.forEach((c) => p.push(c)); });
+      const f = its[ki[0]].g;
+      const g = { v: 2, t: ZG.cleanTitle(ZG.t("Курс «{0}»", ZG.t(d.name))), au: "", r: "student", ag: f.ag, cc: f.cc, ex: "", q: f.q, a: f.a, cs: 0, sb: f.sb, p, e: [], h, kc: d.id, ki };
+      const raw = ZG.enc(g); return { g, raw, id: ZG.hash(raw), ki };
+    },
+    /** Чи гра справді гра курсу (зібрана з тем цього курсу) — захист статистики від підроблених посилань. */
+    isGame(gm) {
+      if (!gm || typeof gm.kc !== "string" || !Array.isArray(gm.ki)) return null;
+      const d = ZG.course.dir(gm.kc); if (!d || !d.sets()) return null;
+      const n = ZG.course.items(d).length, ki = gm.ki.filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+      if (!ki.length || ki.length !== gm.ki.length) return null;
+      return ZG.course.game(d, ki).id === gm.id ? d : null;
+    },
+    /** Відкрити гру курсу з обраних тем; go — одразу раунд «Тренування». */
+    play(d, how, from) {
+      if (opening) return;
+      const cg = ZG.course.game(d); if (!cg.g.p.length) return;
+      opening = true; setTimeout(() => { opening = false; }, 3000);
+      const ids = ZG.store.get(GAMES, {}) || {}; ids[d.id] = Array.from(new Set([cg.id].concat(ids[d.id] || []))).slice(0, 12); ZG.store.set(GAMES, ids);
+      ZG.course.ev(how || "play", d, from != null ? from : null, cg.ki.length, ZG.course.once("play:" + d.id));
+      ZG.library.add(Object.assign({}, cg.g, { id: cg.id, raw: cg.raw }));
+      location.href = ZG.link({ g: cg.raw, go: 1 });
+    },
+    /** Найкращий стан кожної картки курсу з усіх його ігор на пристрої (теми окремо + ігри курсу): прогрес не губиться, хоч де грали. */
+    bestCards(d) {
+      const ids = ZG.course.items(d).map((x) => x.id).concat((ZG.store.get(GAMES, {}) || {})[d.id] || []), best = {};
+      ids.forEach((id) => {
+        const raw = ZG.store.get("zg2:p:" + id, null); if (!raw || !raw.cards) return;
+        const p = ZG.progress.sanitize(raw); if (!p) return;
+        Object.keys(p.cards).forEach((k) => { const c = p.cards[k], b = best[k]; if (!b || c.lvl > b.lvl || (c.lvl === b.lvl && (c.last || 0) > (b.last || 0))) best[k] = c; });
+      });
+      return best;
+    },
+    /** «Далі може бути цікаво»: не частіше разу на добу для курсу. */
+    snoozed: (d) => ZG.now() - ((ZG.store.get(SNZ, {}) || {})[d.id] || 0) < ZG.DAY,
+    snooze(d) { const s = ZG.store.get(SNZ, {}) || {}; s[d.id] = ZG.now(); ZG.store.set(SNZ, s); },
+    /** Рядок прогресу курсу (HTML) для сторінки курсу, меню гри й екрана результату. cur — номер поточної теми. */
+    barHTML(st) {
+      return `<div class="crs-bar" role="img" aria-label="${E(ZG.t("Пройдено етапів: {0} з {1}", st.passed, st.total))}"><i style="width:${Math.max(0, Math.min(100, st.pct))}%"></i></div>
+        <p class="mute small crs-sum">${E(ZG.t("Пройдено етапів: {0} з {1}", st.passed, st.total))}${st.started > st.passed ? " · " + E(ZG.t("розпочато: {0}", st.started)) : ""}</p>`;
+    },
+  };
 
   function page() {
     ZG.setTheme(ZG.myTheme());
@@ -113,6 +256,8 @@
       ["Перед конкурсом без нових тем", "Виспіться, повторіть улюблені картки й помилки. Результат тренування можна надіслати батькам кнопкою в кінці гри."]
     ];
     const st = ZG.store.get(KEY, {}), dirs = dirsFor();
+    /* посилання «Поділитися курсом» (?ct=напрям): відкриваємо цей напрям, навіть якщо країна навчання інша */
+    { const ct = String(ZG.params.get("ct") || ""), cd = ZG.course.dir(ct); if (cd) { if (dirs.indexOf(cd) < 0) dirs.push(cd); st.d = cd.id; ZG.store.set(KEY, st); } }
     if (st.d && !dirs.some((d) => d.id === st.d)) delete st.d;
     if (!st.d && dirs.length === 1) st.d = dirs[0].id; // один напрям для країни → одразу відкритий
     ZG.$("#app").innerHTML = `<div data-route="contests" class="ct-page">
@@ -150,17 +295,59 @@
         return;
       }
       if (!list) { box.innerHTML = `<section class="panel"><p class="mute">${E(ZG.t("Завантажую набори…"))}</p></section>`; loadSrc(d, res); return; }
-      box.innerHTML = `<section class="panel"><h2>${d.ico} ${E(ZG.t(d.name))}</h2><p class="mute">${E(ZG.t(d.sub))}</p>
+      /* курс (уточнення власника 15.12.2026): курс головний — «Вчитися і грати» запускає одну гру з обраних тем курсу (теми — етапи),
+         під нею «Розширені налаштування» (без змін — середній рівень), «Поділитися курсом»; ігри курсу — у розкривному списку,
+         з прапорцем «включити в гру курсу» і можливістю відкрити кожну окремо. Для одного набору (Яцик) — як було. */
+      const isC = ZG.course.isCourse(d) && list.length > 1, cs = isC ? ZG.course.stat(d) : null, cset = isC ? ZG.course.settings(d) : null, csel = isC ? ZG.course.sel(d) : null;
+      const LVN = { e: [ZG.t("Легкий"), ZG.t("завжди з варіантами відповіді")], m: [ZG.t("Середній"), ZG.t("нові картки з варіантами, далі вводиш сам")], h: [ZG.t("Складний"), ZG.t("одразу вводиш відповідь сам")] };
+      const its = isC ? ZG.course.items(d) : null;
+      const nSel = isC ? csel.reduce((a, i) => a + its[i].n, 0) : 0;
+      box.innerHTML = isC ? `<section class="panel crs-panel"><h2>${d.ico} ${E(ZG.t(d.name))}</h2><p class="mute">${E(ZG.t(d.sub))}</p>
+        <div class="crs-head">${ZG.course.barHTML(cs)}
+          <button class="btn s-big crs-go" id="ct-go">▶ ${E(ZG.t("Вчитися і грати"))}</button>
+          <p class="mute small crs-here">${E(ZG.t("Тем у грі: {0} з {1} · {2}", csel.length, its.length, ZG.plural(nSel, ZG.t("картка"), ZG.t("картки"), ZG.t("карток"))))} · ${E(LVN[cset.lv][0])}, ${E(ZG.t("{0} карток за раунд", cset.n))}</p>
+          <details class="crs-adv" id="ct-adv"${ui.adv ? " open" : ""}><summary>${E(ZG.t("Розширені налаштування"))}</summary>
+            <p class="mute small">${E(cset.set ? ZG.t("Діють для гри курсу і для кожної гри курсу окремо.") : ZG.t("Поки нічого не змінено: діє середній рівень."))}</p>
+            <div class="sw-row"><span class="sw-l">${E(ZG.t("Рівень"))}</span><div class="seg" role="group" aria-label="${E(ZG.t("Рівень"))}" data-set="lv">${ZG.course.LV.map((v) => `<button type="button" data-v="${v}" aria-pressed="${cset.lv === v}">${E(LVN[v][0])}</button>`).join("")}</div></div>
+            <p class="mute small crs-lvnote">${E(LVN[cset.lv][1])}</p>
+            <div class="sw-row"><span class="sw-l">${E(ZG.t("Карток за раунд"))}</span><div class="seg" role="group" aria-label="${E(ZG.t("Карток за раунд"))}" data-set="n">${ZG.course.NS.map((v) => `<button type="button" data-v="${v}" aria-pressed="${cset.n === v}">${v}</button>`).join("")}</div></div></details>
+          <details class="crs-adv crs-games" id="ct-games"${ui.games ? " open" : ""}><summary>${E(ZG.t("Ігри курсу ({0})", its.length))}</summary>
+            <p class="mute small">${E(ZG.t("Познач, які теми включити в гру курсу. Кожну гру можна відкрити й окремо."))}</p>
+            ${its.map((x) => { const pp = cs.per[x.i], on = csel.indexOf(x.i) >= 0;
+              return `<div class="ct-set crs-item${pp.on ? " on" : ""}"><label class="crs-ck"><input type="checkbox" data-sel="${x.i}"${on ? " checked" : ""}><span><span class="crs-n">${x.i + 1}</span> <b>${E(x.t)}</b><small class="mute"> · ${E(ZG.t(d.note, x.n))}${pp.ok ? " · ✓ " + E(ZG.t("пройдено")) : pp.on ? " · " + E(ZG.t("вивчено {0}%", pp.pct)) : ""}</small></span></label>
+                <div class="row"><button class="btn ghost sm" data-play="${x.i}">${E(ZG.t("Грати окремо"))}</button><button class="btn ghost sm" data-edit="${x.i}">${E(ZG.t("У конструкторі"))}</button></div></div>`; }).join("")}
+          </details>
+          <div class="row"><button class="btn ghost" id="ct-share">↗ ${E(ZG.t("Поділитися курсом"))}</button></div></div>
+        <p class="mute small">${E(ZG.t(d.info))}</p>
+        ${d.links.map((l) => `<p><a href="${E(l[1])}" target="_blank" rel="noopener">${E(ZG.t(l[0]))}</a></p>`).join("")}</section>`
+      : `<section class="panel"><h2>${d.ico} ${E(ZG.t(d.name))}</h2><p class="mute">${E(ZG.t(d.sub))}</p>
         ${list.map((s, i) => { const n = ZG.parseMaterial(s.text).pairs.length;
           return `<div class="ct-set"><h3>${E(s.t)}</h3><p class="mute">${E(ZG.t(d.note, n))}</p>
           <div class="row"><button class="btn" data-play="${i}">${E(ZG.t("Вчити і грати"))}</button><button class="btn alt" data-edit="${i}">${E(ZG.t("Відкрити в конструкторі"))}</button></div></div>`; }).join("")}
         <p class="mute small">${E(ZG.t(d.info))}</p>
         ${d.links.map((l) => `<p><a href="${E(l[1])}" target="_blank" rel="noopener">${E(ZG.t(l[0]))}</a></p>`).join("")}</section>`;
       ZG.$$("[data-play]", box).forEach((b) => b.onclick = () => {
+        if (isC) return ZG.course.open(d, +b.dataset.play, "open");
         const s = list[+b.dataset.play], g = gameOf(s), raw = ZG.enc(g), id = ZG.hash(raw);
         ZG.library.add(Object.assign({}, g, { id, raw }));
         location.href = ZG.link({ g: raw });
       });
+      if (isC) {
+        if (ZG.params.get("ct") === d.id && !ui.scrolled) { ui.scrolled = true; setTimeout(() => { try { ZG.$(".crs-panel").scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }
+        ZG.$("#ct-go").onclick = () => ZG.course.play(d, "play");
+        ZG.$("#ct-share").onclick = () => ZG.course.share(d);
+        ["adv", "games"].forEach((k) => { const el = ZG.$("#ct-" + k); el.addEventListener("toggle", () => { ui[k] = el.open; }); });
+        ZG.$$("[data-set] [data-v]", box).forEach((b) => b.onclick = () => {
+          const k = b.parentNode.dataset.set; ZG.course.setSettings(d, { [k]: k === "n" ? +b.dataset.v : b.dataset.v }); ui.adv = true; res();
+        });
+        ZG.$$("[data-sel]", box).forEach((c) => c.onchange = () => {
+          const on = ZG.$$("[data-sel]", box).filter((x) => x.checked).map((x) => +x.dataset.sel);
+          if (!on.length) { c.checked = true; ZG.toast(ZG.t("У грі курсу має бути хоча б одна тема.")); return; }
+          ZG.course.setSel(d, on); ui.games = true; res();
+        });
+        /* «сторінку курсу відкрили» — раз на сесію браузера для курсу */
+        try { const sk = "zg:crsview:" + d.id; if (!sessionStorage.getItem(sk)) { sessionStorage.setItem(sk, "1"); ZG.course.ev("view", d, null, cs.pct, ZG.course.once("view:" + d.id)); } } catch (e) {}
+      }
       ZG.$$("[data-edit]", box).forEach((b) => b.onclick = () => {
         const s = list[+b.dataset.edit], cst = Object.assign({}, ZG.store.get("zg2:creator", {}), { text: s.text, t: ZG.parseMaterial(s.text).title || s.t, sb: s.sb, ag: s.ag });
         delete cst.made; delete cst.vf; ZG.store.set("zg2:creator:v3", 1); ZG.store.set("zg2:creator", cst); ZG.creator.nav("create");
