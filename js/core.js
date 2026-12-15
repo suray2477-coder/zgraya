@@ -3,6 +3,11 @@
 (function () {
   "use strict";
   const ZG = (window.ZG = window.ZG || {});
+  /* Збірка сайту = ?v= у посиланні на core.js (index.html), напр. "20261215a". Нові ігри запам'ятовують її в полі zv,
+     щоб встановлений додаток знав, чи вміє він таку гру, чи спершу треба оновитися (15.12.2026). */
+  ZG.BUILD = (function () { try { return new URL(document.currentScript.src).searchParams.get("v") || ""; } catch (e) { return ""; } })();
+  /** Гру зроблено в новішій збірці, ніж ця (старі ігри без zv — завжди «не новіша»). */
+  ZG.newerBuild = (zv) => !!zv && !!ZG.BUILD && String(zv) > ZG.BUILD;
 
   /* ---------- утиліти ---------- */
   ZG.$ = (s, root) => (root || document).querySelector(s);
@@ -890,19 +895,27 @@
       Object.values(p.cards && typeof p.cards === "object" ? p.cards : {}).forEach((c) => { if (c && c.last > m) m = c.last; });
       return m;
     },
-    /** Звести прогрес однієї гри з двох пристроїв без втрат: картка — за останньою відповіддю,
-        сесії, контрольні й бейджі — об'єднати, рекорди — кращий; рейтинг — з пристрою, де грали пізніше. local — цей пристрій. */
+    /** Наскільки далеко просунулися в грі: сума рівнів карток, далі — кількість відповідей. */
+    score(p) {
+      if (!p || typeof p !== "object") return 0;
+      let s = 0; Object.values(p.cards && typeof p.cards === "object" ? p.cards : {}).forEach((c) => { if (c) s += (+c.lvl || 0) * 1e6 + Math.min(+c.right || 0, 999) * 1e3; });
+      return s + Math.min(+p.answers || 0, 999);
+    },
+    /** Звести прогрес однієї гри з двох місць (веб-версія й додаток, два пристрої) так, щоб лишився БІЛЬШИЙ прогрес
+        (рішення власника 15.12.2026): картка — з вищим рівнем (однаковий — за останньою відповіддю); рейтинг — з копії,
+        де прогрес більший; сесії, контрольні й бейджі — об'єднати, рекорди — кращий. local — цей пристрій. */
     merge(local, inc) {
       if (!inc || typeof inc !== "object" || typeof inc.cards !== "object") return local;
       inc = ZG.progress.sanitize(inc); local = ZG.progress.sanitize(local) || null;
       if (!local) return inc;
-      const S = ZG.progress.stamp, nw = S(inc) > S(local) ? inc : local, old = nw === inc ? local : inc;
+      const S = ZG.progress.score, T = ZG.progress.stamp;
+      const nw = S(inc) > S(local) || (S(inc) === S(local) && T(inc) > T(local)) ? inc : local, old = nw === inc ? local : inc;
       const out = Object.assign({}, old, nw);
       out.nick = local.nick || inc.nick || "";
       out.cards = {};
       new Set(Object.keys(local.cards || {}).concat(Object.keys(inc.cards || {}))).forEach((k) => {
         const a = (local.cards || {})[k], b = (inc.cards || {})[k];
-        out.cards[k] = !a ? b : !b ? a : (b.last || 0) > (a.last || 0) || ((b.last || 0) === (a.last || 0) && (b.lvl || 0) > (a.lvl || 0)) ? b : a;
+        out.cards[k] = !a ? b : !b ? a : (b.lvl || 0) > (a.lvl || 0) || ((b.lvl || 0) === (a.lvl || 0) && (b.last || 0) > (a.last || 0)) ? b : a;
       });
       const uni = (x, y, key, cap) => { const seen = new Set(), r = []; (x || []).concat(y || []).forEach((e) => { if (!e) return; const id = key(e); if (seen.has(id)) return; seen.add(id); r.push(e); }); return r.sort((p, q) => (p.ts || 0) - (q.ts || 0)).slice(-cap); };
       out.sessions = uni(local.sessions, inc.sessions, (e) => e.ts + "|" + e.mode, 60);
