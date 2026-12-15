@@ -78,6 +78,8 @@
     link("apple-touch-icon").href = cfg ? iconURL(cfg, 180, "full") : ROOT + "icons/apple-touch-icon.png";
     if (cfg && appMode()) meta("theme-color").content = (BGS[cfg.bg] || BGS[0])[0];
   }
+  /* має збігатися з manifest.webmanifest */
+  const SHARE_TARGET = { action: "/?zgshare=1", method: "GET", params: { title: "zgt", text: "zgx", url: "zgu" } };
   function bumpManifest(v) { const l = document.head.querySelector('link[rel="manifest"]'); if (l) l.href = ROOT + "manifest.webmanifest?v=" + (v || Date.now()); }
   /** Особистий маніфест і іконки кладемо в кеш — Service Worker віддає їх замість стандартних. */
   async function publishCfg(cfg) {
@@ -90,6 +92,7 @@
         id: "/", name: cfg.name, short_name: cfg.name, description: T("Мій додаток у «Зграї». Працює без інтернету."),
         lang: ZG.lang === "custom" ? "uk" : ZG.lang, start_url: cfg.type === "teacher" ? "/?source=app#teacher" : "/?source=app", scope: "/",
         display: "standalone", background_color: bg[0], theme_color: bg[0],
+        share_target: SHARE_TARGET, launch_handler: { client_mode: ["navigate-existing", "auto"] }, handle_links: "preferred",
         icons: [
           { src: "/icons/app-192.png?v=" + cfg.ts, sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/icons/app-512.png?v=" + cfg.ts, sizes: "512x512", type: "image/png", purpose: "any" },
@@ -243,6 +246,76 @@
     },
   };
   ZG.transfer = X;
+
+  /* ================= гра за посиланням → одразу в додаток (15.12.2026) =================
+     Посилання на гру (?g=…, коротке ?s=…) можна вставити в додатку, поділитися ним у додаток (Android: «Поділитися → Зграя»)
+     або відкрити — гра лягає в «Мої ігри» й на полицю додатка, веб-версію відкривати не треба.
+     Гру, зроблену в новішій збірці сайту (поле zv), додаток бере лише після оновлення: є інтернет — оновлюється сам
+     і додає гру після перезапуску; немає — гра чекає в черзі zg2:app:pend, поки з'явиться мережа. */
+  const PEND = "zg2:app:pend";
+  const pendingGames = () => { const l = ZG.store.get(PEND, []); return Array.isArray(l) ? l.filter((r) => typeof r === "string") : []; };
+  /** Гра з довільного тексту з посиланням ?g=…: {raw, g} або null. */
+  function gameFrom(text) {
+    const m = String(text || "").match(/[?&]g=([A-Za-z0-9+\-$_ ]+)/);
+    if (!m) return null;
+    const raw = m[1].replace(/ /g, "+"), g = ZG.dec(raw);
+    return g && Array.isArray(g.p) && Array.isArray(g.e) && g.p.length + g.e.length ? { raw, g } : null;
+  }
+  /** Коротке посилання ?s=ID → рядок параметрів довгого (лише з інтернетом). */
+  async function expandText(text) {
+    const m = String(text || "").match(/[?&]s=([A-Za-z0-9_-]+)/);
+    if (!m || !ZG.API || !online()) return null;
+    try { const r = await fetch(ZG.API + "/api/s/" + encodeURIComponent(m[1])); const d = r.ok ? await r.json() : null; return d && typeof d.q === "string" ? "?" + d.q : null; } catch (e) { return null; }
+  }
+  /** Покласти гру в «Мої ігри» і на полицю дитячого додатка. */
+  function putGame(raw, g) {
+    const id = ZG.hash(raw), known = ZG.library.list().some((x) => x.id === id);
+    ZG.library.add(Object.assign({}, g, { id, raw }, !known && g.r === "parent" ? { from: "parent" } : {}));
+    const cfg = getCfg();
+    if (cfg && cfg.type === "kid" && cfg.games.indexOf(id) < 0) { cfg.games = [id].concat(cfg.games).slice(0, 40); ZG.store.set(APP, cfg); }
+    const kn = ZG.store.get(KNOWN, null); if (Array.isArray(kn) && kn.indexOf(id) < 0) { kn.push(id); ZG.store.set(KNOWN, kn.slice(-200)); }
+    return { id, known };
+  }
+  /** Текст (посилання) → гра в додатку. false — у тексті немає посилання на гру. */
+  async function addGameLink(text) {
+    let x = gameFrom(text);
+    if (!x && /[?&]s=[A-Za-z0-9_-]+/.test(String(text || ""))) {
+      const q = await expandText(text); x = q && gameFrom(q);
+      if (!x) { ZG.toast(online() ? T("Не вдалося відкрити коротке посилання. Попроси надіслати його ще раз.") : T("Коротке посилання відкривається лише з інтернетом. Підключись і спробуй ще раз."), true); return true; }
+    }
+    if (!x) return false;
+    if (ZG.newerBuild(x.g.zv)) {
+      ZG.store.set(PEND, pendingGames().filter((r) => r !== x.raw).concat([x.raw]).slice(-20));
+      ZG.toast(online() ? T("Цю гру зроблено в новішій версії Зграї. Оновлюю додаток — гра додасться сама.") : T("Цю гру зроблено в новішій версії Зграї. Підключись до інтернету — додаток оновиться й сам додасть гру."));
+      checkUpdate(true);
+      return true;
+    }
+    const r = putGame(x.raw, x.g);
+    ZG.haptic("success"); play("level_up");
+    ZG.toast(r.known ? T("Гра «{0}» уже є в додатку", x.g.t || T("Тренування")) : T("Гру «{0}» додано в додаток", x.g.t || T("Тренування")));
+    return true;
+  }
+  /** Після оновлення: додати ігри, що чекали на новішу версію додатка. */
+  function flushPending() {
+    const l = pendingGames(); if (!l.length) return;
+    const left = []; let n = 0;
+    l.forEach((raw) => { const g = ZG.dec(raw); if (!g || !Array.isArray(g.p) || !Array.isArray(g.e)) return; if (ZG.newerBuild(g.zv)) left.push(raw); else { putGame(raw, g); n++; } });
+    ZG.store.set(PEND, left);
+    if (n) setTimeout(() => ZG.toast(T("Додано ігор, що чекали на оновлення: {0}", n)), 1200);
+  }
+  /** Нові ігри з веб-версії (на Android і комп'ютері в додатка спільне сховище з браузером) — одразу на полицю дитячого додатка. */
+  const KNOWN = "zg2:app:known";
+  function shelfNew(cfg) {
+    if (!cfg || cfg.type !== "kid") return 0;
+    const lib = ZG.library.list(), kn = ZG.store.get(KNOWN, null);
+    const smp = ZG.creator && ZG.creator.sampleIds ? ZG.creator.sampleIds() : []; /* ігри-приклади на полицю самі не йдуть */
+    const fresh = lib.filter((x) => cfg.games.indexOf(x.id) < 0 && smp.indexOf(x.id) < 0 && (Array.isArray(kn) ? kn.indexOf(x.id) < 0 : (x.ts || 0) > (cfg.ts || 0)) && ZG.dec(x.raw));
+    ZG.store.set(KNOWN, lib.map((x) => x.id).slice(0, 200));
+    if (!fresh.length) return 0;
+    cfg.games = fresh.map((x) => x.id).concat(cfg.games).slice(0, 40);
+    ZG.store.set(APP, cfg);
+    return fresh.length;
+  }
 
   /* ================= «Зв'язати пристрої» — автосинхронізація без реєстрації (Pro, 06.12.2026) =================
      «Ключ родини» (20 випадкових байтів) знають лише зв'язані пристрої. Пакет (як для перенесення + Pro-доступ)
@@ -447,10 +520,15 @@
       body.innerHTML = `<section class="panel"><h3>📷 ${E(T("Сканувати QR"))}</h3>
           <div class="ap-cam" id="tx-cam"><button class="btn wide" id="tx-scan">${E(T("Увімкнути камеру"))}</button></div>
           <p class="ap-qrn" id="tx-prog" aria-live="polite"></p></section>
-        <section class="panel"><h3>📋 ${E(T("Вставити код або посилання"))}</h3>
-          <textarea id="tx-in" rows="3" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ZGX1:… / https://zgraya.org/?imp=…"></textarea>
+        <section class="panel"><h3>📋 ${E(T("Вставити код або посилання"))}</h3><p class="mute small">${E(T("Підходить і посилання на гру від друга чи вчителя — гра одразу ляже в «Мої ігри»."))}</p>
+          <textarea id="tx-in" rows="3" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ZGX1:… / https://zgraya.org/?imp=… / ${E(T("посилання на гру"))}"></textarea>
           <div class="row"><button class="btn" id="tx-go">${E(T("Перенести"))}</button>${navigator.clipboard && navigator.clipboard.readText ? `<button class="btn ghost" id="tx-paste">${E(T("Вставити з буфера"))}</button>` : ""}</div></section>`;
-      const go = (txt, how) => { const dd = X.parse(txt); if (!dd) { ZG.toast(T("Не бачу коду перенесення. Скопіюй його повністю."), true); ZG.haptic("error"); return; } stopTx(); confirmImport(dd, how); };
+      const go = async (txt, how) => {
+        const dd = X.parse(txt);
+        if (dd) { stopTx(); confirmImport(dd, how); return; }
+        if (await addGameLink(txt)) { stopTx(); $("#tx-in") && ($("#tx-in").value = ""); return; }
+        ZG.toast(T("Не бачу коду перенесення чи посилання на гру. Скопіюй його повністю."), true); ZG.haptic("error");
+      };
       $("#tx-go").onclick = () => go($("#tx-in").value, "code");
       if ($("#tx-paste")) $("#tx-paste").onclick = async () => { try { const t = await navigator.clipboard.readText(); $("#tx-in").value = t; go(t, "code"); } catch (e) { ZG.toast(T("Не вдалося прочитати буфер. Встав код у поле вручну."), true); } };
       $("#tx-scan").onclick = async () => {
@@ -466,7 +544,7 @@
             return;
           }
           if (X.parse(txt)) { stopTx(); confirmImport(X.parse(txt), "qr"); return; }
-          if (/[?&](g|s)=/.test(txt)) $("#tx-prog").textContent = T("Це QR гри, а не перенесення. Відкрий його звичайною камерою.");
+          if (/[?&](g|s)=/.test(txt)) { stopTx(); addGameLink(txt).then(() => renderTransfer()); }
         });
         if (!txScan) $("#tx-cam").innerHTML = `<p class="mute">${E(T("Камера недоступна — скористайся кодом нижче."))}</p>`;
       };
@@ -539,7 +617,7 @@
     $("#app").innerHTML = `<div class="zg-transfer" data-route="transfer"><section class="panel ap-imp">
       <h2>📥 ${E(T("Перенести на цей пристрій?"))}</h2>
       <p class="ap-sum">${E(summaryLine(s, true))}</p>
-      <p class="mute small">${E(T("Наявні ігри не зникнуть. Прогрес зводиться по кожній картці: з обох пристроїв зберігається все."))}</p>
+      <p class="mute small">${E(T("Наявні ігри не зникнуть. Якщо гра є в обох місцях, лишається більший прогрес — по кожній картці."))}</p>
       <div class="row"><button class="btn" id="im-yes">${E(T("Так, перенести"))}</button><button class="btn ghost" id="im-no">${E(T("Скасувати"))}</button></div></section></div>`;
     const clean = () => { if (/[?&]imp=/.test(location.search)) { try { history.replaceState(null, "", ROOT + location.hash); } catch (e) {} ZG.params = new URLSearchParams(""); } };
     $("#im-no").onclick = () => { clean(); goHome(); };
@@ -811,6 +889,8 @@
     ZG.setTheme(cfg && cfg.theme && ZG.themeAllowed(cfg.theme) ? cfg.theme : myTheme());
     if (ZG.creator) ZG.creator.proChip();
     applyChrome();
+    const nNew = shelfNew(cfg);
+    if (nNew) setTimeout(() => ZG.toast(T("Нові ігри на полиці: {0}", nNew)), 400);
     const all = libGames(), shelf = cfg ? cfg.games.map((id) => all.find((x) => x.id === id)).filter(Boolean) : [];
     const emptyIOS = !all.length;
     const tile = (x) => {
@@ -823,10 +903,11 @@
       ${cfg ? `<section class="ap-head"><img src="${iconURL(cfg, 160)}" alt=""><div><h1>${E(cfg.name)}</h1><small class="mute">${online() ? "" : "✈️ " + E(T("Без інтернету — усе працює"))}</small></div></section>`
         : `<section class="panel ap-welcome"><h2>${E(T("Вітаємо в «Зграї»!"))}</h2><p>${E(T("Збери свій додаток або перенеси ігри з іншого пристрою чи з браузера."))}</p>
           <div class="row"><button class="btn" id="ah-build">🛠️ ${E(T("Зібрати свій додаток"))}</button><button class="btn ghost" id="ah-get">📥 ${E(T("Отримати ігри"))}</button></div></section>`}
-      ${emptyIOS && cfg ? `<section class="panel ap-note"><p><b>${E(T("Тут ще немає ігор."))}</b> ${E(isIOS ? T("На iPhone: у Safari відкрий zgraya.org → «Перенести» → «Копіювати код», а тут натисни «Отримати ігри» → «Вставити».") : T("Перенеси їх з іншого пристрою або створи нову гру."))}</p><button class="btn" id="ah-get2">📥 ${E(T("Отримати ігри"))}</button></section>` : ""}
+      ${emptyIOS && cfg ? `<section class="panel ap-note"><p><b>${E(T("Тут ще немає ігор."))}</b> ${E(isIOS ? T("На iPhone: у Safari відкрий zgraya.org і натисни «В додаток», а тут — «Забрати ігри з Safari».") : T("Перенеси їх з іншого пристрою або створи нову гру."))}</p><button class="btn" id="ah-get2">📥 ${E(T("Отримати ігри"))}</button></section>` : ""}
       ${shelf.length ? `<section class="ap-shelf">${shelf.map(tile).join("")}</section>` : cfg && all.length ? `<p class="mute">${E(T("Полиця порожня — додай ігри в «Перебудувати»."))}</p>` : ""}
       <section class="ap-acts">
         <button class="ap-act" id="ah-new"><span>➕</span>${E(T("Нова гра"))}</button>
+        <button class="ap-act" id="ah-link"><span>${isIOS ? "📥" : "🔗"}</span>${E(isIOS ? T("Забрати ігри з Safari") : T("Гра за посиланням"))}</button>
         <button class="ap-act" id="ah-all"><span>📚</span>${E(T("Усі ігри й профіль"))}</button>
         <button class="ap-act" id="ah-tx"><span>📲</span>${E(T("Перенести"))}</button>
         ${cfg ? `<button class="ap-act" id="ah-re"><span>🛠️</span>${E(T("Перебудувати"))}</button><button class="ap-act" id="ah-par"><span>👪</span>${E(T("Показати батькам"))}</button>` : ""}
@@ -836,8 +917,17 @@
     const get = () => { txTab = "get"; nav("transfer"); };
     if ($("#ah-build")) $("#ah-build").onclick = () => nav("app");
     if ($("#ah-get")) $("#ah-get").onclick = get;
-    if ($("#ah-get2")) $("#ah-get2").onclick = get;
+    if ($("#ah-get2")) $("#ah-get2").onclick = isIOS ? () => $("#ah-link").click() : get;
     $("#ah-new").onclick = () => nav("create");
+    /* одним дотиком: посилання з буфера (iPhone спитає «Вставити»); не вийшло — поле «Отримати» */
+    $("#ah-link").onclick = async () => {
+      let t = "";
+      try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText(); } catch (e) {}
+      if (t && X.parse(t)) { confirmImport(X.parse(t), "code"); return; }
+      if (t && (await addGameLink(t))) { renderAppHome(); return; }
+      txTab = "get"; nav("transfer");
+      setTimeout(() => { const i = $("#tx-in"); if (i) { i.focus(); i.scrollIntoView({ block: "center" }); } }, 150);
+    };
     $("#ah-all").onclick = () => { ss.set("zg:full", "1"); ZG.go("home"); };
     $("#ah-tx").onclick = () => { txTab = "send"; nav("transfer"); };
     if ($("#ah-re")) $("#ah-re").onclick = () => { B = { who: cfg.type === "teacher" ? "teacher" : "kid", step: 0, cfg: Object.assign({}, cfg) }; saveDraft(); nav("app"); };
@@ -902,6 +992,14 @@
     const extra = $("#h-extra", home), make = $("#h-make", home);
     if (extra) extra.before(sec); else if (make) make.after(sec); else home.prepend(sec);
     $("#h-appb").onclick = () => nav("app");
+    /* iPhone (рішення власника 15.12.2026: без сервера): у Safari одна кнопка копіює всі ігри й прогрес,
+       у додатку одна кнопка «Забрати ігри з Safari» їх вставляє; спільні ігри зводяться з більшим прогресом */
+    if (isIOS && !standalone() && !ZG.tg && !inAppBrowser && ZG.library.list().length) {
+      const b = document.createElement("div"); b.className = "row ap-toapp";
+      b.innerHTML = `<button class="btn ghost sm" id="h-toapp">📲 ${E(T("В додаток"))}</button><small class="mute">${E(T("Копіює ігри й прогрес. Потім у додатку натисни «Забрати ігри з Safari»."))}</small>`;
+      sec.appendChild(b);
+      $("#h-toapp").onclick = () => { ZG.copy(X.code(X.collect())); setTimeout(() => ZG.toast(T("Скопійовано. Відкрий додаток і натисни «Забрати ігри з Safari».")), 300); };
+    }
     if ($("#h-backapp")) $("#h-backapp").onclick = () => { ss.set("zg:full", null); goHome(); };
   }
   function decorateTeacher() {
@@ -935,6 +1033,7 @@
   const origHome = ZG.routes.home;
   ZG.route("home", (arg) => {
     if (/[?&]imp=/.test(location.search)) { const d = X.parse(location.search); if (d) return confirmImport(d, "link"); }
+    if (ZG.params.get("zgshare") != null) return fromShare();
     if (location.hash === "#app") return renderBuilder();
     if (location.hash === "#transfer") return renderTransfer();
     if (/^#sync=/.test(location.hash)) return openPair();
@@ -943,6 +1042,16 @@
     if (origHome) origHome(arg);
     decorateHome();
   });
+  /** Android: «Поділитися → Зграя» (share_target у маніфесті) — посилання на гру чи код перенесення без відкриття браузера. */
+  async function fromShare() {
+    const P = ZG.params, txt = [P.get("zgu"), P.get("zgx"), P.get("zgt")].filter(Boolean).join("\n");
+    try { history.replaceState(null, "", ROOT + "?source=app"); } catch (e) {}
+    ZG.params = new URLSearchParams("source=app");
+    const d = X.parse(txt);
+    if (d) return confirmImport(d, "link");
+    if (!(await addGameLink(txt))) ZG.toast(T("Не бачу посилання на гру. Скопіюй його повністю."), true);
+    return ZG.go("home");
+  }
   ZG.route("app", () => { stopTx(); renderBuilder(); });
   ZG.route("transfer", () => renderTransfer());
   ZG.route("apphome", () => { stopTx(); renderAppHome(); });
@@ -995,31 +1104,80 @@
     b.addEventListener("click", (e) => { e.preventDefault(); openMenu(b); });
   })();
 
-  /* ================= Service Worker, оновлення, офлайн ================= */
-  let reg = null, wantReload = false;
+  /* ================= Service Worker, оновлення, офлайн =================
+     15.12.2026: встановлений додаток підхоплює нову версію сайту сам. Щойно відкрили з інтернетом — перевіряємо оновлення;
+     коли нові файли вже в кеші, а дитина не в грі (головна, стартовий екран додатка, «Перенести»), або додаток згорнули —
+     тихо перезапускаємо його з новими файлами і показуємо «Додаток оновлено». Посеред гри — лише банер «Оновити». */
+  let reg = null, wantReload = false, updReady = false;
+  const T0 = Date.now();
+  const inGame = () => !!(ZG.params.get("g") || ZG.params.get("card")) && ZG.curRoute !== "home";
+  const quietRoute = () => !inGame() && ["home", "apphome", "transfer", "classgames", "app", undefined, null, ""].indexOf(ZG.curRoute) >= 0;
+  function applyUpdate(quiet) {
+    if (quiet) ss.set("zg:updated", "1");
+    if (reg && reg.waiting) { wantReload = true; reg.waiting.postMessage({ type: "skip" }); setTimeout(() => location.reload(), 1500); }
+    else location.reload();
+  }
+  function updateReady() {
+    updReady = true;
+    /* щойно відкрили (≤ 20 с) або не в грі в режимі додатка — оновлюємось одразу; інакше — банер */
+    if (pendingGames().length && (!inGame() || ss.get("zg:newer") && Date.now() - T0 < 60000)) { ss.set("zg:newer", null); return applyUpdate(true); }
+    if (appMode() && (quietRoute() || Date.now() - T0 < 20000 && !inGame())) return applyUpdate(true);
+    showUpdate();
+  }
   function showUpdate() {
     if ($("#ap-upd")) return;
     const el = document.createElement("div");
     el.id = "ap-upd"; el.setAttribute("role", "status");
     el.innerHTML = `<div class="ap-updt"><b>✨ ${E(T("Вийшла нова версія Зграї"))}</b><span>${E(T("Натисніть «Оновити», щоб отримати виправлення й нові можливості. Ваші ігри й прогрес збережуться."))}</span></div><button class="btn" id="ap-updgo">${E(T("Оновити"))}</button><button class="ap-updx" id="ap-updx" aria-label="${E(T("Закрити"))}">✕</button>`;
     document.body.appendChild(el);
-    $("#ap-updgo").onclick = () => { if (reg && reg.waiting) { wantReload = true; reg.waiting.postMessage({ type: "skip" }); setTimeout(() => location.reload(), 1500); } else location.reload(); };
+    $("#ap-updgo").onclick = () => applyUpdate(false);
     $("#ap-updx").onclick = () => el.remove();
+  }
+  /** Попросити Service Worker перевірити, чи не вийшла нова версія сайту (і сам воркер, і файли). */
+  let lastCheck = 0;
+  function checkUpdate(force) {
+    if (!reg || !online() || (!force && Date.now() - lastCheck < 10 * 60000)) return;
+    lastCheck = Date.now();
+    reg.update().catch(() => {});
+    const sw = navigator.serviceWorker.controller; if (sw) sw.postMessage({ type: "check" });
   }
   const swOK = "serviceWorker" in navigator && !ZG.tg && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1");
   if (swOK) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register(ROOT + "sw.js").then((r) => {
         reg = r;
-        if (r.waiting && navigator.serviceWorker.controller) showUpdate();
-        r.addEventListener("updatefound", () => { const w = r.installing; if (w) w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) showUpdate(); }); });
-        setInterval(() => r.update().catch(() => {}), 60 * 60 * 1000);
+        if (r.waiting && navigator.serviceWorker.controller) updateReady();
+        r.addEventListener("updatefound", () => { const w = r.installing; if (w) w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) updateReady(); }); });
+        setInterval(() => checkUpdate(true), 60 * 60 * 1000);
+        if (appMode() || pendingGames().length) checkUpdate(true);
         const c = getCfg(); if (c) publishCfg(c); else if ("caches" in window) caches.delete("zg-app").catch(() => {});
       }).catch(() => {});
-      navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "zg-updated") showUpdate(); });
-      navigator.serviceWorker.addEventListener("controllerchange", () => { if (wantReload) { wantReload = false; location.reload(); } });
     });
+    /* слухаємо одразу, а не після load: Service Worker може встигнути сказати «нова версія» ще під час завантаження */
+    navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "zg-updated") updateReady(); });
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (wantReload) { wantReload = false; location.reload(); } });
+    /* повернулися в додаток — перевірити оновлення; згорнули з готовим оновленням — застосувати, поки не дивляться */
+    document.addEventListener("visibilitychange", () => {
+      if (!appMode()) return;
+      if (document.hidden) { if (updReady && !inGame()) applyUpdate(true); }
+      else checkUpdate(false);
+    });
+    window.addEventListener("online", () => { if (appMode() || pendingGames().length) checkUpdate(true); });
   }
+  if (ss.get("zg:updated")) { ss.set("zg:updated", null); setTimeout(() => ZG.toast("✨ " + T("Додаток оновлено до нової версії")), 900); }
+  flushPending();
+  /* гру відкрили за посиланням у режимі додатка (Android відкриває посилання zgraya.org у встановленому додатку) — на полицю */
+  (function openedGame() {
+    const x = gameFrom(location.search);
+    if (!x) return;
+    if (ZG.newerBuild(x.g.zv)) {
+      /* гру зроблено в новішій версії: з інтернетом оновлюємось одразу (поки гра лише відкрилась), без — граємо як є */
+      if (online()) { ss.set("zg:newer", "1"); ZG.store.set(PEND, pendingGames().filter((r) => r !== x.raw).concat([x.raw]).slice(-20)); }
+      else setTimeout(() => ZG.toast(T("Цю гру зроблено в новішій версії Зграї. Підключись до інтернету, щоб оновитися: без цього частина можливостей може не працювати."), true), 1500);
+      return;
+    }
+    if (appMode()) putGame(x.raw, x.g);
+  })();
   /* перший запуск з іконки — подія встановлення; запуск без мережі — офлайн-відкриття */
   setTimeout(() => {
     if (!standalone()) return;

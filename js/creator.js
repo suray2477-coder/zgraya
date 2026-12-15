@@ -68,7 +68,7 @@
   const myTheme = () => { const p = ZG.profile.get(), t = p.theme; return t && ZG.THEMES[t] && ZG.themeAllowed(t) ? t : p.age === "k" || p.age === "p" ? "kids" : "arena"; };
   const rerenderFoot = () => { if (ZG.renderFoot) { try { ZG.renderFoot(); } catch (e) {} } };
 
-  ZG.creator = { nav, proChip, ago, plural, fmtDate, localizeShare, locale };
+  ZG.creator = { nav, proChip, ago, plural, fmtDate, localizeShare, locale, sampleIds: () => allSampleIds() };
 
   /* ================= ПРИКЛАДИ =================
      По 3 приклади на вікову групу (гуманітарний, точні науки, творчість) з js/samples.js.
@@ -1449,6 +1449,7 @@
     if (st.sb) game.sb = st.sb;
     if (st.role === "parent") { const pm = ZG.cleanText(st.pm || "", 140, { phones: false, bad: false }); if (pm) game.pm = pm; } /* коротке повідомлення від батьків: бачить дитина */
     if (st.vf && st.vf === ZG.hash(st.text || "")) game.vf = 1; /* «Перевірено дорослим» — довіра, не доказ; скидається, якщо текст змінили */
+    if (ZG.BUILD) game.zv = ZG.BUILD; /* у якій збірці зроблено: додаток старшої збірки спершу оновиться (15.12.2026) */
     game.p = parsed.pairs; game.e = parsed.eqs;
     return game;
   }
