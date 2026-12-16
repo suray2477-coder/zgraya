@@ -195,3 +195,16 @@ body[data-theme=brawl] .btn.ghost{color:#fff}
 body[data-theme=brawl] .panel .btn.ghost{color:var(--ink)}
 @media (forced-colors:active){.btn,.s-opt,.panel{border:2px solid ButtonText}.btn:focus-visible,.s-opt:focus-visible{outline:3px solid Highlight}}
 @media (prefers-contrast:more){:root{--mute:#fff}.mute{color:inherit}}
+/* Курс (15.12.2026): прогрес по всьому курсу, «Далі в курсі», «Поділитися курсом» */
+.crs-bar{height:10px;border-radius:6px;background:rgba(127,127,127,.25);overflow:hidden;margin:8px 0 4px}.crs-bar i{display:block;height:100%;min-width:4px;background:var(--accent,#c6ff3d);border-radius:6px}
+.crs-sum{margin:0 0 8px}.crs-head{margin:8px 0 4px}.crs-head .row,.s-crs .row{display:flex;flex-wrap:wrap;gap:8px}.crs-head .btn,.s-crs .btn{min-height:44px;text-decoration:none}
+.crs-n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:rgba(127,127,127,.2);font-size:14px;margin-right:4px}.ct-set.on .crs-n{background:var(--accent,#c6ff3d);color:#111}
+.s-crs-end{margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.25)}.s-crs-nx{margin:6px 0 8px}
+.crs-box p{margin:0 0 8px}
+.crs-go{width:100%;margin:8px 0 4px}.crs-here{margin:0 0 8px}.crs-adv{margin:8px 0;border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:6px 12px}.crs-adv>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;font-weight:700}
+.crs-item{border-top:1px solid rgba(127,127,127,.18);padding:10px 0}.crs-ck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.crs-ck input{width:22px;height:22px;margin-top:2px;flex:0 0 auto;accent-color:var(--accent,#c6ff3d)}.crs-item .row{margin-top:6px}
+.s-crs-fb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.s-crs-fb .btn{flex:0 0 auto;min-width:48px}
+.s-stages{display:flex;gap:4px;margin:6px 0 10px}.s-stages i{flex:1;height:8px;border-radius:4px;background:rgba(127,127,127,.25)}.s-stages i.ok{background:var(--accent,#c6ff3d)}.s-stages i.cur{background:rgba(127,127,127,.25);outline:2px solid var(--accent,#c6ff3d);outline-offset:1px}.s-crs-up{font-weight:700;margin:4px 0 8px}
+.cs-invite{background:rgba(127,127,127,.15);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-weight:600}
+
+.s-nextp .s-crs-fb .btn{flex:0 0 auto}

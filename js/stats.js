@@ -97,6 +97,7 @@
       if (/[?&]c=/.test(s)) return { kind: "challenge", gid };
       return { kind: shareBox === "sh-par" ? "game_parents" : "game_link", gid };
     }
+    if (/[?&]ct=[a-z0-9]/.test(s)) return { kind: "course", gid: "" };
     if (/[?&]pro=/.test(s)) return { kind: "pro_gift", gid: "" };
     if (s.includes(location.host) || (url && String(url).indexOf(ZG.base) === 0)) return { kind: "invite", gid: "" };
     return null; // копіювання промпту, CSV тощо — не рахуємо
