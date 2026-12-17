@@ -582,8 +582,8 @@
         <h3>${E(ZG.t("Твій нік у грі"))}</h3>
         <p class="mute">${E(ZG.gt("Без справжнього імені, телефону чи пошти. Результат бачать лише ті, кому ти сам його надішлеш.", "Без справжнього імені, телефону чи пошти. Результат бачать лише ті, кому ти сама його надішлеш.", "Без справжнього імені, телефону чи пошти. Результат бачать лише ті, кому ти його надішлеш."))}</p>
         <div class="s-nickrow">
-          <input id="s-nick" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${E(ZG.t("Нік"))}" value="${E(ZG.randomNick())}">
-          <button class="btn ghost" id="s-gen">${E(ZG.t("Згенерувати"))}</button>
+          <input id="s-nick" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${E(ZG.t("Нік"))}" value="${E((ZG.profile && ZG.profile.get().nick) || ZG.randomNick())}">
+          <button class="btn ghost" id="s-gen" aria-label="${E(ZG.t("Згенерувати"))}"><span aria-hidden="true">🎲</span> <span class="s-gen-t">${E(ZG.t("Згенерувати"))}</span></button>
         </div>
       </div>
       <div class="panel"><h3>${E(ZG.t("Обери свій стиль"))}</h3><p class="mute">${E(ZG.t("Змінити можна будь-коли в меню гри."))}</p><div id="s-themes"></div></div>
@@ -710,9 +710,9 @@
         </div>
         <div class="s-next">${nx ? `<span class="mute">${E(ZG.t("До ліги «{0}»: {1}", leagueName(nx[1]), nx[0] - r))}</span>` : `<span class="gold">${E(ZG.t("Найвища ліга"))}</span>`}
           <div class="bar"><i style="width:${Math.max(3, Math.min(100, nxPct))}%"></i></div></div>
-        <div class="s-maphead"><span>${E(ZG.t("Карта майстерності"))}</span><span class="mute">${E(ZG.t("Майстер {0}/{1}", s.master, s.total))} · ${E(ZG.t("Втікачі: {0}", s.runaways))}</span></div>
+        ${P.sessions.length ? `<div class="s-maphead"><span>${E(ZG.t("Карта майстерності"))}</span><span class="mute">${E(ZG.t("Майстер {0}/{1}", s.master, s.total))} · ${E(ZG.t("Втікачі: {0}", s.runaways))}</span></div>
         <div class="s-map">${map}</div>
-        <div class="s-legend">${L.map((n, i) => `<span><i class="s-cell l${i}"></i>${E(n)}</span>`).join("")}<span><i class="s-cell l1 rw"></i>${E(ZG.t("втікач"))}</span></div>
+        <div class="s-legend">${L.map((n, i) => `<span><i class="s-cell l${i}"></i>${E(n)}</span>`).join("")}<span><i class="s-cell l1 rw"></i>${E(ZG.t("втікач"))}</span></div>` : ""}
         <div class="s-prost mute">${E(proStatus())}</div>
       </div>
 
@@ -876,11 +876,13 @@
   }
   function badgesHtml() {
     const ids = Object.keys(ZG.BADGES);
-    return `<div class="panel s-badges"><div class="s-kicker">${E(ZG.t("Бейджі"))}</div>
+    const got = ids.filter((id) => P.badges[id]).length;
+    /* поки немає жодного бейджа — список згорнутий, щоб не тиснув на першому вході */
+    return `<details class="panel s-badges"${got ? " open" : ""}><summary class="s-kicker">${E(ZG.t("Бейджі"))} · ${got}/${ids.length}</summary>
       <div class="s-bgrid">${ids.map((id) => {
         const b = badgeInfo(id), got = !!P.badges[id];
         return `<div class="s-badge${got ? " got" : ""}"><span class="s-medal" aria-hidden="true"></span><b>${E(b.name)}</b><small>${E(b.desc)}${b.rare ? " · " + E(b.rare) : ""}</small></div>`;
-      }).join("")}</div></div>`;
+      }).join("")}</div></details>`;
   }
 
   /* ---------- запуск режимів ---------- */
