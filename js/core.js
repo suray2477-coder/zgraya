@@ -447,8 +447,8 @@
     const edge = show === "range" && cc !== "XX" && passes(range[0]) !== passes(range[1]);
     return { pct, grade, tier, pass: okT(tier), kid, stars, next, passMore, few: total < 10, tooFew: total < 5, show, range, schoolHint, edge };
   };
-  /** Вікові групи: k 4–6 (дошкільнята, ще не читають), p 6–11, m 12–15, t 15–18, a дорослі. «12+» = m,t,a */
-  ZG.AGES = { k: "4–6 років", p: "6–11 років", m: "12–15 років", t: "15–18 років", a: "Дорослі" };
+  /** Вікові групи: k 4–6 (дошкільнята, ще не читають), p 7–11, m 12–14, t 15–17, a дорослі. «12+» = m,t,a */
+  ZG.AGES = { k: "4–6 років", p: "7–11 років", m: "12–14 років", t: "15–17 років", a: "Дорослі" };
   ZG.isTeen = (ag) => ag === "m" || ag === "t" || ag === "a";
 
   /* ---------- матеріал: розбір рядків ---------- */
