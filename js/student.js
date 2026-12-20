@@ -291,7 +291,13 @@
       }
       { const rr = RH(); if (rr) rr.stop(); }
       box.classList.remove("over"); box.classList.add("out");
-      const m = box.querySelector(".s-qtm"); if (m && !m.textContent) m.textContent = ZG.t("Час вийшов — обери відповідь або натисни «Не знаю»");
+      const m = box.querySelector(".s-qtm");
+      if (m && !m.textContent) {
+        const msg = ZG.t("Обери відповідь або натисни «Не знаю»");
+        m.textContent = msg;
+        /* дошкільнята ще не читають — підказку озвучуємо (рішення власника 20.12) */
+        if (pre()) ZG.speak(msg, { cc: G.cc, sb: gsb() });
+      }
       if (qtick) { clearInterval(qtick); qtick = null; }
     };
     up(); qtick = setInterval(up, 100);
