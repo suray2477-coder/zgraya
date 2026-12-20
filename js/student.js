@@ -258,8 +258,8 @@
   let qtick = null;
   const RH = () => (ZG.sound && ZG.sound.rhythm) || null;
   function stopQ() { if (qtick) { clearInterval(qtick); qtick = null; } const r = RH(); if (r) r.stop(); }
-  const qTimed = (S) => G && G.ag !== "k" && !S.cfg.sim && !S.cfg.speed;
-  function qLimit(S, c) { return (c.choice ? 15 : 25) + (String(c.v.prompt || "").length > 60 ? 5 : 0); }
+  const qTimed = (S) => G && !S.cfg.sim && !S.cfg.speed; /* 20.12: таймер для будь-якого віку (рішення власника) */
+  function qLimit(S, c) { return (c.choice ? 15 : 25) + (String(c.v.prompt || "").length > 60 ? 5 : 0) + (G.ag === "k" ? 10 : 0); } /* малечі питання спершу озвучують — +10 с */
   function startQ(S) {
     stopQ();
     const c = S.cur; if (!c || !qTimed(S)) return;
@@ -267,7 +267,7 @@
     c.t0 = t0; c.lim = lim;
     const r = RH(); if (r && r.isOn() && ZG.sound.isEnabled()) r.start();
     /* Після нуля (рішення власника 06.12): звуковий сигнал, далі ще 20 с ритм грає, а на смужці по 5 с смайлики 🤔🤫🫣🥹;
-       потім ритм зупиняється й з'являється «Спробуй наступне питання». Нічого не знімається й не зараховується як помилка. */
+       потім ритм зупиняється й з'являється підказка, що робити далі: обрати відповідь або «Не знаю» (20.12). Нічого не знімається й не зараховується як помилка. */
     const EMO = ["🤔", "🤫", "🫣", "🥹"], OVER = 20;
     let phase = 0;
     const up = () => {
@@ -291,7 +291,13 @@
       }
       { const rr = RH(); if (rr) rr.stop(); }
       box.classList.remove("over"); box.classList.add("out");
-      const m = box.querySelector(".s-qtm"); if (m && !m.textContent) m.textContent = ZG.t("Спробуй наступне питання");
+      const m = box.querySelector(".s-qtm");
+      if (m && !m.textContent) {
+        const msg = ZG.t("Обери відповідь або натисни «Не знаю»");
+        m.textContent = msg;
+        /* дошкільнята ще не читають — підказку озвучуємо (рішення власника 20.12) */
+        if (pre()) ZG.speak(msg, { cc: G.cc, sb: gsb() });
+      }
       if (qtick) { clearInterval(qtick); qtick = null; }
     };
     up(); qtick = setInterval(up, 100);
