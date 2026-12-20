@@ -357,18 +357,12 @@
     const u = unb64u(s), pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12) }, K.aes, u.subarray(12));
     return JSON.parse(new TextDecoder().decode(await pipe(new Uint8Array(pt), new DecompressionStream("gzip"))));
   }
-  /** Що синхронізується: усе, що й при перенесенні, + Pro-доступ родини. */
-  function syncPack() { const d = X.collect(); d.pro = ZG.store.get("zg2:pro", null); delete d.app; return d; }
+  /** Що синхронізується: усе, що й при перенесенні. */
+  /* 20.12.2026: Pro більше не їде синхронізацією — його видає сервер за квитком (вхід дорослого або код батьків) */
+  function syncPack() { const d = X.collect(); delete d.app; return d; }
   function syncMerge(d) {
     if (!d || d.k !== "zgx") return null;
     const r = X.merge(Object.assign({}, d, { app: null }));
-    if (d.pro && typeof d.pro === "object") {
-      const cur = ZG.pro.state(), inc = d.pro, next = Object.assign({}, cur);
-      if ((+inc.until || 0) > (cur.until || 0)) { next.until = +inc.until; next.plan = String(inc.plan || cur.plan || ""); }
-      if (!cur.trialStart && +inc.trialStart) next.trialStart = +inc.trialStart;
-      next.codes = Array.from(new Set((cur.codes || []).concat(Array.isArray(inc.codes) ? inc.codes.filter((c) => typeof c === "string") : [])));
-      ZG.store.set("zg2:pro", next);
-    }
     return r;
   }
   const SYNC_API = () => (ZG.API ? ZG.API + "/api/sync/" : "");

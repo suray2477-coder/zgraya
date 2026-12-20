@@ -781,19 +781,19 @@
     el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function payFallback(el, feature) {
-    const used = ZG.pro.trialLeft() !== null;
+    const adult = ZG.pro.who() === "adult", used = ZG.pro.trialUsed() || ZG.pro.trialLeft() !== null;
     const what = { boss: ZG.t("Бос теми"), speed: ZG.t("Спідран"), sim: ZG.t("Симулятор контрольної"), themes: ZG.t("Усі стилі") }[feature] || "Pro";
     el.innerHTML = `<div class="panel s-pay">
       <div class="s-kicker">Pro · ${E(what)}</div>
       <h3>${E(ZG.t("Це в Pro"))}</h3>
-      <p>${used ? E(ZG.t("Пробний період на цьому пристрої вже використано.")) : E(ZG.t("Можна спробувати 14 днів безкоштовно — без оплати й без картки."))}</p>
+      <p>${!adult ? "" : used ? E(ZG.t("Пробний період уже використано.")) : E(ZG.t("Можна спробувати 14 днів безкоштовно — без оплати й без картки."))}</p>
       <div class="row">
-        ${used ? "" : `<button class="btn" id="s-trial">${E(ZG.t("Спробувати 14 днів безкоштовно"))}</button>`}
+        ${adult && !used ? `<button class="btn" id="s-trial">${E(ZG.t("Спробувати 14 днів безкоштовно"))}</button>` : ""}
         <button class="btn ghost" id="s-tell">${E(ZG.t("Pro відкривають батьки"))}</button>
         <button class="btn ghost sm" id="s-payx">${E(ZG.t("Закрити"))}</button>
       </div><div id="s-parbox" hidden>${ZG.parentsBox ? ZG.parentsBox() : ""}</div></div>`;
     const tr = ZG.$("#s-trial", el);
-    if (tr) tr.onclick = () => { ZG.pro.startTrial(); ZG.toast(ZG.t("Pro відкрито на 14 днів")); hub(); };
+    if (tr) tr.onclick = () => ZG.acctUI ? ZG.acctUI.tryTrial(hub) : null;
     const tl = ZG.$("#s-tell", el);
     if (tl) tl.onclick = () => { const pb = ZG.$("#s-parbox", el); if (pb) pb.hidden = false; tl.remove(); };
     ZG.$("#s-payx", el).onclick = () => { el.innerHTML = ""; };

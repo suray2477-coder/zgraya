@@ -97,3 +97,16 @@ body[data-theme] .zc .btn.ghost,body[data-theme] .zc-parent .btn.ghost,body[data
 .zc-par-qr{width:132px;height:132px;image-rendering:pixelated;background:#fff;padding:6px;border-radius:8px;margin:6px auto;display:block}
 .zc-tutor{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);border:1px dashed var(--accent2)}
 .zc-tutor b{font:400 18px var(--display)}
+/* 20.12.2026: вхід дорослих і пристрої дітей */
+.zc-acct{margin-top:12px;padding-top:12px;border-top:1px solid var(--line,rgba(0,0,0,.1))}
+.zc-acct p{margin:6px 0}
+.zc-acct .zc-roles{margin:8px 0;flex-wrap:wrap}
+.zc-adult{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.zc-adult input{width:20px;height:20px}
+.zc-signin{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:8px 0}
+.zc-signin[aria-disabled=true]{opacity:.45;pointer-events:none}
+.zc-acct-kids{margin-top:12px}
+.zc-acct-list{list-style:none;padding:0;margin:8px 0}
+.zc-acct-list li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0}
+.zc-acct-list li .linkbtn{margin-left:auto}
+.zc-joincode{font:700 28px/1.2 var(--mono,monospace);letter-spacing:.12em;text-align:center}

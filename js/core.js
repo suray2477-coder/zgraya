@@ -1213,27 +1213,111 @@
   };
   ZG.PAY_LINKS = { UA: "", EU: "" };           // ← вставити посилання на оплату
   ZG.PRO_FEATURES = ["sim", "boss", "speed", "themes", "sheetpro", "sync"];
+  /* 20.12.2026: Pro рахує сервер (worker-auth.js). Пробний період і коди — лише через сервер:
+     дорослий входить (Google/Telegram), пристрій дитини приєднується до дорослого кодом/QR.
+     Браузер зберігає підписаний квиток у zg2:acct {t, st:{k,r,pu,te,tu,plan,x}, at}; підробити його не можна,
+     а AI-ліміти worker перевіряє саме за квитком. Старий локальний запис zg2:pro (тріал і коди до 20.12)
+     ще діє до LEGACY_END, щоб не обірвати Pro тестувальникам спринту. */
+  const LEGACY_END = Date.parse("2027-03-31T23:59:59Z");
+  const srv = () => { const a = ZG.store.get("zg2:acct", null); return (a && a.st) || {}; };
+  const legacy = () => {
+    const l = ZG.store.get("zg2:pro", null), now = ZG.now();
+    if (!l || now > LEGACY_END) return { until: 0, te: 0 };
+    return { until: Math.min(+l.until || 0, LEGACY_END), te: l.trialStart ? Math.min(+l.trialStart + 14 * ZG.DAY, LEGACY_END) : 0, plan: l.plan || "", codes: l.codes || [] };
+  };
+  const proApi = async (path, body, auth) => {
+    if (!ZG.API || !navigator.onLine) return { error: "offline" };
+    try {
+      const h = { "content-type": "application/json" }, t = auth ? ZG.pro.ticket() : "";
+      if (t) h.authorization = "Bearer " + t;
+      const r = await fetch(ZG.API + path, body === undefined ? { headers: h, cache: "no-store" } : { method: "POST", headers: h, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ticket) ZG.pro.save(j);
+      if (r.status === 401 && auth && t && j.error !== "denied") ZG.pro.signOut(true);
+      return r.ok ? j : Object.assign({ error: "server" }, j, { status: r.status });
+    } catch (e) { return { error: "offline" }; }
+  };
+  /* Тимчасово, поки на сервері старий worker без /api/pro/redeem (відповідь 404 «not found»): старі коди ZGFRND-/ZGPRO-
+     перевіряються локально, як до 20.12. Щойно власник розгорне новий worker, ця гілка більше не викликається; прибрати разом із LEGACY_END. */
+  const legacyActivate = (code) => {
+    const m = String(code).trim().toUpperCase().match(/^(ZGPRO|ZGFRND)-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
+    if (!m) return { error: "code" };
+    const friend = m[1] === "ZGFRND", want = ZG.hash((friend ? "F" : "") + m[2]).slice(0, 4).toUpperCase();
+    if ((friend ? want : want.padEnd(4, "0")) !== m[3]) return { error: "code" };
+    const l = ZG.store.get("zg2:pro", { trialStart: 0, until: 0, plan: "" });
+    if ((l.codes || []).includes(m[0])) return { error: "used" };
+    l.until = Math.max(+l.until || 0, ZG.now()) + (friend ? 90 : 31) * ZG.DAY; l.plan = friend ? "friend" : "family"; l.codes = (l.codes || []).concat(m[0]);
+    ZG.store.set("zg2:pro", l); return { ok: true, legacy: true };
+  };
   ZG.pro = {
-    state: () => ZG.store.get("zg2:pro", { trialStart: 0, until: 0, plan: "" }),
-    isPro() { const s = ZG.pro.state(); return s.until > ZG.now() || (s.trialStart && ZG.now() - s.trialStart < ZG.PLANS.family.trialDays * ZG.DAY); },
-    trialLeft() { const s = ZG.pro.state(); if (!s.trialStart) return null; return Math.max(0, Math.ceil((s.trialStart + ZG.PLANS.family.trialDays * ZG.DAY - ZG.now()) / ZG.DAY)); },
-    startTrial() { const s = ZG.pro.state(); if (!s.trialStart) { s.trialStart = ZG.now(); ZG.store.set("zg2:pro", s); } },
-    /** MVP: код формату ZGPRO-XXXX-XXXX з простою контрольною сумою. НЕ безпечно — замінити сервером. */
-    activate(code) {
-      const m = String(code).trim().toUpperCase().match(/^(ZGPRO|ZGFRND)-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
-      if (!m) return false;
-      const friend = m[1] === "ZGFRND";
-      if (ZG.hash((friend ? "F" : "") + m[2]).slice(0, 4).toUpperCase() !== m[3]) return false;
-      const s = ZG.pro.state(); s.until = Math.max(s.until || 0, ZG.now()) + (friend ? 90 : 31) * ZG.DAY; s.plan = friend ? "friend" : "family";
-      s.codes = (s.codes || []).concat(m[0]); ZG.store.set("zg2:pro", s); return true;
+    /** Сумісний зі старим кодом вигляд стану: {trialStart, until, plan, codes}. */
+    state() {
+      const s = srv(), l = legacy(), te = Math.max(s.te || 0, l.te);
+      return { trialStart: te ? te - ZG.PLANS.family.trialDays * ZG.DAY : 0, until: Math.max(s.pu || 0, l.until), plan: s.plan || l.plan || "", codes: l.codes || [] };
     },
-    /** Дружній код на 90 днів (до підключення оплати): ZG.pro.makeFriendCode() */
-    makeFriendCode() { const r = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "X"); return "ZGFRND-" + r + "-" + ZG.hash("F" + r).slice(0, 4).toUpperCase(); },
-    /** Посилання, що вмикає Pro на пристрої, де його відкрили */
+    isPro() { const s = ZG.pro.state(), now = ZG.now(); return !!(s.until > now || (s.trialStart && now - s.trialStart < ZG.PLANS.family.trialDays * ZG.DAY)); },
+    trialLeft() {
+      const s = ZG.pro.state();
+      if (!s.trialStart) return srv().tu ? 0 : null;
+      return Math.max(0, Math.ceil((s.trialStart + ZG.PLANS.family.trialDays * ZG.DAY - ZG.now()) / ZG.DAY));
+    },
+    /** Хто цей пристрій для сервера: "adult" (дорослий увійшов), "kid" (приєднано до дорослого), "dev" (код без входу) або "". */
+    who: () => srv().k || "",
+    role: () => srv().r || "",
+    trialUsed: () => !!srv().tu,
+    ticket: () => { const a = ZG.store.get("zg2:acct", null); return (a && a.t) || ""; },
+    authHeader: () => { const t = ZG.pro.ticket(); return t ? { authorization: "Bearer " + t } : {}; },
+    save(j) { ZG.store.set("zg2:acct", { t: j.ticket, st: j.st || {}, at: ZG.now() }); try { document.dispatchEvent(new CustomEvent("zg:pro")); } catch (e) {} },
+    signOut(quiet) { ZG.store.del ? ZG.store.del("zg2:acct") : ZG.store.set("zg2:acct", null); if (!quiet) try { document.dispatchEvent(new CustomEvent("zg:pro")); } catch (e) {} },
+    /** Ідентифікатор пристрою (той самий, що для лімітів «фото → гра»). */
+    did() {
+      let d = ZG.store.get("zg2:dev", "");
+      if (!/^[A-Za-z0-9]{8,40}$/.test(d)) {
+        const a = new Uint8Array(12); crypto.getRandomValues(a);
+        d = [...a].map((b) => "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"[b % 62]).join("");
+        ZG.store.set("zg2:dev", d);
+      }
+      return d;
+    },
+    api: proApi,
+    config: () => (ZG.pro._cfg = ZG.pro._cfg || proApi("/api/auth/config").then((j) => (j && !j.error ? j : null))),
+    /** Оновити квиток (не частіше ніж раз на 6 год або коли прострочений). */
+    async refresh(force) {
+      const a = ZG.store.get("zg2:acct", null);
+      if (!a || !a.t) return;
+      if (!force && ZG.now() - (a.at || 0) < 6 * 36e5 && (a.st && a.st.x) > ZG.now()) return;
+      await proApi("/api/auth/me", {}, true);
+    },
+    /** Вхід дорослого: prov "google" | "telegram", data — {cred} або {widget}/{init}; role — parent | tutor | student. */
+    signIn: (prov, data, role) => proApi("/api/auth/" + prov, Object.assign({ did: ZG.pro.did(), role, adult: true }, data)),
+    /** Пробний період: лише для дорослого, який увійшов; один раз на обліковий запис. → {ok}|{error:"login"} */
+    async startTrial() {
+      if (ZG.pro.who() !== "adult") return { error: "login" };
+      return proApi("/api/pro/trial", {}, true);
+    },
+    /** Код Pro (ZG-XXXX-XXXX, до 31.12.2026 також старі ZGFRND-/ZGPRO-) або 6 цифр від батьків. → {ok, st}|{error} */
+    activate(code, label) {
+      const c = String(code || "").trim();
+      if (!c) return Promise.resolve({ error: "code" });
+      return proApi("/api/pro/redeem", { code: c, did: ZG.pro.did(), label: label || ((ZG.profile && ZG.profile.get && (ZG.profile.get() || {}).nick) || "") }, true)
+        .then((r) => (r && r.status === 404 && r.error === "not found" ? legacyActivate(c) : r));
+    },
+    familyCode: () => proApi("/api/family/code", {}, true),
+    family: () => proApi("/api/family", undefined, true),
+    familyRemove: (id) => proApi("/api/family/remove", { id }, true),
+    /** Посилання, що вмикає Pro на пристрої, де його відкрили (код одноразовий) */
     friendLink: (code) => ZG.base + "?pro=" + encodeURIComponent(code),
-    /** Для власника: згенерувати код активації (у консолі браузера: ZG.pro.makeCode()). */
-    makeCode() { const r = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "X"); return "ZGPRO-" + r + "-" + ZG.hash(r).slice(0, 4).toUpperCase().padEnd(4, "0"); },
+    /** Посилання для пристрою дитини: ?join=123456 */
+    joinLink: (code) => ZG.base + "?join=" + encodeURIComponent(code),
     can: (feature) => !ZG.PRO_FEATURES.includes(feature) || ZG.pro.isPro(),
+    /** Зрозумілий текст помилки сервера Pro. */
+    errText(r) {
+      const e = (r && r.error) || "";
+      return ({ offline: ZG.t("Немає зв'язку з сервером. Спробуй ще раз, коли з'явиться інтернет."), used: ZG.t("Цей код уже використано."),
+        code: ZG.t("Код не підходить. Перевір літери й цифри."), family_full: ZG.t("До цього дорослого вже під'єднано максимум пристроїв."),
+        adult_device: ZG.t("Цей пристрій належить дорослому. Код для дитини введіть на її телефоні."), login: ZG.t("Спершу увійдіть як дорослий."),
+        denied: ZG.t("Вхід не підтверджено. Спробуйте ще раз."), "auth not configured": ZG.t("Вхід ще не налаштовано на сервері.") })[e] || ZG.t("Щось пішло не так. Спробуй ще раз.");
+    },
     payLink: (cc) => (cc === "UA" ? ZG.PAY_LINKS.UA : ZG.PAY_LINKS.EU) || "",
     price: (cc, plan) => { const p = ZG.PLANS[plan || "family"]; return cc === "UA" ? p.priceUA : p.priceEU; },
   };
@@ -1265,11 +1349,17 @@
       return;
     }
     const P = ZG.params;
-    if (P.get("pro")) {
-      const code = P.get("pro"), used = (ZG.pro.state().codes || []).includes(String(code).toUpperCase());
-      const ok = used || ZG.pro.activate(code);
-      setTimeout(() => ZG.banner(ok ? ZG.t("Pro увімкнено!") : ZG.t("Код не підійшов"), ok ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(ZG.pro.state().until).toLocaleDateString()) : ""), 400);
+    ZG.pro.refresh();
+    if (P.get("pro") || P.get("join")) {
+      /* код Pro (?pro=) або код батьків для пристрою дитини (?join=) — перевіряє сервер, кожен код один раз */
+      const code = P.get("pro") || P.get("join"), kid = !!P.get("join");
       try { history.replaceState(null, "", ZG.base + location.hash); } catch (e) {}
+      ZG.pro.activate(code).then((r) => {
+        const st = ZG.pro.state();
+        const msg = r && r.ok ? [kid ? ZG.t("Pro від батьків увімкнено!") : ZG.t("Pro увімкнено!"), st.until > ZG.now() ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(st.until).toLocaleDateString()) : ""]
+          : [ZG.t("Код не підійшов"), ZG.pro.errText(r)];
+        setTimeout(() => ZG.banner(msg[0], msg[1]), 400);
+      });
     }
     if (P.get("g")) {
       const goGame = () => ZG.go(P.get("sheet") && ZG.routes.sheet ? "sheet" : "play");
