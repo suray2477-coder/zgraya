@@ -751,7 +751,7 @@
     if (k === "style") ZG.themePicker($("#ap-themes"), (t) => { cfg.theme = t; saveDraft(); play("ui_click"); });
     if (k === "games") {
       $$("[data-gid]").forEach((c) => (c.onchange = () => { const id = c.dataset.gid; cfg.games = cfg.games.filter((x) => x !== id); if (c.checked) cfg.games.push(id); saveDraft(); }));
-      $("#ap-newgame").onclick = () => { saveDraft(); ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: teacher ? "teacher" : ZG.profile.get().role || "student" })); ss.set("zg:backto", "app"); nav("create"); };
+      $("#ap-newgame").onclick = () => { saveDraft(); ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: teacher ? "tutor" : ZG.profile.get().role || "student" })); ss.set("zg:backto", "app"); nav("create"); };
       bindGameActions($("#app"), cfg);
     }
     if ($("#ap-prev")) $("#ap-prev").onclick = () => { B.step--; saveDraft(); renderBuilder(); };
@@ -956,7 +956,7 @@
       if (k === "teacher") nav("teacher");
       else if (k === "classgames") ZG.go("classgames");
       else if (k === "lesson") lesson(cfg, cfg && cfg.games[0]);
-      else if (k === "new") { ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: "teacher" })); nav("create"); }
+      else if (k === "new") { ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: "tutor" })); nav("create"); }
       else if (k === "more") { const m = $("#ap-tmore"); m.hidden = !m.hidden; }
     }));
     $$("[data-tm]", root).forEach((b) => (b.onclick = () => {

@@ -368,7 +368,7 @@
     lines.push(T("Рейтинг знань: {0} ({1})", rep.rating, leagueName(rep.league)));
     if (rep.sim && rep.sim.pred != null) lines.push(rep.sim.real != null ? T("Симулятор: прогноз {0}, реальна оцінка {1}", gradeTxt(rep.sim.pred, rep.cc), gradeTxt(rep.sim.real, rep.cc)) : T("Симулятор: прогноз {0}", gradeTxt(rep.sim.pred, rep.cc)));
     lines.push("");
-    lines.push(T("Відкрити звіт у кабінеті вчителя:"));
+    lines.push(T("Відкрити звіт у кабінеті репетитора:"));
     return lines.join("\n");
   }
   /** Посилання на звіт для кабінету вчителя (замість довгого коду, 06.12). */
@@ -402,7 +402,7 @@
         <div class="row"><a class="btn ghost sm" data-k="dl" download="zgraya.png">${E(T("Завантажити PNG"))}</a><button class="btn ghost sm" data-k="cp">${E(T("Копіювати посилання"))}</button></div></div>
       <div class="row zc-small">
         ${teen ? `<button class="btn ghost sm" data-k="par">${E(T("Показати батькам"))}</button>` : ""}
-        <button class="btn ghost sm" data-k="rep">${E(T("Звіт вчителю / репетитору"))}</button>
+        <button class="btn ghost sm" data-k="rep">${E(T("Звіт репетитору"))}</button>
       </div>
       <div class="zc-rep" hidden></div>
     </section>`;
@@ -459,7 +459,7 @@
     $k("rep").onclick = () => {
       const box = ZG.$(".zc-rep", root), txt = reportText(game, prog), lnk = reportLink(game, prog), sid = id + "-rep";
       box.hidden = false;
-      box.innerHTML = `<p class="mute">${E(T("Надішли вчителю або репетитору — він відкриє посилання, і звіт з’явиться в його кабінеті. Більше нічого про тебе не передається."))}</p>
+      box.innerHTML = `<p class="mute">${E(T("Надішли репетитору — він відкриє посилання, і звіт з’явиться в його кабінеті. Більше нічого про тебе не передається."))}</p>
         ${ZG.shareButtons(sid, txt, lnk, { noTelegram: game.cc !== "UA", main: T("Надіслати звіт") })}`;
       ZG.bindShare(sid, txt, lnk);
     };
@@ -595,7 +595,7 @@
           <li>${E(T("Краще не обіцяти подарунків чи грошей за оцінки: важливіше, щоб дитині було цікаво вчитися самій."))}</li>
         </ul>
         <div class="zc-react">${reacts.map(([k, l]) => `<button class="btn ${(card.weak ? k !== "help" : k === "help") ? "ghost" : ""}" data-r="${k}">${E(l)}</button>`).join("")}</div>
-        <details class="zc-ackd"><summary class="mute small">${E(T("Гру задав вчитель? Підтвердьте йому, що бачили результат"))}</summary><button class="btn ghost wide sm" id="zc-ack">${E(T("Надіслати вчителю підтвердження"))}</button></details>
+        <details class="zc-ackd"><summary class="mute small">${E(T("Гру задав репетитор? Підтвердьте йому, що бачили результат"))}</summary><button class="btn ghost wide sm" id="zc-ack">${E(T("Надіслати репетитору підтвердження"))}</button></details>
         ${card.gl ? `<a class="btn alt wide" id="zc-try" href="${E(ZG.link({ g: card.gl }))}">${E(T("Спробувати самому"))}</a>` : ""}
       </div>
       <div class="panel zc-pro" id="zc-pro">
@@ -631,7 +631,7 @@
     }));
     ZG.$("#zc-ack").onclick = () => {
       const ack = { v: 1, gid: card.gid || (card.gl ? ZG.hash(card.gl) : ""), t, n, ts: ZG.now(), react: react || "respect" };
-      ZG.share(T("Батьки переглянули результат: {0}, тема «{1}».", n, t) + "\n" + T("Відкрити в кабінеті вчителя:"), ZG.link({ ack: ZG.enc(ack) }));
+      ZG.share(T("Батьки переглянули результат: {0}, тема «{1}».", n, t) + "\n" + T("Відкрити в кабінеті репетитора:"), ZG.link({ ack: ZG.enc(ack) }));
     };
   }
   function perkList() {
@@ -661,7 +661,7 @@
     ];
     const faq = [
       [T("Чи потрібен дитині акаунт?"), T("Ні. Без реєстрації, пошти й телефону. Дитина обирає нік без особистих даних.")],
-      [T("Де зберігаються дані?"), T("Прогрес і оцінки зберігаються лише на пристрої дитини. Батькам чи вчителю вони потрапляють, тільки коли дитина сама надсилає картку чи звіт.")],
+      [T("Де зберігаються дані?"), T("Прогрес і оцінки зберігаються лише на пристрої дитини. Батькам чи репетитору вони потрапляють, тільки коли дитина сама надсилає картку чи звіт.")],
       [T("Як скасувати?"), T("Будь-коли, у сервісі оплати. Доступ залишається до кінця оплаченого періоду. Ваші права споживача зберігаються повністю.")],
       [T("Чи є реклама або внутрішні покупки?"), T("Ні. Без реклами, без лутбоксів і без віртуальної валюти за гроші.")],
       [T("Що буде після пробного періоду?"), T("Pro-функції просто вимкнуться. Автоматичного списання немає: пробний період не вимагає картки.")],

@@ -1283,7 +1283,7 @@
       const res = ZG.teacherImport((P.get("rep") ? "ZG1:" + fx("rep") : "") + "\n" + (P.get("ack") ? "ZGP1:" + fx("ack") : ""));
       try { history.replaceState(null, "", ZG.base + "#teacher"); } catch (e) {}
       ZG.go("teacher");
-      setTimeout(() => ZG.toast(res.nr + res.na ? ZG.t("Звіт додано в кабінет вчителя") : res.arch ? ZG.t("Це звіт зі старого кабінету — він доданий в архів") : res.dup ? ZG.t("Цей звіт уже є в кабінеті") : ZG.t("Посилання пошкоджене — попросіть надіслати звіт ще раз"), !(res.nr + res.na + res.dup + (res.arch || 0))), 50);
+      setTimeout(() => ZG.toast(res.nr + res.na ? ZG.t("Звіт додано в кабінет репетитора") : res.arch ? ZG.t("Це звіт зі старого кабінету — він доданий в архів") : res.dup ? ZG.t("Цей звіт уже є в кабінеті") : ZG.t("Посилання пошкоджене — попросіть надіслати звіт ще раз"), !(res.nr + res.na + res.dup + (res.arch || 0))), 50);
       return;
     }
     if (P.get("teacher") != null || location.hash === "#teacher") return ZG.go("teacher");
