@@ -451,28 +451,31 @@
     const roles = ROLE_KEYS.map((k) => [k, roleName(k)]);
     const genders = [["m", ZG.t("Хлопець")], ["f", ZG.t("Дівчина")]], g0 = ZG.gender();
     const hasSound = !!(ZG.sound && typeof ZG.sound.settingsUI === "function");
+    /* перший вхід: лише головне (мова, вік, хто я, нік); решта — за кнопкою «Ще» */
+    const X = !pr.setup && !ui.more ? " hidden" : "";
     return `<section class="panel prof" id="h-prof">
       <div class="pf-h"><h2>${E(pr.setup ? ZG.t("Про себе") : ZG.t("Привіт! Розкажи про себе"))}</h2>${pr.setup ? "" : `<p class="mute small">${E(ZG.t("Це займе 10 секунд. Можна змінити будь-коли."))}</p>`}</div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Мова"))}</span>${seg("lang", langs, ui.custom ? "custom" : ZG.lang)}</div>
       <div id="h-langc"></div>
-      <div class="pf-row pf-cc"><label class="pf-l" for="pf-cc">${E(ZG.t("Країна навчання"))}</label>
+      <div class="pf-row pf-cc"${X}><label class="pf-l" for="pf-cc">${E(ZG.t("Країна навчання"))}</label>
         <select id="pf-cc">${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ZG.studyCountry() ? " selected" : ""}>${E(ZG.t(k === "XX" ? "Інша країна" : ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
-      <label class="ck pf-ua"${ZG.studyCountry() === "UA" ? ' style="display:none"' : ""}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
+      <label class="ck pf-ua"${ZG.studyCountry() === "UA" ? ' style="display:none"' : ""}${X}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Вік"))}</span>${seg("age", ages, pr.age)}</div>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Я"))}</span>${seg("role", roles, role)}</div>
-      <div class="pf-blk"><div class="pf-lh"><span class="pf-l">${E(ZG.t("Звертання"))}</span><button type="button" class="pf-link pf-gnone" id="pf-gnone" aria-pressed="${!g0}">${E(ZG.t("Не вказувати"))}</button></div>${seg("gender", genders, g0)}</div>
+      <div class="pf-blk"${X}><div class="pf-lh"><span class="pf-l">${E(ZG.t("Звертання"))}</span><button type="button" class="pf-link pf-gnone" id="pf-gnone" aria-pressed="${!g0}">${E(ZG.t("Не вказувати"))}</button></div>${seg("gender", genders, g0)}</div>
       <div class="pf-names">
-        <div><label class="f" for="pf-name">${E(ZG.t("Ім'я (можна не писати)"))}</label>
+        <div${X}><label class="f" for="pf-name">${E(ZG.t("Ім'я (можна не писати)"))}</label>
           <input id="pf-name" maxlength="30" autocomplete="off" value="${E(nm)}" placeholder="${E(ZG.t("Як тебе звати?"))}">
           <small class="pf-note">${E(ZG.t("Бачиш лише ти, нікуди не надсилається."))}</small></div>
         <div><div class="pf-lh"><label class="f" for="pf-nick">${E(ZG.t("Нік у грі"))}</label><button type="button" class="pf-link" id="pf-rnd">${E(ZG.t("Згенерувати"))}</button></div>
           <input id="pf-nick" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" value="${E(pr.nick || "")}" placeholder="${E(ZG.t("Напр.: ЗорянийЛис-27"))}">
           <small class="pf-note">${E(ZG.t("Його бачать друзі. Без справжнього імені й телефону."))}</small></div>
       </div>
-      <div class="pf-row"><span class="pf-l">${E(ZG.t("Стиль"))}</span>
+      <div class="pf-row"${X}><span class="pf-l">${E(ZG.t("Стиль"))}</span>
         <button type="button" class="pf-style" id="pf-style" aria-expanded="${ui.themeOpen}"><span class="sw sw-${E(theme)}"></span><b>${E(ZG.t(ZG.THEMES[theme]))}</b><i>${E(ui.themeOpen ? ZG.t("Сховати") : ZG.t("Змінити"))}</i></button></div>
       <div id="pf-themes" class="pf-themes"${ui.themeOpen ? "" : " hidden"}></div>
-      ${hasSound ? `<div class="pf-row pf-sound"><span class="pf-l">${E(ZG.t("Звук"))}</span><div id="pf-sound"></div></div>` : ""}
+      ${X ? `<button type="button" class="pf-more" id="pf-more" aria-expanded="false">${E(ZG.t("Ще: країна, ім'я, стиль, звук"))} ›</button>` : ""}
+      ${hasSound ? `<div class="pf-row pf-sound"${X}><span class="pf-l">${E(ZG.t("Звук"))}</span><div id="pf-sound"></div></div>` : ""}
       <button type="button" class="btn wide pf-done" id="pf-done">${E(ZG.t("Готово"))}</button></section>`;
   }
 
@@ -512,6 +515,7 @@
     };
     $("#pf-ua").onchange = () => ZG.profile.set({ ua: $("#pf-ua").checked });
     $("#pf-gnone").onclick = () => { ZG.profile.set({ gender: "" }); ZG.$$("[data-pf=gender] button").forEach((x) => x.setAttribute("aria-pressed", "false")); $("#pf-gnone").setAttribute("aria-pressed", "true"); renderLib(); };
+    if ($("#pf-more")) $("#pf-more").onclick = () => { ui.more = true; renderProfile(); const f = $("#pf-cc"); if (f) f.focus(); };
     $("#pf-rnd").onclick = () => { const n = ZG.randomNick(); nk.value = n; ZG.profile.set({ nick: n }); };
     $("#pf-style").onclick = () => { ui.themeOpen = !ui.themeOpen; renderProfile(); };
     if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; renderProfile(); });
@@ -1225,13 +1229,13 @@
         <p class="mk-busy mute small" id="cr-filebusy" aria-live="polite"></p>` : `<h3>${E(ZG.t("Картки з фото аркуша"))}</h3>
         ${ZG.PHOTO_AI && ZG.photoAI ? ZG.photoAI.html() : ""}`}
         <ol class="cr-how">
-          <li><button type="button" class="btn alt" id="cr-ai">📋 ${E(ZG.t("Копіювати запит"))}</button></li>
+          <li><button type="button" class="btn ghost" id="cr-ai">📋 ${E(ZG.t("Копіювати запит"))}</button></li>
           <li>${E(way === "file" ? ZG.t("Відкрий будь-який AI-чат (ChatGPT, Gemini, Claude) і встав запит: текст файлу вже в ньому.") : ZG.t("Відкрий будь-який AI-чат (ChatGPT, Gemini, Claude), встав запит і додай фото аркуша."))}</li>
           <li>${E(ZG.t("Скопіюй відповідь AI і встав у поле нижче."))}</li>
         </ol>
         <details class="cr-src"><summary>${E(ZG.t("Де взяти матеріал"))}</summary>${ZG.sourcesHTML()}</details>
         <div id="cr-aiout" class="cr-aiout"></div>
-        <details class="cr-set" id="cr-set"><summary><span>⚙️ ${E(ZG.t("Налаштування"))}</span><small>${E(ZG.t("вік, кількість, складність, картинки"))}</small></summary>
+        <details class="cr-set" id="cr-set"><summary><span>⚙️ ${E(ZG.t("Налаштування карток"))}</span><small>${E(ZG.t("вік, кількість, складність, картинки"))}</small></summary>
           ${validRole(ZG.profile.get().role) !== "student" ? `<div class="cr-agrow"><span class="sw-l">${E(ZG.t("Для якого віку гра?"))}</span>
             <div class="seg cr-agseg" role="group">${["k", "p", "m", "t", "a"].map((k) => `<button type="button" data-agv="${k}">${E(ZG.t(ZG.AGES[k]).replace(/ років| лет| years/, ""))}</button>`).join("")}</div></div>` : ""}
           ${sw("pc", PC, ZG.t("Кількість питань"))}

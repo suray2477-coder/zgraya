@@ -12,6 +12,8 @@
 .s-nickrow{display:flex;gap:8px}
 .s-nickrow input{flex:1;font-size:18px;font-weight:600}
 .s-nickrow .btn{flex:none}
+.s-nickrow input{min-width:0}
+@media(max-width:440px){.s-gen-t{display:none}.s-nickrow .btn{padding-left:14px;padding-right:14px;font-size:20px}}
 
 /* шапка хабу */
 .s-head .s-au{margin:-4px 0 10px}
@@ -146,7 +148,7 @@
 .s-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .s-modename{font:400 15px var(--display);color:var(--mute);text-align:right}
 .s-hud{margin-bottom:10px}
-.s-prog{height:12px}
+.s-prog{height:12px;box-shadow:inset 0 0 0 1px var(--line)}
 .s-hudrow{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:30px}
 .s-count{font:400 16px var(--display)}
 .s-timer{font:400 34px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 14px var(--accent)}
@@ -470,3 +472,8 @@ body[data-theme=kids] .s-expl-st .s-exl,body[data-theme=anime] .s-expl-st .s-exl
 /* 13.12: правильну відповідь не закреслюємо */
 .s-in.ok[readonly]{text-decoration:none;opacity:1;border-color:var(--ok)}
 .s-expl-st{text-align:left}
+/* бейджі згортаються, поки немає жодного */
+details.s-badges>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:40px;margin-bottom:0}
+details.s-badges>summary::-webkit-details-marker{display:none}
+details.s-badges>summary::after{content:"›";margin-left:auto;font-size:22px;line-height:1;color:var(--accent);transition:transform .15s}
+details.s-badges[open]>summary{margin-bottom:6px}details.s-badges[open]>summary::after{transform:rotate(90deg)}

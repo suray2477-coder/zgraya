@@ -183,3 +183,8 @@ body[data-theme=dos] .menu-btn{background:#ffff55;color:#000;border-radius:0}
 .topbar .logo,.logo i{flex:none}.tb-right{min-width:0}#topright{min-width:0;overflow:hidden}#topright>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topright .zg-prochip{display:block;line-height:26px;font-size:clamp(12px,3.4vw,15px)}#topright .zg-prochip::before{display:inline-block;vertical-align:middle}
 .topbar .menu-btn{flex:none}@media (max-width:400px){.topbar{gap:8px;padding-left:12px;padding-right:12px}.tb-right{gap:8px}}
+/* розгортні блоки: стрілка, щоб було видно, що їх можна відкрити */
+.ct-more>summary,.cr-src>summary{list-style:none}
+.ct-more>summary::-webkit-details-marker,.cr-src>summary::-webkit-details-marker{display:none}
+.ct-more>summary::after,.cr-src>summary::after{content:"›";margin-left:auto;font-size:24px;line-height:1;color:var(--accent);transition:transform .15s}
+.ct-more[open]>summary::after,.cr-src[open]>summary::after{transform:rotate(90deg)}
