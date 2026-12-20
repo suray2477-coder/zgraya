@@ -1369,7 +1369,7 @@
       const done = (r) => { if (r && r.ok) { ZG.haptic && ZG.haptic("success"); setTimeout(() => ZG.toast(ZG.t("Ви увійшли")), 400); } else setTimeout(() => ZG.toast(ZG.pro.errText(r || { error: "denied" }), true), 400); };
       if (err || !gc) done({ error: "denied" });
       else if (!pend || !pend.a || !pend.n) done({ error: "adult" });
-      else ZG.pro.signIn("google", { gc, nonce: pend.n }, pend.r || "parent").then((r) => { done(r); window.dispatchEvent(new Event("zg:pro")); });
+      else ZG.pro.signIn("google", { gc, nonce: pend.n }, pend.r || "parent").then(done);
       if (!location.hash || location.hash === "#pro") setTimeout(() => ZG.go("pro"), 0);
     }
     if (P.get("pro") || P.get("join")) {

@@ -19,7 +19,19 @@ const hm = async (key, msg) => new Uint8Array(await crypto.subtle.sign("HMAC", a
 const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
 const jwk = Object.assign(await crypto.subtle.exportKey("jwk", kp.publicKey), { kid: "k1", alg: "RS256", use: "sig" });
 const realFetch = globalThis.fetch;
-globalThis.fetch = async (u, o) => (String(u).includes("googleapis.com/oauth2/v3/certs") ? new Response(JSON.stringify({ keys: [jwk] })) : realFetch(u, o));
+const tgCalls = []; let tgHookUrl = "";
+globalThis.fetch = async (u, o) => {
+  u = String(u);
+  if (u.includes("googleapis.com/oauth2/v3/certs")) return new Response(JSON.stringify({ keys: [jwk] }));
+  if (u.startsWith("https://api.telegram.org/bot")) {
+    const method = u.split("/").pop(), body = o && o.body ? JSON.parse(o.body) : {};
+    tgCalls.push({ method, body });
+    if (method === "getWebhookInfo") return new Response(JSON.stringify({ ok: true, result: { url: tgHookUrl } }));
+    if (method === "setWebhook") { tgHookUrl = body.url; return new Response(JSON.stringify({ ok: true, result: true })); }
+    return new Response(JSON.stringify({ ok: true, result: {} }));
+  }
+  return realFetch(u, o);
+};
 const b64u = (u8) => Buffer.from(u8).toString("base64url");
 async function gToken(claims) {
   const h = b64u(enc.encode(JSON.stringify({ alg: "RS256", kid: "k1", typ: "JWT" }))), p = b64u(enc.encode(JSON.stringify(claims)));
@@ -162,6 +174,43 @@ rr = await form(await gToken({ iss: "https://accounts.google.com", aud: env.GOOG
 ok(rr.status === 303 && /\?gce=1$/.test(rr.headers.get("location") || ""), "redirect: токен без nonce → помилка на сайті");
 rr = await form(forged);
 ok(rr.status === 303 && /\?gce=1$/.test(rr.headers.get("location") || ""), "redirect: зіпсований токен → помилка на сайті");
+
+/* --- Telegram через бота: без номера телефону (20.12) --- */
+r = await call("/api/auth/tg/start", { did: "botDevice0001" });
+ok(r.status === 400 && r.j.error === "adult", "бот: без 18+ посилання не видається");
+r = await call("/api/auth/tg/start", { did: "botDevice0001", adult: true });
+ok(r.status === 200 && /^https:\/\/t\.me\/zgraya_org_bot\?start=L[A-Za-z0-9_-]{16,40}$/.test(r.j.link), "бот: сайт отримує посилання t.me/…?start=L…");
+ok(tgHookUrl === "https://api.test/api/tg/hook" && tgCalls.some((c) => c.method === "setWebhook" && c.body.secret_token), "бот: вебхук поставлено на наш сервер із секретом");
+const tok = r.j.token;
+const secret = tgCalls.find((c) => c.method === "setWebhook").body.secret_token;
+const hook = async (text, from, sec = secret) => {
+  const req = new Request("https://api.test/api/tg/hook", { method: "POST", headers: Object.assign({ "content-type": "application/json" }, sec ? { "x-telegram-bot-api-secret-token": sec } : {}), body: JSON.stringify({ update_id: 1, message: { message_id: 1, from: { id: from, first_name: "Мама" }, chat: { id: from, type: "private" }, text } }) });
+  return authRoute(req, env, new URL(req.url), json, isOwner);
+};
+r = await call("/api/auth/tg/poll", { token: tok, did: "botDevice0001", adult: true, role: "parent" });
+ok(r.status === 200 && r.j.pending === true, "бот: поки людина не натиснула Start — чекаємо");
+let hr = await hook("/start L" + tok, 777, "wrong");
+ok(hr.status === 403, "бот: вебхук без правильного секрету відхилено");
+r = await call("/api/auth/tg/poll", { token: tok, did: "botDevice0001", adult: true });
+ok(r.j.pending === true, "бот: підроблений вебхук нічого не підтвердив");
+hr = await hook("/start L" + tok, 777);
+ok(hr.status === 200 && tgCalls.some((c) => c.method === "sendMessage" && /Готово/.test(c.body.text)), "бот: Start з токеном → відповідь «Готово»");
+r = await call("/api/auth/tg/poll", { token: tok, did: "otherDevice01", adult: true });
+ok(r.status === 410, "бот: токен не спрацює на чужому пристрої");
+r = await call("/api/auth/tg/poll", { token: tok, did: "botDevice0001", adult: true, role: "parent" });
+ok(r.status === 200 && r.j.st.k === "adult" && r.j.st.r === "parent", "бот: сайт отримав квиток дорослого");
+r = await call("/api/auth/tg/poll", { token: tok, did: "botDevice0001", adult: true });
+ok(r.status === 410, "бот: токен одноразовий");
+const accN = env.DB.raw.prepare("select count(*) n from accounts where prov = 'telegram'").get().n;
+r = await call("/api/auth/tg/start", { did: "botDevice0002", adult: true });
+await hook("/start L" + r.j.token, 777);
+r = await call("/api/auth/tg/poll", { token: r.j.token, did: "botDevice0002", adult: true });
+ok(r.status === 200 && env.DB.raw.prepare("select count(*) n from accounts where prov = 'telegram'").get().n === accN, "бот: той самий Telegram = той самий обліковий запис");
+tgHookUrl = "https://other.app/hook"; const before = tgCalls.length;
+const mod = await import("../worker-auth.js?x=" + Date.now());
+const req2 = new Request("https://api.test/api/auth/tg/start", { method: "POST", body: JSON.stringify({ did: "botDevice0003", adult: true }) });
+const r2 = await mod.authRoute(req2, env, new URL(req2.url), json, isOwner);
+ok(r2.status === 503 && !tgCalls.slice(before).some((c) => c.method === "setWebhook"), "бот: чужий вебхук не перезаписуємо");
 
 console.log(fails ? `\n${fails} перевірок не пройшли` : "\nУсі перевірки пройшли");
 process.exit(fails ? 1 : 0);
