@@ -267,7 +267,7 @@
     c.t0 = t0; c.lim = lim;
     const r = RH(); if (r && r.isOn() && ZG.sound.isEnabled()) r.start();
     /* Після нуля (рішення власника 06.12): звуковий сигнал, далі ще 20 с ритм грає, а на смужці по 5 с смайлики 🤔🤫🫣🥹;
-       потім ритм зупиняється й з'являється «Спробуй наступне питання». Нічого не знімається й не зараховується як помилка. */
+       потім ритм зупиняється й з'являється підказка, що робити далі: обрати відповідь або «Не знаю» (20.12). Нічого не знімається й не зараховується як помилка. */
     const EMO = ["🤔", "🤫", "🫣", "🥹"], OVER = 20;
     let phase = 0;
     const up = () => {
@@ -291,7 +291,7 @@
       }
       { const rr = RH(); if (rr) rr.stop(); }
       box.classList.remove("over"); box.classList.add("out");
-      const m = box.querySelector(".s-qtm"); if (m && !m.textContent) m.textContent = ZG.t("Спробуй наступне питання");
+      const m = box.querySelector(".s-qtm"); if (m && !m.textContent) m.textContent = ZG.t("Час вийшов — обери відповідь або натисни «Не знаю»");
       if (qtick) { clearInterval(qtick); qtick = null; }
     };
     up(); qtick = setInterval(up, 100);
