@@ -34,10 +34,32 @@
     const ts = num(o.ts, 0); if (!ts) return null;
     return { v: 1, gid: short(o.gid, 20), t: short(o.t, 80), n: ZG.cleanNick(o.n) || "?", ts, react: ["respect", "proud", "keep", "help"].indexOf(o.react) >= 0 ? o.react : "respect" };
   }
+  /* 20.12.2026 (рішення власника): кабінет репетитора починає з нуля. Звіти й реакції, зроблені до CUT,
+     переїжджають в архів (zg2:teacher:archive) — і вже збережені, і ті, що прийдуть зі старих посилань чи перенесення. */
+  const AKEY = "zg2:teacher:archive", CUT = Date.UTC(2026, 11, 20, 12, 0);
+  const isOld = (x) => x.ts < CUT;
+  const clean = (d) => ({ r: (Array.isArray(d.r) ? d.r : []).map(cleanR).filter(Boolean), a: (Array.isArray(d.a) ? d.a : []).map(cleanA).filter(Boolean) });
+  const loadArch = () => clean(ZG.store.get(AKEY, null) || {});
+  /** Додає записи в архів без повторів. → скільки нових. */
+  function toArch(r, a) {
+    if (!r.length && !a.length) return 0;
+    const ar = loadArch(), sr = new Set(ar.r.map(uid)), sa = new Set(ar.a.map(uid));
+    let n = 0;
+    r.forEach((x) => { if (!sr.has(uid(x))) { sr.add(uid(x)); ar.r.push(x); n++; } });
+    a.forEach((x) => { if (!sa.has(uid(x))) { sa.add(uid(x)); ar.a.push(x); n++; } });
+    if (n) ZG.store.set(AKEY, ar);
+    return n;
+  }
   const load = () => {
-    const d = ZG.store.get(KEY, null) || {};
     /* очищаємо й уже збережене: старі записи могли потрапити сирими */
-    return { r: (Array.isArray(d.r) ? d.r : []).map(cleanR).filter(Boolean), a: (Array.isArray(d.a) ? d.a : []).map(cleanA).filter(Boolean) };
+    const d = clean(ZG.store.get(KEY, null) || {});
+    const oldR = d.r.filter(isOld), oldA = d.a.filter(isOld);
+    if (oldR.length || oldA.length) {
+      toArch(oldR, oldA);
+      d.r = d.r.filter((x) => !isOld(x)); d.a = d.a.filter((x) => !isOld(x));
+      ZG.store.set(KEY, d);
+    }
+    return d;
   };
   const save = (d) => ZG.store.set(KEY, d);
 
@@ -56,12 +78,16 @@
   function importText(text) {
     const got = parse(text), cur = load();
     const seenR = new Set(cur.r.map(uid)), seenA = new Set(cur.a.map(uid));
+    /* звіти зі старих посилань (до CUT) — одразу в архів */
+    const arch = toArch(got.r.filter(isOld), got.a.filter(isOld));
+    const oldN = got.r.filter(isOld).length + got.a.filter(isOld).length;
+    got.r = got.r.filter((x) => !isOld(x)); got.a = got.a.filter((x) => !isOld(x));
     let nr = 0, na = 0;
     got.r.forEach((x) => { if (!seenR.has(uid(x))) { seenR.add(uid(x)); cur.r.push(x); nr++; } });
     got.a.forEach((x) => { if (!seenA.has(uid(x))) { seenA.add(uid(x)); cur.a.push(x); na++; } });
     if (nr + na) save(cur);
     if (ZG.track && nr + na) ZG.track("teacher_import", { n: nr + na });
-    return { found: got.r.length + got.a.length, nr, na, dup: got.r.length + got.a.length - nr - na };
+    return { found: got.r.length + got.a.length + oldN, nr, na, dup: got.r.length + got.a.length - nr - na + (oldN - arch), arch };
   }
   ZG.teacherImport = importText;
 
@@ -240,7 +266,7 @@
   ZG.route("teacher", () => {
     ZG.setTheme(ZG.myTheme());
     if (ZG.creator && ZG.creator.proChip) ZG.creator.proChip();
-    const d = load(), G = loadG(), games = myGames();
+    const d = load(), G = loadG(), games = myGames(), AR = loadArch();
     const gamesR = {};
     d.r.concat(d.a).forEach((x) => { if (!gamesR[x.gid]) gamesR[x.gid] = { t: x.t, n: 0 }; gamesR[x.gid].n++; });
     const gids = Object.keys(gamesR);
@@ -289,7 +315,19 @@
       <section class="panel">
         <button class="btn ghost sm" id="tc-clear">${E(ZG.t("Очистити звіти"))}</button><div id="tc-clearc"></div>
       </section>` : `<section class="panel tc-empty"><p><b>${E(ZG.t("Звітів поки немає."))}</b></p><p class="mute">${E(ZG.t("Створіть колоду, призначте її групі й надішліть учням. Звіти, які вони надішлють, з'являться тут."))}</p></section>`}
+      ${AR.r.length || AR.a.length ? `<details class="panel tc-arch" id="tc-arch"><summary><b>🗄️ ${E(ZG.t("Архів"))}</b> <small class="mute">${E(ZG.t("звіти до 20.12.2026: {0}, реакцій батьків: {1}", AR.r.length, AR.a.length))}</small></summary>
+        <p class="mute small">${E(ZG.t("Звіти зі старого кабінету класу. У таблиці й групах вони не враховуються."))}</p>
+        <div class="row"><a class="btn ghost sm" id="tc-archd" download="zgraya-archive.csv">${E(ZG.t("Завантажити архів (CSV)"))}</a><button class="btn ghost sm" id="tc-archx">${E(ZG.t("Видалити архів"))}</button></div><div id="tc-archc"></div></details>` : ""}
     </div>`;
+    if (AR.r.length || AR.a.length) {
+      $("#tc-archd").href = "data:text/csv;charset=utf-8," + encodeURIComponent("\ufeff" + toCSV(buildRows(AR, "")));
+      $("#tc-archx").onclick = () => {
+        $("#tc-archc").innerHTML = `<div class="tc-confirm" role="alertdialog"><p>${E(ZG.t("Видалити архів з цього пристрою? Цю дію не можна скасувати."))}</p>
+          <div class="row"><button class="btn alt sm" id="tc-ay">${E(ZG.t("Так, видалити"))}</button><button class="btn ghost sm" id="tc-an">${E(ZG.t("Скасувати"))}</button></div></div>`;
+        $("#tc-ay").onclick = () => { ZG.store.del(AKEY); ZG.go("teacher"); ZG.toast(ZG.t("Архів видалено")); };
+        $("#tc-an").onclick = () => ($("#tc-archc").innerHTML = "");
+      };
+    }
 
     $("#tc-home").onclick = () => ZG.creator ? ZG.creator.nav("home") : (location.href = ZG.base);
     $("#tc-new").onclick = () => { ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: "tutor" })); ZG.creator ? ZG.creator.nav("create") : (location.hash = "#create"); };
@@ -302,7 +340,7 @@
       if (!res.found) { ZG.toast(ZG.t("Не знайшов жодного звіту. Скопіюйте повідомлення повністю — з посиланням або кодом."), true); ZG.haptic("error"); return; }
       ZG.haptic("success");
       ZG.go("teacher");
-      ZG.toast(ZG.t("Додано: звітів {0}, реакцій {1}", res.nr, res.na) + (res.dup ? " · " + ZG.t("повторів пропущено: {0}", res.dup) : ""));
+      ZG.toast(ZG.t("Додано: звітів {0}, реакцій {1}", res.nr, res.na) + (res.arch ? " · " + ZG.t("старих — в архів: {0}", res.arch) : "") + (res.dup ? " · " + ZG.t("повторів пропущено: {0}", res.dup) : ""));
     };
 
     /* групи */
