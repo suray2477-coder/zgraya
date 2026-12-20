@@ -258,8 +258,8 @@
   let qtick = null;
   const RH = () => (ZG.sound && ZG.sound.rhythm) || null;
   function stopQ() { if (qtick) { clearInterval(qtick); qtick = null; } const r = RH(); if (r) r.stop(); }
-  const qTimed = (S) => G && G.ag !== "k" && !S.cfg.sim && !S.cfg.speed;
-  function qLimit(S, c) { return (c.choice ? 15 : 25) + (String(c.v.prompt || "").length > 60 ? 5 : 0); }
+  const qTimed = (S) => G && !S.cfg.sim && !S.cfg.speed; /* 20.12: таймер для будь-якого віку (рішення власника) */
+  function qLimit(S, c) { return (c.choice ? 15 : 25) + (String(c.v.prompt || "").length > 60 ? 5 : 0) + (G.ag === "k" ? 10 : 0); } /* малечі питання спершу озвучують — +10 с */
   function startQ(S) {
     stopQ();
     const c = S.cur; if (!c || !qTimed(S)) return;
