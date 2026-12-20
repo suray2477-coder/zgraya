@@ -722,7 +722,7 @@
       <h2 class="s-h">${E(ZG.t("Обери режим"))}</h2>
       <div id="s-pay"></div>
       <div class="s-modes">${tiles}</div>
-      ${P.sessions.length && G.ag !== "k" ? `<div class="s-repwrap"><button class="btn ghost wide" id="s-rep">📨 ${E(ZG.t("Звіт вчителю / репетитору"))}</button><div class="s-repbox" id="s-repbox" hidden></div></div>` : ""}
+      ${P.sessions.length && G.ag !== "k" ? `<div class="s-repwrap"><button class="btn ghost wide" id="s-rep">📨 ${E(ZG.t("Звіт репетитору"))}</button><div class="s-repbox" id="s-repbox" hidden></div></div>` : ""}
       <button class="panel s-sheetbtn" id="s-sheet"><span class="s-sheet-i" aria-hidden="true">📄</span><span><b>${E(ZG.t("Шпаргалка"))}</b><small>${E(ZG.t("Уся тема на одній сторінці — роздрукуй або збережи PDF"))}</small></span></button>
 
       ${historyHtml()}
@@ -747,7 +747,7 @@
     if (rb) rb.onclick = () => {
       const box = ZG.$("#s-repbox"), txt = ZG.cards.reportText(G, P), lnk = ZG.cards.reportLink(G, P);
       box.hidden = false;
-      box.innerHTML = `<p class="mute small">${E(ZG.t("Надішли вчителю або репетитору — він відкриє посилання, і звіт з’явиться в його кабінеті. Більше нічого про тебе не передається."))}</p>${ZG.shareButtons("s-repsh", txt, lnk, { noTelegram: G.cc !== "UA", main: ZG.t("Надіслати звіт") })}`;
+      box.innerHTML = `<p class="mute small">${E(ZG.t("Надішли репетитору — він відкриє посилання, і звіт з’явиться в його кабінеті. Більше нічого про тебе не передається."))}</p>${ZG.shareButtons("s-repsh", txt, lnk, { noTelegram: G.cc !== "UA", main: ZG.t("Надіслати звіт") })}`;
       ZG.bindShare("s-repsh", txt, lnk);
     };
     if (ch) ZG.$("#s-chal").onclick = () => { snd("ui_click"); startMode("challenge"); };
@@ -1682,9 +1682,9 @@
   function shareFallback(el, R) {
     const text = ZG.t("«{0}»: {1}/{2}, рейтинг {3} ({4}).", G.t, R.right, R.total, R.r1, leagueName(ZG.league(R.r1).name));
     el.innerHTML = `<div class="panel s-sharefb"><div class="s-kicker">${E(ZG.t("Поділитися"))}</div>
-      <p class="mute">${E(ZG.t("Надішли результат батькам або вчителю — посилання на звіт уже всередині."))}</p>
+      <p class="mute">${E(ZG.t("Надішли результат батькам або репетитору — посилання на звіт уже всередині."))}</p>
       <button class="btn alt wide" id="s-share">${E(ZG.t("Поділитися результатом"))}</button></div>`;
-    ZG.$("#s-share").onclick = () => ZG.share(text + "\n" + ZG.t("Відкрити звіт у кабінеті вчителя:"), ZG.report.link(ZG.report.make(G, P)));
+    ZG.$("#s-share").onclick = () => ZG.share(text + "\n" + ZG.t("Відкрити звіт у кабінеті репетитора:"), ZG.report.link(ZG.report.make(G, P)));
   }
 
   /* ---------- РІВНЯННЯ ---------- */
