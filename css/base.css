@@ -208,3 +208,4 @@ body[data-theme=brawl] .panel .btn.ghost{color:var(--ink)}
 .cs-invite{background:rgba(127,127,127,.15);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-weight:600}
 
 .s-nextp .s-crs-fb .btn{flex:0 0 auto}
+body.zg-gate #zg-menubtn{display:none}

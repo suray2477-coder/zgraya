@@ -394,3 +394,12 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 .pv-gate .pv-row{justify-content:center}
 .pv-gate input{font:700 22px ui-monospace,monospace;letter-spacing:.15em;text-align:center;text-transform:uppercase}
 .pv-gate input::placeholder{letter-spacing:.1em;opacity:.5}
+/* 20.12: фото — «Камера» і «З галереї» поруч; назва/предмет «За Зграєю / Власна» на сторінці створення */
+.cr-phrow{display:grid;grid-template-columns:1.25fr 1fr;gap:8px}
+.cr-phrow .cr-phbtn{display:flex;align-items:center;gap:8px}
+.cr-title .cr-mode{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:4px 0 6px}
+.cr-title .cr-mode button{min-height:44px}
+.cr-title [hidden]{display:none!important}
+.cr-title #cr-t,.cr-title #cr-sb{margin-bottom:6px}
+.cr-set-top{margin-top:10px;padding-top:6px;border-top:1px dashed var(--line)}
+.mk [hidden]{display:none!important}

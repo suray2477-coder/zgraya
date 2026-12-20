@@ -101,6 +101,16 @@
   ZG.lang = (function () {
     const q = new URLSearchParams(location.search).get("lang");
     const saved = (function () { try { return JSON.parse(localStorage.getItem("zg2:profile") || "{}").lang; } catch (e) { return ""; } })();
+    /* 20.12: новий користувач (ще без згоди) — мова за країною: Україна → українська, інші → англійська.
+       Тут швидка здогадка за часовим поясом і мовою браузера; на екрані згоди її уточнює країна за IP (ZG.geoLang). */
+    const fresh = (function () { try { return !localStorage.getItem("zg2:consent"); } catch (e) { return false; } })();
+    if (!ZG.LANGS[q] && !ZG.LANGS[saved] && fresh) {
+      try {
+        const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+        const nl = [].concat(navigator.languages || [], navigator.language || []).map((x) => String(x).toLowerCase());
+        return /^Europe\/(Kyiv|Kiev|Zaporozhye|Uzhgorod|Simferopol)$/.test(tz) || nl.some((x) => x.startsWith("uk")) ? "uk" : "en";
+      } catch (e) { return "uk"; }
+    }
     return ZG.LANGS[q] ? q : ZG.LANGS[saved] ? saved : "uk";
   })();
   ZG.customPack = () => ZG.store.get("zg2:langpack", { name: "", dict: {} });
