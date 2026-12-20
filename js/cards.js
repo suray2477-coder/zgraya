@@ -72,7 +72,7 @@
     if (ctx.badge) card.badge = ctx.badge;
     if (num(ctx.caught, 0) > 0) card.cg = ctx.caught;
     if (ctx.bestMs) card.ms = ctx.bestMs;
-    if (game.raw && game.raw.length < 2500) card.gl = game.raw;
+    if (game.raw && game.raw.length < 2500 && !game.pv) card.gl = game.raw; /* приватну колоду репетитора в картку не кладемо */
     return card;
   }
 
@@ -395,7 +395,7 @@
       ${teen && hasSim ? `<label class="ck zc-ck"><input type="checkbox" data-k="grade"> <span>${E(T("Показати оцінку"))}</span></label>` : ""}
       <div class="zc-btns">
         ${teen ? `<button class="btn wide" data-k="img">${E(T("Поділитися картинкою"))}</button>
-          ${ctx.weak ? "" : `<button class="btn alt wide" data-k="dare">${E(T("Побий мій рекорд"))}</button>`}`
+          ${ctx.weak || game.pv ? "" : `<button class="btn alt wide" data-k="dare">${E(T("Побий мій рекорд"))}</button>`}`
         : `<button class="btn wide" data-k="kid">${E(T("Показати мамі / татові"))}</button>`}
       </div>
       <div class="zc-save" hidden><p>${E(T("Натисни й утримуй картинку, щоб зберегти її, або завантаж файл."))}</p>
@@ -424,6 +424,7 @@
     const g = $k("grade"); if (g) g.onchange = () => { showGrade = g.checked; cardMemo = null; draw(); warm(); };
 
     const dareLink = () => {
+      if (game.pv) return parentLink(); /* приватна колода: ділимося лише карткою, без самої гри */
       const c = { n: prog.nick || T("Гравець"), right: num(ctx.right, last.right || 0), total: num(ctx.total, last.total || 0), ms: ctx.bestMs || last.ms || 0, rating: ZG.elo.rating(prog.theta) };
       return game.raw ? ZG.link({ g: game.raw, c: ZG.enc(c) }) : ZG.gameLink(game, { c: ZG.enc(c) });
     };
@@ -602,9 +603,8 @@
         <h2>${E(T("Родина Pro"))}</h2>
         ${st.text ? `<p class="ok">${E(st.text)}</p>` : ""}
         <p class="zc-price"><b>${E(ZG.pro.price(reg))}</b> <span class="mute">${E(T("або {0}", reg === "UA" ? plan.yearUA : plan.yearEU))}</span></p>
-        <p class="zc-free">${E(T("14 днів безкоштовно"))} · ${E(T("Сімейний план: до 4 дітей"))}</p>
+        <p class="zc-free">${E(T("14 днів безкоштовно"))}</p>
         <ul class="zc-perks">${perkList()}</ul>
-        <p class="mute">${E(T("Дешевше за одне заняття з репетитором."))}</p>
         ${payButton(reg, T("Оформити Pro"))}
         <details class="zc-det"><summary>${E(T("Вже маю код активації"))}</summary>
           <p class="mute">${E(T("Pro працює на тому пристрої, де введено код. Введіть його на телефоні дитини в розділі «Тарифи»."))}</p>${cf.html}</details>
@@ -635,7 +635,7 @@
     };
   }
   function perkList() {
-    const p = [T("Симулятор контрольної з прогнозом оцінки"), T("Порівняння з реальною оцінкою і реванш"), T("Боси і спідран"), T("Персональна шпаргалка з твоїми помилками"), T("До 4 дітей, необмежено ігор")];
+    const p = [T("Симулятор контрольної з прогнозом оцінки"), T("Порівняння з реальною оцінкою і реванш"), T("Боси і спідран"), T("Персональна шпаргалка з твоїми помилками")];
     return p.map((x) => `<li>${E(x)}</li>`).join("");
   }
 
@@ -649,7 +649,7 @@
     return ZG.lang === "uk" ? "UA" : "EU";
   }
   function proPage() {
-    const app = ZG.$("#app"), reg = guessRegion(), F = ZG.PLANS.family, Tp = ZG.PLANS.teacher, st = proStatus();
+    const app = ZG.$("#app"), reg = guessRegion(), F = ZG.PLANS.family, st = proStatus();
     if (!document.body.dataset.theme || !ZG.THEMES[document.body.dataset.theme]) ZG.setTheme(ZG.myTheme());
     const cf = codeForm(() => proPage());
     const yes = `<span class="zc-y" aria-label="${E(T("так"))}">✓</span>`, no = `<span class="zc-n" aria-label="${E(T("ні"))}">—</span>`;
@@ -657,7 +657,7 @@
       [T("Створення ігор зі свого матеріалу"), 1, 1], [T("Тренування з поясненнями"), 1, 1], [T("Рівні майстерності"), 1, 1], [T("Виклик другу"), 1, 1],
       [T("Картки досягнень"), 1, 1], [T("Рейтинг і ліги"), 1, 1], [T("Шпаргалка на одну сторінку"), 1, 1], [T("{0} ігрових стилів", ZG.FREE_THEMES.length), 1, 1],
       [T("Симулятор контрольної + порівняння з реальною оцінкою + реванш"), 0, 1], [T("Боси теми"), 0, 1], [T("Спідран"), 0, 1],
-      [T("Персональна шпаргалка з твоїми помилками"), 0, 1], [T("Ще {0} стилів у дусі улюблених ігор", Math.max(0, Object.keys(ZG.THEMES).length - ZG.FREE_THEMES.length)), 0, 1], [T("До 4 дітей"), 0, 1],
+      [T("Персональна шпаргалка з твоїми помилками"), 0, 1], [T("Ще {0} стилів у дусі улюблених ігор", Math.max(0, Object.keys(ZG.THEMES).length - ZG.FREE_THEMES.length)), 0, 1],
     ];
     const faq = [
       [T("Чи потрібен дитині акаунт?"), T("Ні. Без реєстрації, пошти й телефону. Дитина обирає нік без особистих даних.")],
@@ -669,29 +669,21 @@
     app.innerHTML = `<div class="zc-propage" data-route="pro"><div class="cr-top"><button class="btn ghost sm" id="pr-back">← ${E(T("Назад"))}</button></div>
       <div class="panel zc-hero">
         <h1>${E(T("Тарифи"))}</h1>
-        <p class="mute">${E(T("Базове навчання безкоштовне. Pro додає перевірку перед контрольною й звіти для батьків."))}</p>
+        <p class="mute">${E(T("Базове навчання безкоштовне. Pro додає перевірку перед контрольною."))}</p>
         <div class="seg" id="zc-reg" role="group" aria-label="${E(T("Регіон оплати"))}"><button data-g="UA" aria-pressed="${reg === "UA"}">${E(T("Україна, грн"))}</button><button data-g="EU" aria-pressed="${reg === "EU"}">${E(T("ЄС, €"))}</button></div>
         <div class="zc-status">${st.text ? `<p class="${st.on ? "ok" : "mute"}">${E(st.text)}</p>` : ""}
           ${!st.on && !st.used ? `<button class="btn alt" id="zc-trial">${E(T("Спробувати 14 днів безкоштовно"))}</button><p class="mute zc-small">${E(T("Без картки й без автоматичного списання."))}</p>` : ""}</div>
       </div>
-      <div class="grid2">
-        <div class="panel zc-plan zc-plan-main">
-          <p class="pill">${E(T("Для батьків"))}</p>
-          <h2>${E(T("Родина Pro"))}</h2>
-          <p class="zc-price"><b>${E(reg === "UA" ? F.priceUA : F.priceEU)}</b></p>
-          <p class="mute">${E(T("або {0}", reg === "UA" ? F.yearUA : F.yearEU))} · ${E(T("Сімейний план: до 4 дітей"))}</p>
-          <ul class="zc-perks">${perkList()}</ul>
-          <p class="mute">${E(T("Дешевше за одне заняття з репетитором."))}</p>
-          ${payButton(reg, T("Оформити Pro"))}
-        </div>
-        <div class="panel zc-plan">
-          <p class="pill">${E(T("Для вчителів і репетиторів"))}</p>
-          <h2>${E(T("Вчитель Pro"))}</h2>
-          <p class="zc-price"><b>${E(reg === "UA" ? Tp.priceUA : Tp.priceEU)}</b></p>
-          <ul class="zc-perks"><li>${E(T("Кабінет класу"))}</li><li>${E(T("Залученість учнів і батьків"))}</li><li>${E(T("Експорт звітів"))}</li></ul>
-          ${payButton(reg, T("Оформити Вчитель Pro"))}
-        </div>
+      <div class="panel zc-plan zc-plan-main">
+        <p class="pill">${E(T("Для батьків"))}</p>
+        <h2>${E(T("Родина Pro"))}</h2>
+        <p class="zc-price"><b>${E(reg === "UA" ? F.priceUA : F.priceEU)}</b></p>
+        <p class="mute">${E(T("або {0}", reg === "UA" ? F.yearUA : F.yearEU))}</p>
+        <ul class="zc-perks">${perkList()}</ul>
+        ${payButton(reg, T("Оформити Pro"))}
       </div>
+      <a class="panel zc-tutor" href="#teacher" id="zc-tutor"><b>${E(T("Ви репетитор?"))}</b>
+        <span>${E(T("Кабінет репетитора безкоштовний: групи учнів, спільне ДЗ, приватні колоди під ваш підручник чи НМТ і звіт про кожного учня."))}</span></a>
       <div class="panel">
         <h2>${E(T("Безкоштовно чи Pro"))}</h2>
         <div class="scroll"><table class="zc-table"><thead><tr><th></th><th>${E(T("Безкоштовно"))}</th><th>Pro</th></tr></thead>
@@ -704,6 +696,7 @@
       </div>
     </div>`;
     { const bk = ZG.$("#pr-back"); if (bk) bk.onclick = () => ZG.leaveSection(); }
+    { const tu = ZG.$("#zc-tutor"); if (tu) tu.onclick = (e) => { e.preventDefault(); if (ZG.creator && ZG.creator.nav) ZG.creator.nav("teacher"); else ZG.go("teacher"); }; }
     cf.bind(); bindPay(app);
     ZG.$$("#zc-reg [data-g]").forEach((b) => (b.onclick = () => { ZG.store.set("zg2:region", b.dataset.g); proPage(); }));
     const tr = ZG.$("#zc-trial"); if (tr) tr.onclick = () => { ZG.pro.startTrial(); ZG.haptic("success"); ZG.toast(T("Пробний період почався: 14 днів Pro")); proPage(); };
@@ -713,12 +706,11 @@
   /* onOk — що зробити, коли Pro відкрито (пробний період або код); без нього — повернення на гру/головну */
   function paywall(el, feature, game, onOk) {
     if (!el) return;
-    const titles = { sim: T("Симулятор контрольної"), boss: T("Бос теми"), speed: T("Спідран"), weekly: T("Щотижневий звіт"), themes: T("Ігрові стилі") };
+    const titles = { sim: T("Симулятор контрольної"), boss: T("Бос теми"), speed: T("Спідран"), themes: T("Ігрові стилі") };
     const descs = {
       sim: T("Пробна контрольна з прогнозом оцінки, порівняння з реальною оцінкою і реванш над помилками."),
       boss: T("Фінальна перевірка всієї теми. Перемогти можна, лише знаючи матеріал."),
       speed: T("Уся колода на час — і твій привид поруч."),
-      weekly: T("Короткий звіт для батьків раз на тиждень: що вивчено і що ще тренується."),
       themes: T("Ще {0} стилів у дусі улюблених ігор", Math.max(0, Object.keys(ZG.THEMES).length - ZG.FREE_THEMES.length)),
     };
     const st = proStatus(), id = "pw" + Math.random().toString(36).slice(2, 7);
@@ -732,21 +724,33 @@
       <p>${E(st.used ? T("Це в Pro. Пробний період на цьому пристрої вже використано.") : T("Це в Pro. Можна спробувати 14 днів безкоштовно — без оплати."))}</p>
       <div class="zc-pw-btns">
         ${st.used ? "" : `<button class="btn" data-p="trial">${E(T("Спробувати 14 днів безкоштовно"))}</button>`}
-        <button class="btn ghost sm" data-p="tell">${E(T("Розповісти батькам"))}</button>
+        <button class="btn ghost sm" data-p="par">${E(T("Pro відкривають батьки"))}</button>
         <button class="btn ghost sm" data-p="code">${E(T("Вже маю код"))}</button>
       </div>
+      <div class="zc-pw-par" hidden>${parentsBox()}</div>
       <div class="zc-pw-code" hidden>${cf.html}</div>
     </div>`;
     const root = document.getElementById(id), q = (k) => ZG.$('[data-p="' + k + '"]', root);
     const tb = q("trial");
     if (tb) tb.onclick = () => { ZG.pro.startTrial(); ZG.haptic("success"); ZG.toast(T("Пробний період почався: 14 днів Pro")); back(); };
-    q("tell").onclick = (e) => {
-      const b = e.currentTarget;
-      ZG.share(T("Я тренуюся в «Зграї» — це гра з моїм навчальним матеріалом. Там є Pro: симулятор контрольної, боси й звіт для батьків. Можна спробувати 14 днів безкоштовно. Подробиці й ціни:"), ZG.base + "#pro");
-      b.disabled = true; b.textContent = T("Надіслано");
-    };
+    q("par").onclick = () => { ZG.$(".zc-pw-par", root).hidden = false; q("par").hidden = true; };
     q("code").onclick = () => { ZG.$(".zc-pw-code", root).hidden = false; cf.bind(); q("code").hidden = true; };
   }
+
+  /* Нейтральний блок для дитини (20.12.2026): без цін і без закликів купити чи просити купити.
+     Батьки самі сканують QR (сторінка для батьків з умовами) або пишуть у Telegram-бот. */
+  const PARENT_BOT = "https://t.me/zgraya_org_bot";
+  function parentsBox() {
+    const url = ZG.base + "#pro", qr = ZG.qr ? ZG.qr(url, 3) : "";
+    return `<div class="zc-par">
+      <p><b>${E(T("Pro відкривають батьки"))}</b></p>
+      <p class="mute">${E(T("Вирішують дорослі. Якщо їм буде цікаво, вони відкриють сторінку для батьків за цим кодом на своєму телефоні."))}</p>
+      ${qr ? `<img class="zc-par-qr" src="${qr}" alt="${E(T("QR-код сторінки для батьків"))}">` : ""}
+      <p class="mute small">${E(T("Або в Telegram: {0}", "@zgraya_org_bot"))} · <a href="${PARENT_BOT}" target="_blank" rel="noopener">t.me/zgraya_org_bot</a></p>
+      <p class="mute small">${E(T("А ти тим часом грай: усе головне працює безкоштовно."))}</p>
+    </div>`;
+  }
+  ZG.parentsBox = parentsBox;
 
   ZG.cards = { mount, buildCard, render, reportText, reportLink };
   ZG.paywall = paywall;

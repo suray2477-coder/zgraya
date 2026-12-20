@@ -120,7 +120,7 @@
       if (idx.length > G.p.length * 0.5) idx = idx.sort((a, b) => b[1].lapses - a[1].lapses).slice(0, Math.max(3, Math.round(G.p.length * 0.35)));
       idx.forEach(([i]) => hl.add(i));
     }
-    const gameUrl = ZG.base + "?g=" + G.raw;
+    const gameUrl = ZG.base + "?g=" + (ZG.priv ? ZG.priv.param(G) : G.raw); /* приватна колода: на папері лише зашифроване посилання */
     const nick = P && P.nick ? P.nick : "";
     let myname = ""; try { myname = localStorage.getItem("zg2:myname") || ""; } catch (e) {}
     const st = { sign: false };
@@ -129,7 +129,7 @@
     setLink(ZG.shortNow ? ZG.shortNow(gameUrl) : "");
     const who = () => (forClass ? "" : st.sign && myname ? myname : nick);
 
-    const note = forClass ? T("Шпаргалка для класу: без персонального виділення.")
+    const note = forClass ? T("Шпаргалка для групи: без персонального виділення.")
       : !played ? T("Пограй хоч раз — і шпаргалка виділить жовтим саме твої помилки.")
       : !pro ? T("Персональне виділення помилок і «Не сплутай!» з твоїх відповідей — у Pro.") : "";
     app.innerHTML = `<div class="sh-wrap">

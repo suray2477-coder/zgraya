@@ -370,3 +370,27 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 .ny-wrap+.zg-slogan{padding-left:44px}
 .mk-advsum{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;padding:8px 14px;background:var(--panel2,rgba(255,255,255,.04));border:1px solid var(--line,rgba(255,255,255,.12));border-radius:14px;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .mk-advsum small{flex:1;min-width:0;font-size:14px;line-height:1.3;overflow-wrap:anywhere}.mk-advok{margin-top:12px}
+/* 20.12.2026: кабінет репетитора — групи, ДЗ; приватні колоди */
+.tc-group{padding:12px 14px;margin:10px 0;background:var(--deep)}
+.tc-group summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-height:44px;padding:6px 0}
+.tc-group summary b{font:400 18px var(--display);color:var(--ink)}
+.tc-group h4{margin:12px 0 6px;font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.tc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.tc-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;color:var(--ink)}
+.tc-chip button{background:none;border:0;color:var(--mute);font-size:18px;line-height:1;min-width:28px;min-height:28px;cursor:pointer}
+.tc-chip.ok{border-color:var(--ok);color:var(--ok)}
+.tc-chip.wait{opacity:.75}
+.tc-addrow,.pv-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.tc-addrow input,.tc-addrow select,.pv-row input{flex:1 1 160px;min-width:0}
+.tc-addrow input[type=date]{flex:0 1 160px}
+.tc-hw{list-style:none;padding:0;margin:0}
+.tc-hw li{padding:8px 0;border-top:1px solid var(--line)}
+.tc-hw li:first-child{border-top:0}
+.tc-hwh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.tc-hwh .linkbtn{margin-left:auto}
+.cr-pvnote{padding:8px 10px;border-radius:10px;border:1px dashed var(--accent2);background:var(--deep)}
+.pv-code{font:700 20px ui-monospace,monospace;letter-spacing:.12em;color:var(--ink)}
+.pv-gate{max-width:520px;margin:24px auto;text-align:center}
+.pv-gate .pv-row{justify-content:center}
+.pv-gate input{font:700 22px ui-monospace,monospace;letter-spacing:.15em;text-align:center;text-transform:uppercase}
+.pv-gate input::placeholder{letter-spacing:.1em;opacity:.5}

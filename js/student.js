@@ -742,7 +742,7 @@
       ZG.$("#s-thclose").onclick = () => { ui.themeOpen = false; hub(); };
     }
     ZG.$$("[data-l]").forEach((b) => (b.onclick = () => { ZG.setLang(b.dataset.l); hub(); }));
-    ZG.$("#s-sheet").onclick = () => { snd("ui_click"); ZG.openSheet(G.raw, "1"); };
+    ZG.$("#s-sheet").onclick = () => { snd("ui_click"); ZG.openSheet(ZG.priv ? ZG.priv.param(G) : G.raw, "1"); };
     const rb = ZG.$("#s-rep");
     if (rb) rb.onclick = () => {
       const box = ZG.$("#s-repbox"), txt = ZG.cards.reportText(G, P), lnk = ZG.cards.reportLink(G, P);
@@ -776,24 +776,20 @@
   }
   function payFallback(el, feature) {
     const used = ZG.pro.trialLeft() !== null;
-    const what = { boss: ZG.t("Бос теми"), speed: ZG.t("Спідран"), sim: ZG.t("Симулятор контрольної"), themes: ZG.t("Усі стилі"), weekly: ZG.t("Щотижневий звіт") }[feature] || "Pro";
+    const what = { boss: ZG.t("Бос теми"), speed: ZG.t("Спідран"), sim: ZG.t("Симулятор контрольної"), themes: ZG.t("Усі стилі") }[feature] || "Pro";
     el.innerHTML = `<div class="panel s-pay">
       <div class="s-kicker">Pro · ${E(what)}</div>
       <h3>${E(ZG.t("Це в Pro"))}</h3>
       <p>${used ? E(ZG.t("Пробний період на цьому пристрої вже використано.")) : E(ZG.t("Можна спробувати 14 днів безкоштовно — без оплати й без картки."))}</p>
       <div class="row">
         ${used ? "" : `<button class="btn" id="s-trial">${E(ZG.t("Спробувати 14 днів безкоштовно"))}</button>`}
-        ${P.toldParents ? "" : `<button class="btn ghost" id="s-tell">${E(ZG.t("Розповісти батькам"))}</button>`}
+        <button class="btn ghost" id="s-tell">${E(ZG.t("Pro відкривають батьки"))}</button>
         <button class="btn ghost sm" id="s-payx">${E(ZG.t("Закрити"))}</button>
-      </div></div>`;
+      </div><div id="s-parbox" hidden>${ZG.parentsBox ? ZG.parentsBox() : ""}</div></div>`;
     const tr = ZG.$("#s-trial", el);
     if (tr) tr.onclick = () => { ZG.pro.startTrial(); ZG.toast(ZG.t("Pro відкрито на 14 днів")); hub(); };
     const tl = ZG.$("#s-tell", el);
-    if (tl) tl.onclick = () => {
-      P.toldParents = ZG.now(); save();
-      ZG.share(ZG.t("Я тренуюсь у «Зграї» з теми «{0}». Там є симулятор контрольної з прогнозом оцінки — це в Pro. Подивись, якщо цікаво:", G.t), ZG.base + "#pro");
-      tl.remove();
-    };
+    if (tl) tl.onclick = () => { const pb = ZG.$("#s-parbox", el); if (pb) pb.hidden = false; tl.remove(); };
     ZG.$("#s-payx", el).onclick = () => { el.innerHTML = ""; };
   }
 
@@ -1646,7 +1642,7 @@
       </div>
       ${G.ag === "k" ? "" : `<div class="panel s-nextp"><div class="s-kicker">${E(ZG.t("Що далі"))}</div>
         <p class="mute">${E(ZG.t("Повтори через день-два — тоді знання закріпиться надовго."))}</p><div id="s-crsend"></div>
-        <div class="row"><button type="button" class="btn ghost" id="s-dare">⚔ ${E(ZG.t("Кинути виклик другу"))}</button><a class="btn ghost" id="s-addmat" href="${E(ZG.base + "#create")}">＋ ${E(ZG.t("Додати матеріал"))}</a>${G.r === "parent" && R.total ? `<button type="button" class="btn ghost" id="s-toparents">✉ ${E(ZG.t("Надіслати результат батькам"))}</button>` : ""}</div></div>`}
+        <div class="row">${G.pv ? "" : `<button type="button" class="btn ghost" id="s-dare">⚔ ${E(ZG.t("Кинути виклик другу"))}</button>`}<a class="btn ghost" id="s-addmat" href="${E(ZG.base + "#create")}">＋ ${E(ZG.t("Додати матеріал"))}</a>${G.r === "parent" && R.total ? `<button type="button" class="btn ghost" id="s-toparents">✉ ${E(ZG.t("Надіслати результат батькам"))}</button>` : ""}</div></div>`}
       ${R.nb.length ? `<div class="panel s-newb"><div class="s-kicker">${E(ZG.t("Нові бейджі"))}</div><div class="s-bgrid">${R.nb.map((id) => { const b = badgeInfo(id); return `<div class="s-badge got new"><span class="s-medal"></span><b>${E(b.name)}</b><small>${E(b.desc)}${b.rare ? " · " + E(b.rare) : ""}</small></div>`; }).join("")}</div></div>` : ""}
       ${R.up.length ? `<div class="panel s-ups"><div class="s-kicker">${E(ZG.t("Картки піднялися: {0}", R.up.length))}</div><p class="s-micro s-lvlpath">${E(ZG.t("Шлях картки: {0}", L.join(" → ")))}<br>${E(ZG.t("Перша правильна відповідь — «Майже знаю». Кожен наступний раунд без помилки на картці — крок вище: «Знаю», потім «Майстер»."))}${G.ag !== "k" ? " " + E(ZG.t("Вибір із варіантів піднімає до «Майже знаю»; щоб вище — напиши відповідь сам.")) : ""}</p>${R.up.map((k) => `<div class="s-up"><span>${ZG.fmt(BY[k][0])}</span><span class="s-lvl l${lvl(k)}">${E(L[lvl(k)])}</span></div>`).join("")}</div>` : ""}
       ${R.wrongHtml || ""}
