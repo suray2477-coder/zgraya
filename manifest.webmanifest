@@ -12,6 +12,7 @@
   "background_color": "#0a0e1a",
   "theme_color": "#0a0e1a",
   "categories": ["education", "kids", "games"],
+  "related_applications": [{ "platform": "webapp", "url": "https://zgraya.org/manifest.webmanifest" }],
   "share_target": { "action": "/?zgshare=1", "method": "GET", "params": { "title": "zgt", "text": "zgx", "url": "zgu" } },
   "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
   "handle_links": "preferred",
