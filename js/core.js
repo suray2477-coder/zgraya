@@ -1258,9 +1258,9 @@
       ZG.$("#app").innerHTML = `<div class="panel"><p class="mute">${ZG.esc(ZG.t("Відкриваю посилання…"))}</p></div>`;
       ZG.expandShort().then((ok) => {
         if (ok) return ZG.start();
-        /* посилання, створені до 28.11.2026, зберігаються на старому сервері Netlify */
-        if (!/(^|\.)netlify\.app$/.test(location.hostname)) { location.replace("https://dulcet-biscochitos-5dec8d.netlify.app/" + location.search + location.hash); return; }
-        ZG.$("#app").innerHTML = `<div class="panel"><h2>${ZG.esc(ZG.t("Посилання не відкрилося"))}</h2><p class="mute">${ZG.esc(ZG.t("Перевір інтернет і онови сторінку або попроси надіслати посилання ще раз."))}</p><a class="btn" href="./">${ZG.esc(ZG.t("На головну"))}</a></div>`;
+        /* 20.12.2026 (рішення власника): усі короткі посилання до цієї дати перенесено в архів (links_arch_20261220),
+           старий сервер Netlify більше не використовуємо — показуємо, що посилання застаріло */
+        ZG.$("#app").innerHTML = `<div class="panel"><h2>${ZG.esc(ZG.t("Посилання не відкрилося"))}</h2><p class="mute">${ZG.esc(ZG.t("Можливо, це старе посилання: їх перенесено в архів. Попроси надіслати нове посилання. Або перевір інтернет і онови сторінку."))}</p><a class="btn" href="./">${ZG.esc(ZG.t("На головну"))}</a></div>`;
       });
       return;
     }
@@ -1283,7 +1283,7 @@
       const res = ZG.teacherImport((P.get("rep") ? "ZG1:" + fx("rep") : "") + "\n" + (P.get("ack") ? "ZGP1:" + fx("ack") : ""));
       try { history.replaceState(null, "", ZG.base + "#teacher"); } catch (e) {}
       ZG.go("teacher");
-      setTimeout(() => ZG.toast(res.nr + res.na ? ZG.t("Звіт додано в кабінет вчителя") : res.dup ? ZG.t("Цей звіт уже є в кабінеті") : ZG.t("Посилання пошкоджене — попросіть надіслати звіт ще раз"), !(res.nr + res.na + res.dup)), 50);
+      setTimeout(() => ZG.toast(res.nr + res.na ? ZG.t("Звіт додано в кабінет вчителя") : res.arch ? ZG.t("Це звіт зі старого кабінету — він доданий в архів") : res.dup ? ZG.t("Цей звіт уже є в кабінеті") : ZG.t("Посилання пошкоджене — попросіть надіслати звіт ще раз"), !(res.nr + res.na + res.dup + (res.arch || 0))), 50);
       return;
     }
     if (P.get("teacher") != null || location.hash === "#teacher") return ZG.go("teacher");
