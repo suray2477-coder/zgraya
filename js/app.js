@@ -79,6 +79,7 @@
     if (cfg && appMode()) meta("theme-color").content = (BGS[cfg.bg] || BGS[0])[0];
   }
   /* має збігатися з manifest.webmanifest */
+  const RELATED = [{ platform: "webapp", url: "https://zgraya.org/manifest.webmanifest" }];
   const SHARE_TARGET = { action: "/?zgshare=1", method: "GET", params: { title: "zgt", text: "zgx", url: "zgu" } };
   function bumpManifest(v) { const l = document.head.querySelector('link[rel="manifest"]'); if (l) l.href = ROOT + "manifest.webmanifest?v=" + (v || Date.now()); }
   /** Особистий маніфест і іконки кладемо в кеш — Service Worker віддає їх замість стандартних. */
@@ -92,7 +93,7 @@
         id: "/", name: cfg.name, short_name: cfg.name, description: T("Мій додаток у «Зграї». Працює без інтернету."),
         lang: ZG.lang === "custom" ? "uk" : ZG.lang, start_url: cfg.type === "teacher" ? "/?source=app#teacher" : "/?source=app", scope: "/",
         display: "standalone", background_color: bg[0], theme_color: bg[0],
-        share_target: SHARE_TARGET, launch_handler: { client_mode: ["navigate-existing", "auto"] }, handle_links: "preferred",
+        related_applications: RELATED, share_target: SHARE_TARGET, launch_handler: { client_mode: ["navigate-existing", "auto"] }, handle_links: "preferred",
         icons: [
           { src: "/icons/app-192.png?v=" + cfg.ts, sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/icons/app-512.png?v=" + cfg.ts, sizes: "512x512", type: "image/png", purpose: "any" },
@@ -138,9 +139,21 @@
         <li>${E(T("Обери «На початковий екран»"))} <span class="ap-key">＋</span></li>
         <li>${E(T("Залиш увімкненим «Відкривати як вебпрограму» і натисни «Додати»"))}</li></ol>
         <p class="mute small">${E(T("На iPhone додаток має окреме сховище: після встановлення перенеси в нього ігри (кнопка нижче)."))}</p>`;
-    else h = `<p>${E(T("Відкрий меню браузера (⋮ або ☰) і обери «Встановити додаток» або «Додати на головний екран»."))}</p><p class="mute small">${E(T("На Mac у Safari: меню «Файл» → «Додати в Dock»."))}</p>`;
+    else if (hasApp) h = `<p class="ap-okline">✅ ${E(T("У тебе вже є додаток «Зграї» на цьому пристрої — відкрий його з іконки на екрані."))}</p><p class="mute small">${E(T("Нові назва й іконка з'являться на екрані самі після кількох запусків додатка."))}</p>`;
+    else {
+      const mac = /Macintosh/.test(UA) && !isIOS;
+      h = `<p>${E(T("Відкрий меню браузера (⋮ або ☰) і обери «Встановити додаток» або «Додати на головний екран»."))}</p>`
+        + (isAndroid ? `<p class="mute small">${E(T("Немає такого пункту? Можливо, додаток уже стоїть: шукай його іконку на екрані."))}</p>` : "")
+        + (mac ? `<p class="mute small">${E(T("На Mac у Safari: меню «Файл» → «Додати в Dock»."))}</p>` : "");
+    }
     return `<div class="ap-install">${h}</div>`;
   }
+  /* 20.12.2026: чи вже встановлено додаток із цього сайту (Chrome на Android — через related_applications у маніфесті).
+     Тоді замість підказки «Встановити» кажемо відкрити наявний додаток: Chrome другий такий самий не поставить. */
+  let hasApp = false;
+  try {
+    if (!standalone() && !ZG.tg && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((l) => { if (l && l.length) { hasApp = true; refreshInstall(); } }).catch(() => {});
+  } catch (e) {}
   function bindInstall(root) {
     $$("[data-ap=install]", root).forEach((b) => (b.onclick = async () => {
       if (!deferred) return refreshInstall();
