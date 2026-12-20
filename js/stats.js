@@ -53,7 +53,8 @@
   /** Ідентифікатор гри так, як його бачить гравець (URLSearchParams перетворює «+» на пробіл). */
   ZG.statsGid = (raw) => ZG.hash(String(raw).replace(/\+/g, " "));
   /** Лише загальні ознаки — без питань, відповідей і пояснень. */
-  ZG.statsMeta = (g) => ({ t: g.t, p: (g.p || []).length, e: (g.e || []).length, r: g.r, ag: g.ag, cc: g.cc, ex: g.ex, ul: g.ul, th: g.th });
+  /* приватна колода репетитора: назву й тему на сервер не надсилаємо */
+  ZG.statsMeta = (g) => (g.pv ? { pv: 1, p: (g.p || []).length, e: (g.e || []).length, r: g.r, ag: g.ag, cc: g.cc } : { t: g.t, p: (g.p || []).length, e: (g.e || []).length, r: g.r, ag: g.ag, cc: g.cc, ex: g.ex, ul: g.ul, th: g.th });
   /** true, якщо цей ідентифікатор на цьому пристрої трапився вперше (список зберігається лише локально). */
   const firstTime = (id) => { const l = ZG.store.get(SEEN, []); if (l.includes(id)) return false; l.push(id); ZG.store.set(SEEN, l.slice(-400)); return true; };
   ZG.statsMarkSeen = (id) => { firstTime(id); };
