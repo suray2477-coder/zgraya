@@ -145,6 +145,7 @@
 
   /* ---------- Pro ---------- */
   const startTrial = ZG.pro.startTrial, activate = ZG.pro.activate;
-  ZG.pro.startTrial = function () { const had = !!ZG.pro.state().trialStart; const r = startTrial.apply(this, arguments); if (!had) ZG.track("pro_trial"); return r; };
-  ZG.pro.activate = function () { const ok = activate.apply(this, arguments); if (ok) ZG.track("pro_activate"); return ok; };
+  /* 20.12.2026: обидва тепер асинхронні (сервер) — рахуємо лише успіх */
+  ZG.pro.startTrial = function () { return Promise.resolve(startTrial.apply(this, arguments)).then((r) => { if (r && r.ok && !r.already) ZG.track("pro_trial"); return r; }); };
+  ZG.pro.activate = function () { return Promise.resolve(activate.apply(this, arguments)).then((r) => { if (r && r.ok) ZG.track("pro_activate"); return r; }); };
 })();

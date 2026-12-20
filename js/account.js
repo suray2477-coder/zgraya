@@ -1,0 +1,139 @@
+/* Зграя — вхід дорослих і Pro від батьків (20.12.2026).
+   Хто входить: дорослі — батьки, репетитори, повнолітні учні. Google або Telegram, без пароля.
+   Сервер не зберігає ні пошти, ні імені (лише хеш ідентифікатора). Дитина не входить:
+   дорослий показує їй QR/6 цифр, і пристрій дитини бере Pro дорослого.
+   Пробний період 14 днів — один раз на обліковий запис, тож очищення браузера чи інший браузер його не повторять. */
+(function () {
+  const ZG = window.ZG; if (!ZG || !ZG.pro) return;
+  const E = ZG.esc, T = ZG.t;
+  const dateStr = (ts) => { try { return new Date(ts).toLocaleDateString(ZG.lang === "en" ? "en-GB" : ZG.lang === "ru" ? "ru" : "uk-UA", { day: "numeric", month: "long" }); } catch (e) { return new Date(ts).toISOString().slice(0, 10); } };
+  const inTelegram = () => { try { const w = window.Telegram && window.Telegram.WebApp; return !!(w && w.initData); } catch (e) { return false; } };
+  const loadScript = (src, attrs) => new Promise((ok, bad) => {
+    const s = document.createElement("script"); s.src = src; s.async = true;
+    Object.entries(attrs || {}).forEach(([k, v]) => s.setAttribute(k, v));
+    s.onload = () => ok(s); s.onerror = bad; (attrs && attrs.__into ? attrs.__into : document.head).appendChild(s);
+  });
+  const ROLES = [["parent", "Я з батьків"], ["tutor", "Я репетитор"], ["student", "Я повнолітній учень"]];
+
+  /* ---------- блок входу й стану для дорослих ---------- */
+  function panel(id) {
+    id = id || "ac" + Math.random().toString(36).slice(2, 7);
+    return `<div class="zc-acct" id="${id}"><p class="mute">${E(T("Завантажую…"))}</p></div>`;
+  }
+
+  async function render(id, onChange) {
+    const box = document.getElementById(id); if (!box) return;
+    const who = ZG.pro.who(), st = ZG.pro.state(), now = ZG.now();
+    const changed = () => { if (onChange) onChange(); else render(id, onChange); };
+
+    if (who === "adult") {
+      const tl = ZG.pro.trialLeft(), used = ZG.pro.trialUsed();
+      const status = st.until > now ? T("Pro активний до {0}", dateStr(st.until)) : tl > 0 ? T("Пробний період: залишилось днів — {0}", tl) : used ? T("Пробний період уже використано") : T("Ви увійшли. Pro ще не відкрито.");
+      box.innerHTML = `<p class="${ZG.pro.isPro() ? "ok" : "mute"}"><b>${E(status)}</b></p>
+        ${!used && !(st.until > now) ? `<button class="btn alt" data-a="trial">${E(T("Почати 14 днів безкоштовно"))}</button><p class="mute zc-small">${E(T("Без картки й без автоматичного списання. Один раз на обліковий запис."))}</p>` : ""}
+        <div class="zc-acct-kids">
+          <p><b>${E(T("Пристрої дітей"))}</b></p>
+          <p class="mute small">${E(T("Pro цього облікового запису працює й на телефонах ваших дітей чи учнів. Дитина нічого не вводить про себе: ви показуєте їй QR або 6 цифр."))}</p>
+          <button class="btn ghost sm" data-a="add">${E(T("Додати пристрій дитини"))}</button>
+          <div class="zc-acct-join" hidden></div>
+          <ul class="zc-acct-list"></ul>
+        </div>
+        <p class="mute small">${E(T("Ми не зберігаємо ні вашої пошти, ні імені."))} <button class="linkbtn" data-a="out">${E(T("Вийти"))}</button></p>`;
+      const q = (k) => box.querySelector('[data-a="' + k + '"]');
+      const tb = q("trial");
+      if (tb) tb.onclick = async () => {
+        tb.disabled = true;
+        const r = await ZG.pro.startTrial();
+        if (r && r.ok) { ZG.haptic("success"); ZG.toast(r.already ? T("Пробний період уже використано") : T("Пробний період почався: 14 днів Pro")); changed(); }
+        else { tb.disabled = false; ZG.toast(ZG.pro.errText(r), true); }
+      };
+      q("out").onclick = () => { ZG.pro.signOut(); changed(); };
+      const list = box.querySelector(".zc-acct-list");
+      const loadKids = async () => {
+        const f = await ZG.pro.family();
+        if (!f || f.error) { list.innerHTML = ""; return; }
+        list.innerHTML = f.devices.length ? f.devices.map((d) => `<li><span>📱 ${E(d.label || T("Пристрій дитини"))}</span> <span class="mute small">${E(T("з {0}", dateStr(d.created)))}</span>
+            <button class="linkbtn" data-rm="${E(d.ref)}">${E(T("Від'єднати"))}</button></li>`).join("") + `<li class="mute small">${E(T("{0} з {1}", f.devices.length, f.max))}</li>`
+          : `<li class="mute small">${E(T("Ще немає під'єднаних пристроїв. Можна до {0}.", f.max))}</li>`;
+        list.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => { b.disabled = true; await ZG.pro.familyRemove(b.dataset.rm); loadKids(); }));
+      };
+      loadKids();
+      q("add").onclick = async () => {
+        const jb = box.querySelector(".zc-acct-join"); jb.hidden = false; jb.innerHTML = `<p class="mute">${E(T("Завантажую…"))}</p>`;
+        const r = await ZG.pro.familyCode();
+        if (!r || !r.code) { jb.innerHTML = `<p class="bad">${E(ZG.pro.errText(r))}</p>`; return; }
+        const url = ZG.pro.joinLink(r.code), qr = ZG.qr ? ZG.qr(url, 4) : "";
+        jb.innerHTML = `<p>${E(T("Відскануйте камерою телефона дитини або введіть код у Зграї на її телефоні: «Pro» → «Вже маю код»."))}</p>
+          ${qr ? `<img class="zc-par-qr" src="${qr}" alt="${E(T("QR-код для пристрою дитини"))}">` : ""}
+          <p class="zc-joincode"><b>${E(r.code.slice(0, 3) + " " + r.code.slice(3))}</b></p>
+          <p class="mute small">${E(T("Код діє 15 хвилин і лише для одного пристрою."))}</p>
+          <button class="btn ghost sm" data-a="done">${E(T("Готово"))}</button>`;
+        jb.querySelector('[data-a="done"]').onclick = () => { jb.hidden = true; loadKids(); };
+      };
+      return;
+    }
+
+    /* пристрій дитини або Pro за кодом без входу */
+    const kidNote = who === "kid" ? `<p class="ok"><b>${E(ZG.pro.isPro() ? T("Pro від батьків працює на цьому пристрої") : T("Цей пристрій під'єднано до батьків"))}</b></p>`
+      : who === "dev" && st.until > now ? `<p class="ok"><b>${E(T("Pro за кодом діє до {0}", dateStr(st.until)))}</b></p>` : "";
+
+    const cfg = await ZG.pro.config();
+    if (!document.getElementById(id)) return;
+    if (!cfg || !cfg.ready || (!cfg.google && !cfg.tg)) {
+      box.innerHTML = kidNote + `<p class="mute">${E(T("Вхід для дорослих скоро запрацює. Поки що Pro можна відкрити кодом."))}</p>`;
+      return;
+    }
+    const tgApp = inTelegram();
+    box.innerHTML = kidNote + `<p><b>${E(T("Для дорослих: увійти без пароля"))}</b></p>
+      <p class="mute small">${E(T("Батьки, репетитори й повнолітні учні. Після входу можна відкрити 14 днів Pro і під'єднати телефони дітей. Дитині входити не треба."))}</p>
+      <div class="seg zc-roles" role="group" aria-label="${E(T("Хто ви"))}">${ROLES.map(([k, l], i) => `<button data-r="${k}" aria-pressed="${i === 0}">${E(T(l))}</button>`).join("")}</div>
+      <label class="zc-adult"><input type="checkbox" data-a="adult"> ${E(T("Мені виповнилося 18 років"))}</label>
+      <div class="zc-signin" aria-disabled="true">
+        ${tgApp && cfg.tg ? `<button class="btn" data-a="tgapp">${E(T("Увійти через Telegram"))}</button>` : ""}
+        ${!tgApp && cfg.google ? `<div class="zc-g" data-a="g"></div>` : ""}
+        ${!tgApp && cfg.tg ? `<div class="zc-tg" data-a="tg"></div>` : ""}
+      </div>
+      <p class="mute small">${E(T("Ми не зберігаємо ні пошти, ні імені, ні номера телефону. Умови:"))} <a href="#legal">${E(T("політика конфіденційності"))}</a></p>`;
+    let role = "parent";
+    box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+    const adult = box.querySelector('[data-a="adult"]'), area = box.querySelector(".zc-signin");
+    const sync = () => area.setAttribute("aria-disabled", adult.checked ? "false" : "true");
+    adult.onchange = sync; sync();
+    const finish = async (prov, data) => {
+      if (!adult.checked) { ZG.toast(T("Вхід лише для дорослих: позначте, що вам виповнилося 18."), true); return; }
+      const r = await ZG.pro.signIn(prov, data, role);
+      if (r && r.ok) { ZG.haptic("success"); ZG.toast(T("Ви увійшли")); changed(); }
+      else ZG.toast(ZG.pro.errText(r), true);
+    };
+    const ta = box.querySelector('[data-a="tgapp"]');
+    if (ta) ta.onclick = () => finish("telegram", { init: window.Telegram.WebApp.initData });
+    const g = box.querySelector('[data-a="g"]');
+    if (g) {
+      try {
+        if (!(window.google && google.accounts && google.accounts.id)) await loadScript("https://accounts.google.com/gsi/client");
+        google.accounts.id.initialize({ client_id: cfg.google, callback: (resp) => finish("google", { cred: resp.credential }), ux_mode: "popup", context: "signin", auto_select: false, itp_support: true });
+        google.accounts.id.renderButton(g, { theme: "outline", size: "large", text: "continue_with", shape: "pill", locale: ZG.lang || "uk" });
+      } catch (e) { g.innerHTML = `<p class="mute small">${E(T("Кнопка Google не завантажилася."))}</p>`; }
+    }
+    const tg = box.querySelector('[data-a="tg"]');
+    if (tg) {
+      window.__zgTgAuth = (user) => finish("telegram", { widget: user });
+      loadScript("https://telegram.org/js/telegram-widget.js?22", { "data-telegram-login": cfg.tg, "data-size": "large", "data-radius": "20", "data-onauth": "__zgTgAuth(user)", "data-request-access": "", __into: tg })
+        .catch(() => { tg.innerHTML = `<p class="mute small">${E(T("Кнопка Telegram не завантажилася."))}</p>`; });
+    }
+  }
+
+  /** Кнопка «Спробувати 14 днів»: дорослий, що увійшов, — одразу; інакше — на сторінку для дорослих до входу. */
+  async function tryTrial(after) {
+    if (ZG.pro.who() === "adult") {
+      const r = await ZG.pro.startTrial();
+      if (r && r.ok) { ZG.haptic("success"); ZG.toast(r.already ? T("Пробний період уже використано") : T("Пробний період почався: 14 днів Pro")); if (after) after(); }
+      else ZG.toast(ZG.pro.errText(r), true);
+      return;
+    }
+    sessionStorage.setItem("zg:acct-focus", "1");
+    if (ZG.creator && ZG.creator.nav) ZG.creator.nav("pro"); else { location.hash = "#pro"; ZG.go("pro"); }
+  }
+
+  ZG.acctUI = { panel, render, tryTrial };
+})();

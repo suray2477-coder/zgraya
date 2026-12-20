@@ -93,7 +93,8 @@
     const tmo = setTimeout(() => ctl.abort(), 45000); /* без відповіді 45 с — не крутимо індикатор вічно */
     try {
       r = await fetch(ZG.API + "/api/ai/cards", {
-        method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
+        method: "POST", headers: Object.assign({ "content-type": "application/json" }, ZG.pro.authHeader ? ZG.pro.authHeader() : {}), signal: ctl.signal,
+        /* 20.12.2026: новий worker бере Pro для ліміту з квитка (authorization) і поле pro ігнорує; поле лишаємо для старого worker */
         body: JSON.stringify({ dev: devId(), pro: isPro(), prompt: ctx.makePrompt(), images }),
       });
       data = await r.json().catch(() => ({}));

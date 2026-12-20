@@ -1,0 +1,324 @@
+/* Зграя — вхід дорослих і серверний Pro (20.12.2026, ТЗ: tech/auth/TZ-vkhid-doroslykh.md).
+
+   Хто входить: лише дорослі (батьки, репетитори, повнолітні учні) — Google або Telegram, без пароля.
+   Дитина не входить: її пристрій приєднують до дорослого кодом/QR, і він бере Pro дорослого.
+   Сервер не зберігає ні пошти, ні імені, ні номера: лише HMAC від ідентифікатора Google/Telegram.
+
+   Секрети/змінні worker:
+     AUTH_SECRET       — обов'язково, довгий випадковий рядок (підпис квитків і хеші ідентифікаторів)
+     GOOGLE_CLIENT_ID  — OAuth Client ID (Web) з Google Cloud; без нього кнопки Google немає
+     TG_BOT_TOKEN      — токен @zgraya_org_bot; без нього входу через Telegram немає
+     TG_BOT_NAME       — ім'я бота без @ (за замовчуванням zgraya_org_bot)
+     TRIAL_DAYS (14), FAMILY_MAX (5 пристроїв дітей на дорослого),
+     LEGACY_CODES_UNTIL (2026-12-31) — до цієї дати ще приймаються старі коди ZGFRND-/ZGPRO- (кожен один раз)
+
+   Маршрути:
+     GET  /api/auth/config                 → {google, tg, trialDays}
+     POST /api/auth/google  {cred, did, role, adult:true}
+     POST /api/auth/telegram {widget|init, did, role, adult:true}
+     POST /api/auth/me      (Bearer)       → свіжий квиток і стан
+     POST /api/pro/trial    (Bearer, дорослий) → пробний період, один раз на обліковий запис
+     POST /api/pro/redeem   {code, did, label} (Bearer необов'язково) → код Pro або код приєднання дитини
+     POST /api/family/code  (Bearer, дорослий) → {code, exp}: код на 15 хв для пристрою дитини
+     GET  /api/family       (Bearer, дорослий) → пристрої дітей
+     POST /api/family/remove {id} (Bearer, дорослий)
+     POST /api/admin/codes  {n, days, note} (Bearer STATS_KEY) → нові одноразові коди Pro
+   Квиток: base64url(JSON).base64url(HMAC-SHA256), живе 7 днів; /api/auth/me оновлює його й прострочений (до 90 днів), якщо пристрій ще є в D1. */
+
+const DAY = 86400000;
+const TICKET_TTL = 7 * DAY;
+const enc = new TextEncoder();
+const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
+const hexOf = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const DID = /^[A-Za-z0-9_-]{8,64}$/;
+const ROLES = new Set(["parent", "tutor", "student"]);
+
+async function hmacKey(secret) {
+  return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function hmac(secret, msg) { return new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), typeof msg === "string" ? enc.encode(msg) : msg)); }
+function sameBytes(a, b) { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a[i] ^ b[i]; return x === 0; }
+const rnd = (n) => b64u(crypto.getRandomValues(new Uint8Array(n)));
+
+/* ---------- схема D1 ---------- */
+const SCHEMA = [
+  "create table if not exists accounts (id text primary key, prov text not null, sub text not null, role text not null default '', created integer not null, trial_start integer not null default 0, pro_until integer not null default 0, plan text not null default '', seen integer not null default 0, unique (prov, sub))",
+  "create table if not exists devices (id text primary key, acct text not null default '', kind text not null, label text not null default '', pro_until integer not null default 0, created integer not null, seen integer not null default 0)",
+  "create index if not exists devices_acct on devices (acct)",
+  "create table if not exists join_codes (code text primary key, acct text not null, exp integer not null)",
+  "create table if not exists pro_codes (code text primary key, days integer not null, note text not null default '', created integer not null, used_by text not null default '', used_at integer not null default 0)",
+];
+let schemaReady = false;
+async function ensure(env) {
+  if (schemaReady) return;
+  await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+  schemaReady = true;
+}
+
+/* ---------- квиток ---------- */
+async function sign(env, payload) {
+  const body = b64u(enc.encode(JSON.stringify(payload)));
+  return body + "." + b64u(await hmac(env.AUTH_SECRET, body));
+}
+export async function readTicket(req, env, grace = 0) {
+  if (!env.AUTH_SECRET) return null;
+  const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const m = t.match(/^([A-Za-z0-9_-]{10,2000})\.([A-Za-z0-9_-]{20,100})$/);
+  if (!m) return null;
+  try {
+    if (!sameBytes(await hmac(env.AUTH_SECRET, m[1]), unb64u(m[2]))) return null;
+    const p = JSON.parse(new TextDecoder().decode(unb64u(m[1])));
+    return p && p.x + grace > Date.now() ? p : null;
+  } catch (e) { return null; }
+}
+/** Для інших маршрутів (наприклад, ліміти AI): чи діє Pro за підписаним квитком. */
+export async function ticketPro(req, env) {
+  const p = await readTicket(req, env);
+  return !!(p && Math.max(p.pu || 0, p.te || 0) > Date.now());
+}
+const trialDays = (env) => Number(env.TRIAL_DAYS) || 14;
+const trialEnd = (env, a) => (a && a.trial_start ? a.trial_start + trialDays(env) * DAY : 0);
+
+async function issue(req, env, json, did) {
+  /* збирає стан із D1 і видає свіжий квиток для пристрою did */
+  const dev = await env.DB.prepare("select * from devices where id = ?").bind(did).first();
+  if (!dev) return json(req, { error: "device" }, 401);
+  const acct = dev.acct ? await env.DB.prepare("select * from accounts where id = ?").bind(dev.acct).first() : null;
+  if (dev.acct && !acct) return json(req, { error: "device" }, 401);
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("update devices set seen = ? where id = ?").bind(now, did),
+    ...(acct ? [env.DB.prepare("update accounts set seen = ? where id = ?").bind(now, acct.id)] : []),
+  ]);
+  const st = {
+    k: dev.kind,                               // adult | kid | dev
+    r: acct ? acct.role : "",
+    pu: Math.max(acct ? acct.pro_until : 0, dev.pro_until || 0),
+    te: trialEnd(env, acct),
+    tu: acct ? !!acct.trial_start : false,     // пробний уже використано
+    plan: acct ? acct.plan : "",
+  };
+  const ticket = await sign(env, Object.assign({ a: acct ? acct.id : "", d: did, x: now + TICKET_TTL }, st));
+  return json(req, { ok: true, ticket, st: Object.assign({ x: now + TICKET_TTL }, st) }, 200, { "cache-control": "no-store" });
+}
+
+async function body(req, max = 8000) {
+  const t = await req.text();
+  if (t.length > max) return null;
+  try { return JSON.parse(t); } catch (e) { return null; }
+}
+
+/* ---------- Google: перевірка ID-токена (RS256, ключі Google) ---------- */
+async function googleKeys() {
+  const r = await fetch("https://www.googleapis.com/oauth2/v3/certs", { cf: { cacheTtl: 3600, cacheEverything: true } });
+  if (!r.ok) throw new Error("google certs " + r.status);
+  return (await r.json()).keys || [];
+}
+async function verifyGoogle(env, cred) {
+  const parts = String(cred || "").split(".");
+  if (parts.length !== 3) return null;
+  const head = JSON.parse(new TextDecoder().decode(unb64u(parts[0])));
+  const claims = JSON.parse(new TextDecoder().decode(unb64u(parts[1])));
+  if (head.alg !== "RS256") return null;
+  const jwk = (await googleKeys()).find((k) => k.kid === head.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, unb64u(parts[2]), enc.encode(parts[0] + "." + parts[1]));
+  if (!ok) return null;
+  if (claims.aud !== env.GOOGLE_CLIENT_ID) return null;
+  if (claims.iss !== "accounts.google.com" && claims.iss !== "https://accounts.google.com") return null;
+  if (!(claims.exp * 1000 > Date.now())) return null;
+  return claims.sub ? String(claims.sub) : null;
+}
+
+/* ---------- Telegram: віджет входу або Mini App (initData) ---------- */
+function checkString(obj) {
+  return Object.keys(obj).filter((k) => k !== "hash" && obj[k] !== undefined && obj[k] !== null).sort().map((k) => k + "=" + obj[k]).join("\n");
+}
+async function verifyTelegram(env, b) {
+  const token = env.TG_BOT_TOKEN;
+  if (!token) return null;
+  let data, secret;
+  if (typeof b.init === "string" && b.init.length < 4096) {            // Mini App
+    data = Object.fromEntries(new URLSearchParams(b.init));
+    secret = await hmac("WebAppData", token);
+  } else if (b.widget && typeof b.widget === "object") {                // Login Widget
+    data = {};
+    for (const k of ["id", "first_name", "last_name", "username", "photo_url", "auth_date", "hash"]) if (b.widget[k] !== undefined) data[k] = String(b.widget[k]);
+    secret = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(token)));
+  } else return null;
+  if (!/^[0-9a-f]{64}$/.test(data.hash || "")) return null;
+  const sig = await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), enc.encode(checkString(data)));
+  if (hexOf(sig) !== data.hash) return null;
+  if (!(Number(data.auth_date) * 1000 > Date.now() - DAY)) return null;  // не старше доби
+  let id = data.id;
+  if (!id && data.user) { try { id = JSON.parse(data.user).id; } catch (e) {} }
+  return id ? String(id) : null;
+}
+
+/* ---------- вхід ---------- */
+async function login(req, env, json, prov) {
+  const b = await body(req);
+  if (!b || !DID.test(b.did || "")) return json(req, { error: "bad request" }, 400);
+  if (b.adult !== true) return json(req, { error: "adult" }, 400);   // вхід лише для дорослих (18+), підтвердження на екрані
+  let sub = null;
+  try { sub = prov === "google" ? (env.GOOGLE_CLIENT_ID ? await verifyGoogle(env, b.cred) : null) : await verifyTelegram(env, b); }
+  catch (e) { console.error("auth", prov, e && e.message); return json(req, { error: "unavailable" }, 503); }
+  if (!sub) return json(req, { error: "denied" }, 401);
+  const sh = hexOf(await hmac(env.AUTH_SECRET, prov + ":" + sub));
+  const role = ROLES.has(b.role) ? b.role : "";
+  const now = Date.now();
+  let acct = await env.DB.prepare("select id from accounts where prov = ? and sub = ?").bind(prov, sh).first();
+  if (!acct) {
+    acct = { id: "a" + rnd(12) };
+    await env.DB.prepare("insert into accounts (id, prov, sub, role, created) values (?, ?, ?, ?, ?) on conflict(prov, sub) do nothing").bind(acct.id, prov, sh, role, now).run();
+    acct = await env.DB.prepare("select id from accounts where prov = ? and sub = ?").bind(prov, sh).first();
+  } else if (role) await env.DB.prepare("update accounts set role = ? where id = ?").bind(role, acct.id).run();
+  /* пристрій дорослого: якщо цей did уже був пристроєм дитини іншого дорослого — переносимо */
+  await env.DB.prepare("insert into devices (id, acct, kind, created) values (?, ?, 'adult', ?) on conflict(id) do update set acct = excluded.acct, kind = 'adult'").bind(b.did, acct.id, now).run();
+  return issue(req, env, json, b.did);
+}
+
+async function requireAdult(req, env, json) {
+  const p = await readTicket(req, env);
+  if (!p || p.k !== "adult" || !p.a) return { err: json(req, { error: "login" }, 401) };
+  return { p };
+}
+
+async function startTrial(req, env, json) {
+  const { p, err } = await requireAdult(req, env, json);
+  if (err) return err;
+  const r = await env.DB.prepare("update accounts set trial_start = ? where id = ? and trial_start = 0").bind(Date.now(), p.a).run();
+  const used = !(r.meta && r.meta.changes);
+  const res = await issue(req, env, json, p.d);
+  if (used) { const j = await res.json(); return json(req, Object.assign(j, { already: true }), res.status, { "cache-control": "no-store" }); }
+  return res;
+}
+
+/* Старі коди ZGFRND-/ZGPRO- (генератор був у браузері): приймаємо до LEGACY_CODES_UNTIL і кожен лише раз. */
+function legacyHash(s) { /* копія ZG.hash з js/core.js (djb2 → base36) */
+  s = String(s); let h = 5381;
+  for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+async function redeem(req, env, json) {
+  const b = await body(req);
+  if (!b || !DID.test(b.did || "")) return json(req, { error: "bad request" }, 400);
+  const code = String(b.code || "").trim().toUpperCase().replace(/\s+/g, "");
+  const now = Date.now();
+  const tk = await readTicket(req, env);
+
+  /* 1) код приєднання дитини: 6 цифр */
+  if (/^\d{6}$/.test(code)) {
+    const j = await env.DB.prepare("select acct, exp from join_codes where code = ?").bind(code).first();
+    if (!j || j.exp < now) return json(req, { error: "code" }, 404);
+    if (tk && tk.k === "adult") return json(req, { error: "adult_device" }, 409);   // дорослий пристрій не стає дитячим
+    const max = Number(env.FAMILY_MAX) || 5;
+    const n = await env.DB.prepare("select count(*) as c from devices where acct = ? and kind = 'kid' and id <> ?").bind(j.acct, b.did).first();
+    if (n && n.c >= max) return json(req, { error: "family_full", max }, 409);
+    const label = String(b.label || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 24);
+    await env.DB.batch([
+      env.DB.prepare("insert into devices (id, acct, kind, label, created) values (?, ?, 'kid', ?, ?) on conflict(id) do update set acct = excluded.acct, kind = 'kid', label = excluded.label").bind(b.did, j.acct, label, now),
+      env.DB.prepare("delete from join_codes where code = ?").bind(code),
+    ]);
+    return issue(req, env, json, b.did);
+  }
+
+  /* 2) одноразовий код Pro: ZG-XXXX-XXXX (видає власник через /api/admin/codes) або старий ZGFRND-/ZGPRO- */
+  let days = 0;
+  const row = await env.DB.prepare("select days, used_by from pro_codes where code = ?").bind(code).first();
+  if (row) {
+    if (row.used_by) return json(req, { error: "used" }, 409);
+    days = row.days;
+  } else {
+    const m = code.match(/^(ZGPRO|ZGFRND)-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
+    const until = Date.parse((env.LEGACY_CODES_UNTIL || "2026-12-31") + "T23:59:59Z");
+    if (!m || !(now <= until)) return json(req, { error: "code" }, 404);
+    const friend = m[1] === "ZGFRND";
+    const want = friend ? legacyHash("F" + m[2]).slice(0, 4).toUpperCase() : legacyHash(m[2]).slice(0, 4).toUpperCase().padEnd(4, "0");
+    if (want !== m[3]) return json(req, { error: "code" }, 404);
+    days = friend ? 90 : 31;
+    await env.DB.prepare("insert into pro_codes (code, days, note, created) values (?, ?, 'legacy', ?) on conflict(code) do nothing").bind(code, days, now).run();
+  }
+  const who = tk && tk.a ? tk.a : "d:" + b.did;
+  const claim = await env.DB.prepare("update pro_codes set used_by = ?, used_at = ? where code = ? and used_by = ''").bind(who, now, code).run();
+  if (!(claim.meta && claim.meta.changes)) return json(req, { error: "used" }, 409);
+  if (tk && tk.a) {
+    await env.DB.prepare("update accounts set pro_until = max(pro_until, ?) + ? where id = ?").bind(now, days * DAY, tk.a).run();
+    return issue(req, env, json, tk.d);
+  }
+  /* без входу: Pro прив'язується до цього пристрою */
+  await env.DB.prepare("insert into devices (id, kind, pro_until, created) values (?, 'dev', ?, ?) on conflict(id) do update set pro_until = max(devices.pro_until, ?) + ?")
+    .bind(b.did, now + days * DAY, now, now, days * DAY).run();
+  return issue(req, env, json, b.did);
+}
+
+async function familyCode(req, env, json) {
+  const { p, err } = await requireAdult(req, env, json);
+  if (err) return err;
+  const now = Date.now(), exp = now + 15 * 60000;
+  await env.DB.prepare("delete from join_codes where exp < ? or acct = ?").bind(now, p.a).run();
+  for (let i = 0; i < 5; i++) {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
+    const code = String(n).padStart(6, "0");
+    const r = await env.DB.prepare("insert into join_codes (code, acct, exp) values (?, ?, ?) on conflict(code) do nothing").bind(code, p.a, exp).run();
+    if (r.meta && r.meta.changes) return json(req, { code, exp }, 200, { "cache-control": "no-store" });
+  }
+  return json(req, { error: "busy" }, 503);
+}
+
+async function familyList(req, env, json) {
+  const { p, err } = await requireAdult(req, env, json);
+  if (err) return err;
+  const rows = await env.DB.prepare("select id, label, created, seen from devices where acct = ? and kind = 'kid' order by created").bind(p.a).all();
+  return json(req, { devices: (rows.results || []).map((d) => ({ ref: d.id, label: d.label, created: d.created, seen: d.seen })), max: Number(env.FAMILY_MAX) || 5 }, 200, { "cache-control": "no-store" });
+}
+
+async function familyRemove(req, env, json) {
+  const { p, err } = await requireAdult(req, env, json);
+  if (err) return err;
+  const b = await body(req);
+  if (!b || !DID.test(b.id || "")) return json(req, { error: "bad request" }, 400);
+  await env.DB.prepare("delete from devices where id = ? and acct = ? and kind = 'kid'").bind(b.id, p.a).run();
+  return json(req, { ok: true });
+}
+
+async function adminCodes(req, env, json, isOwner) {
+  if (!(await isOwner(req, env))) return json(req, { error: "unauthorized" }, 401);
+  const b = (await body(req)) || {};
+  const n = Math.max(1, Math.min(200, Number(b.n) || 1)), days = Math.max(1, Math.min(366, Number(b.days) || 30));
+  const note = String(b.note || "").slice(0, 60), now = Date.now(), A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const pick = (k) => Array.from(crypto.getRandomValues(new Uint8Array(k)), (x) => A[x % A.length]).join("");
+  const codes = Array.from({ length: n }, () => "ZG-" + pick(4) + "-" + pick(4));
+  await env.DB.batch(codes.map((c) => env.DB.prepare("insert into pro_codes (code, days, note, created) values (?, ?, ?, ?) on conflict(code) do nothing").bind(c, days, note, now)));
+  return json(req, { codes, days, links: codes.map((c) => "https://zgraya.org/?pro=" + c) }, 200, { "cache-control": "no-store" });
+}
+
+/** Обробник усіх /api/auth/*, /api/pro/*, /api/family*, /api/admin/codes. Повертає null, якщо маршрут не наш. */
+export async function authRoute(req, env, url, json, isOwner) {
+  const p = url.pathname, M = req.method;
+  if (!(p.startsWith("/api/auth/") || p.startsWith("/api/pro/") || p === "/api/family" || p.startsWith("/api/family/") || p === "/api/admin/codes")) return null;
+  if (p === "/api/auth/config" && M === "GET")
+    return json(req, { google: env.GOOGLE_CLIENT_ID || null, tg: env.TG_BOT_TOKEN ? env.TG_BOT_NAME || "zgraya_org_bot" : null, trialDays: trialDays(env), ready: !!env.AUTH_SECRET }, 200, { "cache-control": "public, max-age=300" });
+  if (!env.AUTH_SECRET) return json(req, { error: "auth not configured" }, 503);
+  await ensure(env);
+  if (p === "/api/auth/google" && M === "POST") return login(req, env, json, "google");
+  if (p === "/api/auth/telegram" && M === "POST") return login(req, env, json, "telegram");
+  if (p === "/api/auth/me" && M === "POST") {
+    /* прострочений до 90 днів квиток теж можна оновити: відкликання — це видалення рядка devices */
+    const t = await readTicket(req, env, 90 * DAY);
+    if (!t) return json(req, { error: "login" }, 401);
+    return issue(req, env, json, t.d);
+  }
+  if (p === "/api/pro/trial" && M === "POST") return startTrial(req, env, json);
+  if (p === "/api/pro/redeem" && M === "POST") return redeem(req, env, json);
+  if (p === "/api/family/code" && M === "POST") return familyCode(req, env, json);
+  if (p === "/api/family" && M === "GET") return familyList(req, env, json);
+  if (p === "/api/family/remove" && M === "POST") return familyRemove(req, env, json);
+  if (p === "/api/admin/codes" && M === "POST") return adminCodes(req, env, json, isOwner);
+  return json(req, { error: "not found" }, 404);
+}
+
+export const _test = { sign, readTicket, verifyTelegram, legacyHash, checkString };
