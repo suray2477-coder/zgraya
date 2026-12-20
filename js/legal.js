@@ -172,6 +172,7 @@
   }
   function gate(next) {
     ZG.setTheme(ZG.myTheme());
+    document.body.classList.add("zg-gate"); /* до згоди меню розділів сховане — у гру не можна потрапити в обхід згоди (20.12) */
     geoLang(next);
     const want = ZG.store.get("zg2:langwant", ""), gx = GATE_X[want] || null, t = gx ? Object.assign({}, T(), gx) : T();
     ZG.$("#app").innerHTML = `<div class="panel consent">
@@ -196,7 +197,7 @@
     const upd = () => (go.disabled = !(a.checked && b.checked));
     a.onchange = upd; b.onchange = upd;
     ZG.$$(".cs-l").forEach((el) => (el.onclick = (e) => { e.preventDefault(); ZG.go("legal"); const back = document.createElement("div"); back.className = "panel"; back.innerHTML = `<button class="btn wide" id="cs-back">${t.back}</button>`; /* 20.12: з екрана згоди — без «Назад» угорі (він вів одразу в гру), повернення до згоди — внизу, після умов */ const top = ZG.$("#app .cr-top"); if (top) top.remove(); ZG.$("#app").append(back); window.scrollTo(0, 0); ZG.$("#cs-back").onclick = () => gate(next); }));
-    go.onclick = () => { ZG.consent.set(true); renderFoot(); next(); };
+    go.onclick = () => { ZG.setLang(ZG.lang); /* мову з екрана згоди (зокрема визначену за країною) запам'ятовуємо — 20.12 */ document.body.classList.remove("zg-gate"); ZG.consent.set(true); renderFoot(); next(); };
   }
   function renderFoot() {
     let f = ZG.$(".legal-foot");

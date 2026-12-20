@@ -559,12 +559,12 @@
     return `<section class="panel mk" id="h-make">
       <h2 class="mk-h">${E(ZG.t("Зробити гру"))}</h2>
       <div class="mk-blk"><span class="mk-l">${E(ZG.t("Назва гри"))}</span>${two("mt", mt, ["auto", ZG.t("За Зграєю")], ["own", ZG.t("Власна")])}
-        <div class="mk-more" id="mk-tbox"${mt === "own" ? "" : " hidden"}><input id="mk-t" maxlength="60" aria-label="${E(ZG.t("Назва гри"))}" placeholder="${E(ZG.t("Напр.: Тема 5, контрольна в п'ятницю"))}" value="${E(mt === "own" ? st.t || "" : "")}"></div>
+        <div class="mk-more" id="mk-tbox"${mt === "own" ? "" : " hidden"}><input id="mk-t" maxlength="60" aria-label="${E(ZG.t("Назва гри"))}" placeholder="${E(ZG.t("Напр.: Тема 5, контрольна в п'ятницю"))}" value="${E(mt === "own" && !st.made ? st.t || "" : "")}"></div>
         <p class="mk-hint mute small" id="mk-th"${mt === "auto" ? "" : " hidden"}>${E(ZG.t("Назву візьмемо з матеріалу — потім можна змінити."))}</p></div>
       <div class="mk-blk"><span class="mk-l">${E(ZG.t("Предмет"))}</span>${two("msb", msb, ["auto", ZG.t("За Зграєю")], ["own", ZG.t("Власний")])}
         <div class="mk-more" id="mk-sbbox"${msb === "own" ? "" : " hidden"}><select id="mk-sb" aria-label="${E(ZG.t("Предмет"))}"><option value="">${E(ZG.t("— обери предмет —"))}</option>${ZG.SUBJECTS.map((x) => `<option value="${x[0]}"${x[0] === st.sb ? " selected" : ""}>${x[2]} ${E(ZG.t(x[1]))}</option>`).join("")}</select></div>
         <p class="mk-hint mute small" id="mk-sbh"${msb === "auto" ? "" : " hidden"}>${E(ZG.t("Зграя сама визначить предмет із матеріалу — потім можна виправити."))}</p></div>
-      <div class="mk-blk"><span class="mk-l">${E(ZG.t("Налаштування"))}</span>${two("mset", mset, ["adv", ZG.t("Розширені")], ["auto", ZG.t("Стандартні")])}
+      <div class="mk-blk"><span class="mk-l">${E(ZG.t("Налаштування карток"))}</span>${two("mset", mset, ["auto", ZG.t("Стандартні")], ["adv", ZG.t("Розширені")])}
         <p class="mk-hint mute small" id="mk-seth"${mset === "auto" ? "" : " hidden"}>${E(ZG.t("Середня складність, озвучка на повну гучність, для малечі — малюнки там, де вони потрібні."))}</p>
         ${mset === "adv" && !ui.advOpen ? (() => {
           /* згорнуто, як «Про себе»: короткий підсумок + «Змінити» (12.12.2026) */
@@ -591,20 +591,20 @@
     ZG.$$("[data-mk] button").forEach((b) => (b.onclick = () => {
       const k = b.parentNode.dataset.mk, v = b.dataset.v, st = ZG.store.get("zg2:creator", {});
       st[k] = v;
-      if (k === "msb" && v === "auto") st.sb = "";
-      if (k === "msb" && v === "own" && $("#mk-sb")) st.sb = $("#mk-sb").value;
+      if (k === "msb" && v === "auto") { st.sb = ""; st.sbAuto = 1; }
+      if (k === "msb" && v === "own" && $("#mk-sb")) { st.sb = $("#mk-sb").value; st.sbAuto = st.sb ? 0 : 1; }
       ZG.store.set("zg2:creator", st);
       if (k === "mset" && v === "auto") applyAutoSettings();
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       if (k === "msb") { $("#mk-sbbox").hidden = v !== "own"; $("#mk-sbh").hidden = v !== "auto"; }
       if (k === "mt") {
-        const s2 = ZG.store.get("zg2:creator", {}); s2.tAuto = v === "own" ? 0 : 1; s2.t = v === "own" ? $("#mk-t").value.trim() : ""; ZG.store.set("zg2:creator", s2);
+        const s2 = ZG.store.get("zg2:creator", {}); s2.tAuto = v === "own" ? 0 : 1; s2.t = v === "own" ? $("#mk-t").value.trim() : ""; if (v === "own" && s2.t) s2.tFresh = 1; ZG.store.set("zg2:creator", s2);
         $("#mk-tbox").hidden = v !== "own"; $("#mk-th").hidden = v !== "auto"; if (v === "own") $("#mk-t").focus();
       }
       if (k === "mset") { ui.advOpen = v === "adv"; renderMake(); }
     }));
     if ($("#mk-t")) $("#mk-t").oninput = () => { const s2 = ZG.store.get("zg2:creator", {}); s2.t = $("#mk-t").value.replace(/[<>]/g, "").slice(0, 60); s2.tAuto = 0; s2.mt = "own"; s2.tFresh = 1; ZG.store.set("zg2:creator", s2); };
-    if ($("#mk-sb")) $("#mk-sb").onchange = () => { const st = ZG.store.get("zg2:creator", {}); st.sb = $("#mk-sb").value; ZG.store.set("zg2:creator", st); };
+    if ($("#mk-sb")) $("#mk-sb").onchange = () => { const st = ZG.store.get("zg2:creator", {}); st.sb = $("#mk-sb").value; st.msb = "own"; st.sbAuto = st.sb ? 0 : 1; ZG.store.set("zg2:creator", st); };
     ZG.$$("[data-msw] button").forEach((b) => (b.onclick = () => {
       const st = ZG.store.get("zg2:creator", {}); st[b.parentNode.dataset.msw] = b.dataset.v; ZG.store.set("zg2:creator", st);
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -1195,8 +1195,8 @@
     /* 20.12: назва й предмет — «За Зграєю» (з матеріалу) або «Власна/Власний»; вибір із головної зберігається (правило 5) */
     const tMode = st.mt === "own" ? "own" : st.mt === "auto" ? "auto" : (st.t || "").trim() && !st.tAuto ? "own" : "auto";
     const sbMode = st.msb === "own" ? "own" : st.msb === "auto" ? "auto" : st.sb && !st.sbAuto ? "own" : "auto";
-    if (tMode === "auto") st.tAuto = 1;
-    if (sbMode === "auto") st.sbAuto = 1;
+    if (tMode === "auto") st.tAuto = 1; else st.tAuto = 0;
+    if (sbMode === "auto") st.sbAuto = 1; else if (st.sb) st.sbAuto = 0;
 
     const roleBtns = ROLE_KEYS.map((k) => `<button type="button" data-role="${k}" aria-pressed="${st.role === k}">${E(roleInfo(k).name)}</button>`).join("");
     const ageOpts = Object.keys(ZG.AGES).map((k) => `<option value="${k}">${E(ZG.t(ZG.AGES[k]))}</option>`).join("");
