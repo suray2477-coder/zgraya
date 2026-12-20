@@ -14,7 +14,10 @@
 
    Маршрути:
      GET  /api/auth/config                 → {google, tg, trialDays}
-     POST /api/auth/google  {cred, did, role, adult:true}
+     POST /api/auth/google  {cred, did, role, adult:true}  або {gc, nonce, did, role, adult:true} після redirect
+     POST /api/auth/tg/start {did, adult}  → посилання t.me/<бот>?start=L<token>;  POST /api/auth/tg/poll {token, did, role, adult}
+     POST /api/tg/hook                     ← вебхук бота (заголовок X-Telegram-Bot-Api-Secret-Token)
+     POST /api/auth/google/redirect        ← форма від Google (телефон), 303 на сайт з ?gc= або ?gce=1
      POST /api/auth/telegram {widget|init, did, role, adult:true}
      POST /api/auth/me      (Bearer)       → свіжий квиток і стан
      POST /api/pro/trial    (Bearer, дорослий) → пробний період, один раз на обліковий запис
@@ -47,6 +50,8 @@ const SCHEMA = [
   "create table if not exists devices (id text primary key, acct text not null default '', kind text not null, label text not null default '', pro_until integer not null default 0, created integer not null, seen integer not null default 0)",
   "create index if not exists devices_acct on devices (acct)",
   "create table if not exists join_codes (code text primary key, acct text not null, exp integer not null)",
+  "create table if not exists auth_codes (code text primary key, cred text not null, exp integer not null)",
+  "create table if not exists tg_logins (token text primary key, did text not null, exp integer not null, tg text not null default '')",
   "create table if not exists pro_codes (code text primary key, days integer not null, note text not null default '', created integer not null, used_by text not null default '', used_at integer not null default 0)",
 ];
 let schemaReady = false;
@@ -115,7 +120,8 @@ async function googleKeys() {
   if (!r.ok) throw new Error("google certs " + r.status);
   return (await r.json()).keys || [];
 }
-async function verifyGoogle(env, cred) {
+async function verifyGoogle(env, cred) { const c = await googleClaims(env, cred); return c && c.sub ? String(c.sub) : null; }
+async function googleClaims(env, cred) {
   const parts = String(cred || "").split(".");
   if (parts.length !== 3) return null;
   const head = JSON.parse(new TextDecoder().decode(unb64u(parts[0])));
@@ -129,7 +135,36 @@ async function verifyGoogle(env, cred) {
   if (claims.aud !== env.GOOGLE_CLIENT_ID) return null;
   if (claims.iss !== "accounts.google.com" && claims.iss !== "https://accounts.google.com") return null;
   if (!(claims.exp * 1000 > Date.now())) return null;
-  return claims.sub ? String(claims.sub) : null;
+  return claims;
+}
+
+/* ---------- Google на телефоні: ux_mode redirect (20.12) ----------
+   Google надсилає форму (credential) сюди, ми перевіряємо токен, кладемо його на 2 хвилини під одноразовим кодом
+   і повертаємо людину на сайт: ?gc=код. Сайт міняє код на квиток через /api/auth/google {gc, nonce, did, role, adult}.
+   nonce сайт задав до входу, він є в токені: чужий код без свого nonce не спрацює. */
+async function googleRedirect(req, env) {
+  const site = (env.SITE_URL || "https://zgraya.org/").replace(/\/?$/, "/");
+  const back = (q) => new Response(null, { status: 303, headers: { location: site + "?" + q, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  let cred = "";
+  try { const t = await req.text(); if (t.length < 8000) cred = new URLSearchParams(t).get("credential") || ""; } catch (e) {}
+  let claims = null;
+  try { claims = env.GOOGLE_CLIENT_ID && cred ? await googleClaims(env, cred) : null; } catch (e) { console.error("auth google redirect", e && e.message); }
+  if (!claims || !claims.sub || !claims.nonce) return back("gce=1");
+  const code = rnd(18), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("delete from auth_codes where exp < ?").bind(now),
+    env.DB.prepare("insert into auth_codes (code, cred, exp) values (?, ?, ?)").bind(code, cred, now + 120000),
+  ]);
+  return back("gc=" + encodeURIComponent(code));
+}
+async function takeGoogleCode(env, code, nonce) {
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(String(code || "")) || !/^[0-9a-f]{16,64}$/.test(String(nonce || ""))) return null;
+  const row = await env.DB.prepare("select cred, exp from auth_codes where code = ?").bind(code).first();
+  if (!row) return null;
+  await env.DB.prepare("delete from auth_codes where code = ?").bind(code).run();
+  if (!(row.exp > Date.now())) return null;
+  const c = await googleClaims(env, row.cred);
+  return c && c.sub && c.nonce === nonce ? String(c.sub) : null;
 }
 
 /* ---------- Telegram: віджет входу або Mini App (initData) ---------- */
@@ -163,11 +198,15 @@ async function login(req, env, json, prov) {
   if (!b || !DID.test(b.did || "")) return json(req, { error: "bad request" }, 400);
   if (b.adult !== true) return json(req, { error: "adult" }, 400);   // вхід лише для дорослих (18+), підтвердження на екрані
   let sub = null;
-  try { sub = prov === "google" ? (env.GOOGLE_CLIENT_ID ? await verifyGoogle(env, b.cred) : null) : await verifyTelegram(env, b); }
+  try { sub = prov === "google" ? (!env.GOOGLE_CLIENT_ID ? null : b.gc ? await takeGoogleCode(env, b.gc, b.nonce) : await verifyGoogle(env, b.cred)) : await verifyTelegram(env, b); }
   catch (e) { console.error("auth", prov, e && e.message); return json(req, { error: "unavailable" }, 503); }
   if (!sub) return json(req, { error: "denied" }, 401);
+  return finishLogin(req, env, json, prov, sub, b.did, b.role);
+}
+async function finishLogin(req, env, json, prov, sub, did, roleIn) {
+  const b = { did };
   const sh = hexOf(await hmac(env.AUTH_SECRET, prov + ":" + sub));
-  const role = ROLES.has(b.role) ? b.role : "";
+  const role = ROLES.has(roleIn) ? roleIn : "";
   const now = Date.now();
   let acct = await env.DB.prepare("select id from accounts where prov = ? and sub = ?").bind(prov, sh).first();
   if (!acct) {
@@ -178,6 +217,77 @@ async function login(req, env, json, prov) {
   /* пристрій дорослого: якщо цей did уже був пристроєм дитини іншого дорослого — переносимо */
   await env.DB.prepare("insert into devices (id, acct, kind, created) values (?, ?, 'adult', ?) on conflict(id) do update set acct = excluded.acct, kind = 'adult'").bind(b.did, acct.id, now).run();
   return issue(req, env, json, b.did);
+}
+
+/* ---------- Telegram через бота (20.12, рішення власника: без введення номера телефону) ----------
+   1) сайт: POST /api/auth/tg/start {did, adult:true} → {token, link: t.me/<бот>?start=L<token>} (10 хв)
+   2) людина тисне «Start» у боті; Telegram шле оновлення на /api/tg/hook (секрет у заголовку) → записуємо id Telegram
+   3) сайт: POST /api/auth/tg/poll {token, did, role, adult:true} → квиток (той самий обліковий запис, що й через віджет).
+   Вебхук ставимо самі, лише якщо в бота його ще немає або він уже наш (getUpdates іншої програми не ламаємо). */
+const botName = (env) => env.TG_BOT_NAME || "zgraya_org_bot";
+const hookPath = "/api/tg/hook";
+const hookSecret = async (env) => hexOf(await hmac(env.AUTH_SECRET, "tg-webhook")).slice(0, 48);
+let hookOk = false;
+async function tgApi(env, method, payload) {
+  try {
+    const r = await fetch("https://api.telegram.org/bot" + env.TG_BOT_TOKEN + "/" + method, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload || {}) });
+    return await r.json();
+  } catch (e) { console.error("tg api", method, e && e.message); return { ok: false }; }
+}
+async function ensureHook(env, origin) {
+  if (hookOk || !env.TG_BOT_TOKEN) return hookOk;
+  const want = origin + hookPath;
+  const info = await tgApi(env, "getWebhookInfo");
+  const cur = info && info.result ? info.result.url || "" : null;
+  if (cur === want) return (hookOk = true);
+  if (cur === "" || (cur && cur.endsWith(hookPath))) {
+    const r = await tgApi(env, "setWebhook", { url: want, secret_token: await hookSecret(env), allowed_updates: ["message"], drop_pending_updates: false });
+    hookOk = !!(r && r.ok);
+  } else console.error("tg webhook belongs to another app:", cur);
+  return hookOk;
+}
+async function tgStart(req, env, json) {
+  const b = await body(req);
+  if (!b || !DID.test(b.did || "")) return json(req, { error: "bad request" }, 400);
+  if (b.adult !== true) return json(req, { error: "adult" }, 400);
+  if (!env.TG_BOT_TOKEN) return json(req, { error: "unavailable" }, 503);
+  if (!(await ensureHook(env, new URL(req.url).origin))) return json(req, { error: "unavailable" }, 503);
+  const token = rnd(18), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("delete from tg_logins where exp < ?").bind(now),
+    env.DB.prepare("insert into tg_logins (token, did, exp) values (?, ?, ?)").bind(token, b.did, now + 10 * 60000),
+  ]);
+  return json(req, { ok: true, token, link: "https://t.me/" + botName(env) + "?start=L" + token }, 200, { "cache-control": "no-store" });
+}
+async function tgPoll(req, env, json) {
+  const b = await body(req);
+  if (!b || !DID.test(b.did || "") || !/^[A-Za-z0-9_-]{16,40}$/.test(b.token || "")) return json(req, { error: "bad request" }, 400);
+  if (b.adult !== true) return json(req, { error: "adult" }, 400);
+  const row = await env.DB.prepare("select did, exp, tg from tg_logins where token = ?").bind(b.token).first();
+  if (!row || row.did !== b.did || !(row.exp > Date.now())) return json(req, { error: "expired" }, 410);
+  if (!row.tg) return json(req, { pending: true }, 200, { "cache-control": "no-store" });
+  await env.DB.prepare("delete from tg_logins where token = ?").bind(b.token).run();
+  return finishLogin(req, env, json, "telegram", row.tg, b.did, b.role);
+}
+async function tgHook(req, env) {
+  const ok = () => new Response("ok");
+  if (!env.TG_BOT_TOKEN || req.headers.get("x-telegram-bot-api-secret-token") !== (await hookSecret(env))) return new Response("forbidden", { status: 403 });
+  let u = null; try { u = JSON.parse(await req.text()); } catch (e) { return ok(); }
+  const m = u && u.message;
+  if (!m || !m.from || !m.chat || m.chat.type !== "private" || typeof m.text !== "string") return ok();
+  const site = (env.SITE_URL || "https://zgraya.org/").replace(/\/?$/, "/");
+  const btn = (text) => ({ inline_keyboard: [[{ text, url: site + "#pro" }]] });
+  const mt = m.text.match(/^\/start(?:@\w+)?\s+L([A-Za-z0-9_-]{16,40})$/);
+  if (mt) {
+    const r = await env.DB.prepare("update tg_logins set tg = ? where token = ? and exp > ? and tg = ''").bind(String(m.from.id), mt[1], Date.now()).run();
+    const done = r && r.meta && r.meta.changes > 0;
+    await tgApi(env, "sendMessage", done
+      ? { chat_id: m.chat.id, text: "✅ Готово! Поверніться на сайт «Зграї» — вхід уже виконано.\nМи не отримуємо ні номера телефону, ні імені.", reply_markup: btn("Повернутися до Зграї") }
+      : { chat_id: m.chat.id, text: "Посилання для входу застаріло. Натисніть «Увійти через Telegram» на сайті ще раз.", reply_markup: btn("Відкрити Зграю") });
+    return ok();
+  }
+  if (/^\/start\b/.test(m.text)) await tgApi(env, "sendMessage", { chat_id: m.chat.id, text: "Привіт! Це бот «Зграї». Щоб увійти дорослим, натисніть «Увійти через Telegram» на сторінці Pro.", reply_markup: btn("Відкрити Зграю") });
+  return ok();
 }
 
 async function requireAdult(req, env, json) {
@@ -299,13 +409,17 @@ async function adminCodes(req, env, json, isOwner) {
 /** Обробник усіх /api/auth/*, /api/pro/*, /api/family*, /api/admin/codes. Повертає null, якщо маршрут не наш. */
 export async function authRoute(req, env, url, json, isOwner) {
   const p = url.pathname, M = req.method;
+  if (p === hookPath && req.method === "POST") { if (!env.AUTH_SECRET) return new Response("forbidden", { status: 403 }); await ensure(env); return tgHook(req, env); }
   if (!(p.startsWith("/api/auth/") || p.startsWith("/api/pro/") || p === "/api/family" || p.startsWith("/api/family/") || p === "/api/admin/codes")) return null;
   if (p === "/api/auth/config" && M === "GET")
     return json(req, { google: env.GOOGLE_CLIENT_ID || null, tg: env.TG_BOT_TOKEN ? env.TG_BOT_NAME || "zgraya_org_bot" : null, trialDays: trialDays(env), ready: !!env.AUTH_SECRET }, 200, { "cache-control": "public, max-age=300" });
   if (!env.AUTH_SECRET) return json(req, { error: "auth not configured" }, 503);
   await ensure(env);
+  if (p === "/api/auth/google/redirect" && M === "POST") return googleRedirect(req, env);
   if (p === "/api/auth/google" && M === "POST") return login(req, env, json, "google");
   if (p === "/api/auth/telegram" && M === "POST") return login(req, env, json, "telegram");
+  if (p === "/api/auth/tg/start" && M === "POST") return tgStart(req, env, json);
+  if (p === "/api/auth/tg/poll" && M === "POST") return tgPoll(req, env, json);
   if (p === "/api/auth/me" && M === "POST") {
     /* прострочений до 90 днів квиток теж можна оновити: відкликання — це видалення рядка devices */
     const t = await readTicket(req, env, 90 * DAY);

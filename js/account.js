@@ -91,13 +91,20 @@
       <div class="zc-signin" aria-disabled="true">
         ${tgApp && cfg.tg ? `<button class="btn" data-a="tgapp">${E(T("Увійти через Telegram"))}</button>` : ""}
         ${!tgApp && cfg.google ? `<div class="zc-g" data-a="g"></div>` : ""}
-        ${!tgApp && cfg.tg ? `<div class="zc-tg" data-a="tg"></div>` : ""}
+        ${!tgApp && cfg.tg ? `<a class="btn zc-tgbot" data-a="tgbot" href="#" target="_blank" rel="noopener">${E(T("Увійти через Telegram"))}</a>
+          <p class="mute small zc-tghint" hidden>${E(T("Відкрився бот @{0}: натисніть «Start» і поверніться сюди. Номер телефону не потрібен.", cfg.tg))}</p>
+          <div class="zc-tg" data-a="tg" hidden></div>` : ""}
       </div>
       <p class="mute small">${E(T("Ми не зберігаємо ні пошти, ні імені, ні номера телефону. Умови:"))} <a href="#legal">${E(T("політика конфіденційності"))}</a></p>`;
     let role = "parent";
-    box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+    /* телефон: вхід Google у тій самій вкладці (ux_mode redirect), бо вікно-вкладка popup на Android повертає не на ту вкладку (20.12).
+       Роль, 18+ і nonce чекають у sessionStorage, nonce потрапляє в ID-токен і перевіряється сервером. */
+    const redirect = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
+    const nonce = redirect ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("") : "";
+    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now() })); } catch (e) {} };
+    box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); savePend(); }));
     const adult = box.querySelector('[data-a="adult"]'), area = box.querySelector(".zc-signin");
-    const sync = () => area.setAttribute("aria-disabled", adult.checked ? "false" : "true");
+    const sync = () => { area.setAttribute("aria-disabled", adult.checked ? "false" : "true"); savePend(); };
     adult.onchange = sync; sync();
     const finish = async (prov, data) => {
       if (!adult.checked) { ZG.toast(T("Вхід лише для дорослих: позначте, що вам виповнилося 18."), true); return; }
@@ -111,15 +118,47 @@
     if (g) {
       try {
         if (!(window.google && google.accounts && google.accounts.id)) await loadScript("https://accounts.google.com/gsi/client");
-        google.accounts.id.initialize({ client_id: cfg.google, callback: (resp) => finish("google", { cred: resp.credential }), ux_mode: "popup", context: "signin", auto_select: false, itp_support: true });
+        google.accounts.id.initialize(redirect
+          ? { client_id: cfg.google, ux_mode: "redirect", login_uri: ZG.API + "/api/auth/google/redirect", nonce, context: "signin", auto_select: false }
+          : { client_id: cfg.google, callback: (resp) => finish("google", { cred: resp.credential }), ux_mode: "popup", context: "signin", auto_select: false, itp_support: true });
         google.accounts.id.renderButton(g, { theme: "outline", size: "large", text: "continue_with", shape: "pill", locale: ZG.lang || "uk" });
       } catch (e) { g.innerHTML = `<p class="mute small">${E(T("Кнопка Google не завантажилася."))}</p>`; }
     }
-    const tg = box.querySelector('[data-a="tg"]');
-    if (tg) {
+    /* Telegram через бота (20.12, рішення власника): посилання t.me/<бот>?start=L<токен>, людина тисне «Start», сайт чекає підтвердження.
+       Віджет Telegram (з номером телефону) лишається запасним, лише якщо бот недоступний. */
+    const tg = box.querySelector('[data-a="tg"]'), tb = box.querySelector('[data-a="tgbot"]'), hint = box.querySelector(".zc-tghint");
+    const widget = () => {
+      if (!tg || tg.dataset.on) return; tg.dataset.on = "1"; tg.hidden = false; if (tb) tb.hidden = true;
       window.__zgTgAuth = (user) => finish("telegram", { widget: user });
       loadScript("https://telegram.org/js/telegram-widget.js?22", { "data-telegram-login": cfg.tg, "data-size": "large", "data-radius": "20", "data-onauth": "__zgTgAuth(user)", "data-request-access": "", __into: tg })
         .catch(() => { tg.innerHTML = `<p class="mute small">${E(T("Кнопка Telegram не завантажилася."))}</p>`; });
+    };
+    if (tb) {
+      let tok = null, busy = false, timer = 0, until = 0;
+      const fresh = async () => {
+        if (busy) return; busy = true;
+        const r = await ZG.pro.api("/api/auth/tg/start", { did: ZG.pro.did(), adult: true });
+        busy = false;
+        if (r && r.ok && r.link) { tok = r.token; tb.href = r.link; }
+        else if (r && r.status === 503) widget();
+      };
+      const stop = () => { clearInterval(timer); timer = 0; document.removeEventListener("visibilitychange", poll); };
+      const poll = async () => {
+        if (!tok || !document.getElementById(id)) return stop();
+        if (Date.now() > until) { stop(); return; }
+        const r = await ZG.pro.api("/api/auth/tg/poll", { token: tok, did: ZG.pro.did(), adult: true, role });
+        if (r && r.ok && r.ticket) { stop(); tok = null; ZG.haptic("success"); ZG.toast(T("Ви увійшли")); changed(); }
+        else if (r && r.status === 410) { stop(); tok = null; tb.href = "#"; if (adult.checked) fresh(); }
+      };
+      tb.onclick = (e) => {
+        if (!adult.checked) { e.preventDefault(); ZG.toast(T("Вхід лише для дорослих: позначте, що вам виповнилося 18."), true); return; }
+        if (!tok) { e.preventDefault(); ZG.toast(T("Зачекайте секунду і натисніть ще раз")); fresh(); return; }
+        if (hint) hint.hidden = false;
+        until = Date.now() + 10 * 60000;
+        if (!timer) { timer = setInterval(poll, 2500); document.addEventListener("visibilitychange", poll); }
+      };
+      adult.addEventListener("change", () => { if (adult.checked && !tok) fresh(); });
+      if (adult.checked) fresh();
     }
   }
 
