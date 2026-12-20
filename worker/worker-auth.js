@@ -79,8 +79,14 @@ export async function readTicket(req, env, grace = 0) {
 }
 /** Для інших маршрутів (наприклад, ліміти AI): чи діє Pro за підписаним квитком. */
 export async function ticketPro(req, env) {
+  return !!(await ticketPool(req, env));
+}
+/** Спільний ліміт AI для Pro (рішення власника 20.12): чий пул рахувати — родини (акаунт дорослого
+    і всі під'єднані пристрої дітей) або, якщо Pro лише на пристрої (старий код без входу), цього пристрою. null — Pro немає. */
+export async function ticketPool(req, env) {
   const p = await readTicket(req, env);
-  return !!(p && Math.max(p.pu || 0, p.te || 0) > Date.now());
+  if (!p || !(Math.max(p.pu || 0, p.te || 0) > Date.now())) return null;
+  return p.a ? "a:" + p.a : p.d ? "d:" + p.d : null;
 }
 const trialDays = (env) => Number(env.TRIAL_DAYS) || 14;
 const trialEnd = (env, a) => (a && a.trial_start ? a.trial_start + trialDays(env) * DAY : 0);
