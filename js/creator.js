@@ -512,7 +512,7 @@
     if (locked) return;
     const clearMiss = (k) => { if (ui.profMiss && ui.profMiss.indexOf(k) >= 0) { const i = ui.profMiss.indexOf(k); ui.profMiss.splice(i, 1); ui.profMissL.splice(i, 1); const row = k === "cc" ? ZG.$("#h-prof .pf-cc") : null; if (row) row.classList.remove("pf-miss"); const e = ZG.$("#h-prof .pf-err"); if (e) { if (ui.profMiss.length) e.textContent = ZG.t("Обери: {0}", ui.profMissL.join(", ")); else e.remove(); } } };
     ZG.$$("[data-pf] button").forEach((b) => (b.onclick = () => {
-      const kind = b.parentNode.dataset.pf, v = b.dataset.v;
+      const kind = b.parentNode.dataset.pf, v = b.dataset.v, gate0 = !!(ZG.needSignIn && ZG.needSignIn());
       if (kind === "lang") {
         if (v === "custom") { ui.custom = true; ZG.$$("[data-pf=lang] button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderLangPanel($("#h-langc")); return; }
         ui.custom = false; ZG.setLang(v); rerenderFoot(); renderHome(); return;
@@ -531,6 +531,8 @@
         renderExtra();
       }
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      /* роль чи вік перемкнули між дорослим і дитиною: головна інша (вхід для дорослих, 20.12) */
+      if ((kind === "age" || kind === "role") && gate0 !== !!(ZG.needSignIn && ZG.needSignIn())) return renderHome();
       if (kind === "age" || kind === "role") renderProfile();
     }));
     if (ui.custom) renderLangPanel($("#h-langc"));

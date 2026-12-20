@@ -642,7 +642,7 @@
     try { history.replaceState(null, "", ROOT + location.search + "#transfer"); } catch (e) {}
     return renderTransfer();
   }
-  window.addEventListener("hashchange", () => { if (/^#sync=/.test(location.hash) && !(ZG.consent && ZG.consent.ok && !ZG.consent.ok())) openPair(); });
+  window.addEventListener("hashchange", () => { if (/^#sync=/.test(location.hash) && !(ZG.consent && ZG.consent.ok && !ZG.consent.ok())) { if (ZG.needSignIn && ZG.needSignIn() && ZG.routes.signin) return ZG.go("signin", { to: "home" }); openPair(); } });
   function goHome() { if (location.hash) { try { history.replaceState(null, "", ROOT + location.search); } catch (e) {} } ZG.go("home"); }
 
   /* ================= «Розробник додатку» ================= */

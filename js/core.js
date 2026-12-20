@@ -1377,9 +1377,11 @@
       /* повернення з входу Google на телефоні (ux_mode redirect, 20.12): сервер віддав одноразовий код, міняємо його на квиток */
       const gc = P.get("gc"), err = P.get("gce");
       let pend = null; try { pend = JSON.parse(sessionStorage.getItem("zg:gpend") || "null"); sessionStorage.removeItem("zg:gpend"); } catch (e) {}
-      try { history.replaceState(null, "", ZG.base + "#pro"); } catch (e) {}
+      /* куди йшов дорослий до входу (сторінка входу лишає хеш розділу) */
+      const back = pend && /^#(create|teacher|contests|app|openlink|transfer)$/.test(pend.h || "") ? pend.h : "#pro";
+      try { history.replaceState(null, "", ZG.base + back); } catch (e) {}
       try { sessionStorage.setItem("zg:acct-focus", "1"); } catch (e) {}
-      const done = (r) => { if (r && r.ok) { ZG.haptic && ZG.haptic("success"); setTimeout(() => ZG.toast(ZG.t("Ви увійшли")), 400); } else setTimeout(() => ZG.toast(ZG.pro.errText(r || { error: "denied" }), true), 400); };
+      const done = (r) => { if (r && r.ok) { ZG.haptic && ZG.haptic("success"); setTimeout(() => ZG.toast(ZG.t("Ви увійшли")), 400); if (back !== "#pro") { const n = back.slice(1); ZG.go(n === "app" || n === "transfer" ? "home" : n); } } else setTimeout(() => ZG.toast(ZG.pro.errText(r || { error: "denied" }), true), 400); };
       if (err || !gc) done({ error: "denied" });
       else if (!pend || !pend.a || !pend.n) done({ error: "adult" });
       else ZG.pro.signIn("google", { gc, nonce: pend.n }, pend.r || "parent").then(done);
@@ -1403,6 +1405,7 @@
       return goGame();
     }
     if (P.get("card")) return ZG.go("card");
+    if ((P.get("rep") || P.get("ack")) && ZG.teacherImport && ZG.needSignIn() && ZG.routes.signin) return ZG.go("signin", { to: "reload" }); /* звіт учня — лише після входу */
     if ((P.get("rep") || P.get("ack")) && ZG.teacherImport) {
       const fx = (k) => String(P.get(k) || "").replace(/ /g, "+"); /* «+» у посиланні браузер читає як пробіл */
       const res = ZG.teacherImport((P.get("rep") ? "ZG1:" + fx("rep") : "") + "\n" + (P.get("ack") ? "ZGP1:" + fx("ack") : ""));

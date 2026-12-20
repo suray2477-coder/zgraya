@@ -103,7 +103,7 @@
        Роль, 18+ і nonce чекають у sessionStorage, nonce потрапляє в ID-токен і перевіряється сервером. */
     const redirect = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
     const nonce = redirect ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("") : "";
-    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now() })); } catch (e) {} };
+    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now(), h: location.hash })); } catch (e) {} };
     box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); savePend(); }));
     const adult = box.querySelector('[data-a="adult"]'), area = box.querySelector(".zc-signin");
     const sync = () => { area.setAttribute("aria-disabled", adult.checked ? "false" : "true"); savePend(); };
@@ -188,7 +188,7 @@
     const id = "zc-gacct";
     ZG.$("#app").innerHTML = `<div class="zc-gatepage" data-route="signin">${gateHTML(id)}<p><button type="button" class="btn ghost" data-a="home">← ${E(T("На головну"))}</button></p></div>`;
     ZG.$('#app [data-a="home"]').onclick = () => { if (ZG.creator && ZG.creator.nav) ZG.creator.nav("home"); else { location.href = ZG.base; } };
-    const after = () => { if (ZG.needSignIn()) return render(id, after); ZG.go((o && o.to) || "home", o && o.arg); };
+    const after = () => { if (ZG.needSignIn()) return render(id, after); if (o && o.to === "reload") return location.reload(); ZG.go((o && o.to) || "home", o && o.arg); };
     render(id, after);
   });
 
