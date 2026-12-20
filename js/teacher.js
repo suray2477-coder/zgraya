@@ -1,4 +1,4 @@
-/* Зграя 2 — кабінет вчителя (маршрут "teacher"): звіти учнів (ZG1:) і підтвердження батьків (ZGP1:). Усе лише на цьому пристрої. */
+/* Зграя 2 — кабінет репетитора (маршрут "teacher"): групи учнів, спільне ДЗ, звіти учнів (ZG1:) і підтвердження батьків (ZGP1:). Усе лише на цьому пристрої. */
 (function () {
   "use strict";
   const ZG = window.ZG;
@@ -143,36 +143,8 @@
     return "";
   }
 
-  function summary(rows) {
-    const st = rows.filter((r) => r.last);
-    const n = st.length;
-    const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
-    const mas = avg(st.map((r) => r.mastery).filter((x) => x >= 0));
-    const rat = avg(st.map((r) => r.rating));
-    const accs = st.map((r) => r.acc).filter((x) => x != null);
-    const acc = avg(accs);
-    const par = n ? st.filter((r) => r.acks.length).length / n : null;
-    const runs = st.reduce((a, r) => a + (r.last.runaways || 0), 0);
-    const se = avg(st.map((r) => r.se));
-    return { n, mas, rat, acc, accN: accs.length, par, runs, se, help: rows.filter((r) => r.react === "help").length };
-  }
-
-  function meetingText(s, gameT) {
-    const pct = (x) => (x == null ? "—" : Math.round(x * 100) + "%");
-    return [
-      ZG.t("Звіт про тренування («Зграя»)") + (gameT ? ": " + gameT : ""),
-      ZG.t("Дата: {0}", new Date().toLocaleDateString(ZG.creator && ZG.creator.locale ? ZG.creator.locale() : undefined)),
-      ZG.t("Учнів, які надіслали звіт: {0}", s.n),
-      ZG.t("Середня майстерність колоди: {0}", pct(s.mas)),
-      ZG.t("Середній рейтинг знань: {0}", s.rat == null ? "—" : Math.round(s.rat)),
-      ZG.t("Середня залученість учнів: {0} зі 100", s.se == null ? "—" : Math.round(s.se)),
-      s.accN ? ZG.t("Точність прогнозу оцінки (симулятор): {0} (за {1} роботами)", pct(1 - s.acc), s.accN) : ZG.t("Точність прогнозу оцінки: ще немає даних"),
-      ZG.t("Сімей, які підтримали тренування: {0}", pct(s.par)),
-      ZG.t("Карток із повторними помилками на клас: {0}", s.runs),
-      "",
-      ZG.t("Дані узагальнені, без імен. Результати зберігаються на пристроях учнів; звіти надіслали самі учні."),
-    ].join("\n");
-  }
+  /* 20.12.2026 (рішення власника): кабінет репетитора, а не класу. Узагальнена статистика класу й звіт
+     «для батьківських зборів / школи» прибрано: ми не замінюємо школу, а допомагаємо з окремими учнями. */
 
   const csvCell = (v) => { const s = String(v == null ? "" : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   function toCSV(rows) {
@@ -190,65 +162,137 @@
     return lines.join("\r\n");
   }
 
-  let sortKey = "ts", sortDir = -1, filter = null;
+  /* ---------- групи учнів і спільне ДЗ ----------
+     zg2:teacher:groups = { v:1, list:[{ id, name, nicks:[нік], hw:[{ id: id гри з «Моїх ігор», t, due:"РРРР-ММ-ДД"|"", ts }], ts }] }
+     Учень — це нік, з яким він надсилає звіти. Один учень може бути в кількох групах. */
+  const GKEY = "zg2:teacher:groups";
+  const cleanG = (x) => {
+    if (!x || typeof x !== "object" || !x.id) return null;
+    const nicks = [...new Set((Array.isArray(x.nicks) ? x.nicks : []).map((n) => ZG.cleanNick(n)).filter(Boolean))].slice(0, 60);
+    const hw = (Array.isArray(x.hw) ? x.hw : []).filter((h) => h && h.id).map((h) => ({ id: short(h.id, 20), t: short(h.t, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(h.due || "") ? h.due : "", ts: num(h.ts, 0) })).slice(0, 40);
+    return { id: short(x.id, 20), name: short(x.name, 40) || ZG.t("Група"), nicks, hw, ts: num(x.ts, 0) };
+  };
+  const loadG = () => { const d = ZG.store.get(GKEY, null) || {}; return { v: 1, list: (Array.isArray(d.list) ? d.list : []).map(cleanG).filter(Boolean) }; };
+  const saveG = (d) => ZG.store.set(GKEY, d);
+  /** Зведення груп з іншого пристрою (перенесення). → скільки нового додано. */
+  function mergeGroups(inc) {
+    const cur = loadG(); let n = 0;
+    (inc && Array.isArray(inc.list) ? inc.list : []).map(cleanG).filter(Boolean).forEach((g) => {
+      const mine = cur.list.find((x) => x.id === g.id);
+      if (!mine) { cur.list.push(g); n++; return; }
+      g.nicks.forEach((k) => { if (!mine.nicks.some((m) => nk(m) === nk(k))) { mine.nicks.push(k); n++; } });
+      g.hw.forEach((h) => { if (!mine.hw.some((m) => m.id === h.id)) { mine.hw.push(h); n++; } });
+    });
+    if (n) saveG(cur);
+    return n;
+  }
+  const newId = () => Math.random().toString(36).slice(2, 10);
+  /** Ігри з «Моїх ігор» цього пристрою: те, що можна призначити як ДЗ. */
+  function myGames() {
+    return ZG.library.list().map((x) => { const g = ZG.dec(x.raw); return g && Array.isArray(g.p) ? { id: x.id, raw: x.raw, pg: x.pg, pk: x.pk, t: g.t || x.t || "", pv: !!g.pv } : null; }).filter(Boolean);
+  }
+  const fmtDue = (d) => { if (!d) return ""; const [y, m, dd] = d.split("-").map(Number); return fmtDate(new Date(y, m - 1, dd).getTime()); };
+  /** Хто з групи вже надіслав звіт з цієї гри (після того, як її призначили — або взагалі, якщо раніше). */
+  function hwStatus(g, h, reps) {
+    const done = new Set(reps.filter((x) => x.gid === h.id).map((x) => nk(x.n)));
+    return g.nicks.map((n) => ({ n, ok: done.has(nk(n)) }));
+  }
+  /** Текст ДЗ для групи: назви, строки й посилання (для приватних колод — шифр і код). */
+  async function hwMessage(g) {
+    const games = myGames(), lines = [ZG.t("Домашнє завдання для групи «{0}»:", g.name)], codes = new Set();
+    for (let i = 0; i < g.hw.length; i++) {
+      const h = g.hw[i], x = games.find((y) => y.id === h.id);
+      let link = "";
+      if (x) { const l = ZG.libLink(x); try { link = await Promise.race([ZG.short(l), new Promise((r) => setTimeout(() => r(l), 2500))]); } catch (e) { link = l; } if (x.pg && x.pk) codes.add(x.pk); }
+      lines.push((i + 1) + ". " + (h.t || (x && x.t) || "?") + (h.due ? " — " + ZG.t("до {0}", fmtDue(h.due)) : "") + (link ? "\n" + link : ""));
+    }
+    if (codes.size) lines.push(ZG.t("Код для входу: {0}", [...codes].join(", ")));
+    lines.push(ZG.t("Потренуйся 2–3 рази, краще в різні дні, потім натисни в меню гри «Звіт вчителю» і надішли мені повідомлення."));
+    return lines.join("\n");
+  }
+
+  function groupHtml(g, reps, games, knownNicks) {
+    const opts = games.filter((x) => !g.hw.some((h) => h.id === x.id));
+    return `<details class="panel tc-group" data-g="${E(g.id)}"${openG[g.id] ? " open" : ""}>
+      <summary><b>${E(g.name)}</b><small class="mute">${E(ZG.t("учнів: {0}", g.nicks.length))} · ${E(ZG.t("завдань: {0}", g.hw.length))}</small></summary>
+      <h4>${E(ZG.t("Учні"))}</h4>
+      <div class="tc-chips">${g.nicks.length ? g.nicks.map((n) => `<span class="tc-chip">${E(n)}<button type="button" data-rmn="${E(n)}" aria-label="${E(ZG.t("Прибрати {0}", n))}">×</button></span>`).join("") : `<span class="mute small">${E(ZG.t("Поки нікого. Додайте нік, з яким учень надсилає звіти."))}</span>`}</div>
+      <div class="tc-addrow"><input data-nick maxlength="20" list="tc-nicks" autocomplete="off" autocapitalize="none" placeholder="${E(ZG.t("Нік учня"))}"><button type="button" class="btn ghost sm" data-addn>${E(ZG.t("Додати"))}</button></div>
+      <h4>${E(ZG.t("Домашнє завдання"))}</h4>
+      ${g.hw.length ? `<ul class="tc-hw">${g.hw.map((h) => {
+        const stt = hwStatus(g, h, reps), ok = stt.filter((x) => x.ok).length, gm = games.find((x) => x.id === h.id);
+        return `<li><div class="tc-hwh"><b>${gm && gm.pv ? "🔒 " : ""}${E(h.t || (gm && gm.t) || "?")}</b>${h.due ? `<small class="mute">${E(ZG.t("до {0}", fmtDue(h.due)))}</small>` : ""}
+          <button type="button" class="linkbtn" data-rmh="${E(h.id)}">${E(ZG.t("Прибрати"))}</button></div>
+          ${stt.length ? `<p class="small">${E(ZG.t("Потренувалися: {0} з {1}", ok, stt.length))}</p><div class="tc-chips">${stt.map((x) => `<span class="tc-chip ${x.ok ? "ok" : "wait"}">${x.ok ? "✓ " : ""}${E(x.n)}</span>`).join("")}</div>` : ""}</li>`;
+      }).join("")}</ul>` : `<p class="mute small">${E(ZG.t("Ще не призначено. Оберіть гру з «Моїх ігор»."))}</p>`}
+      ${opts.length ? `<div class="tc-addrow"><select data-hwg aria-label="${E(ZG.t("Гра"))}">${opts.map((x) => `<option value="${E(x.id)}">${x.pv ? "🔒 " : ""}${E(x.t)}</option>`).join("")}</select>
+        <input type="date" data-hwd aria-label="${E(ZG.t("Строк"))}"><button type="button" class="btn ghost sm" data-addh>${E(ZG.t("Призначити"))}</button></div>`
+        : `<p class="mute small">${E(games.length ? ZG.t("Усі ваші ігри вже в цій групі.") : ZG.t("У «Моїх іграх» поки немає ігор. Створіть першу колоду."))}</p>`}
+      <div class="row">${g.hw.length ? `<button type="button" class="btn sm" data-send>✉️ ${E(ZG.t("Надіслати ДЗ групі"))}</button>` : ""}
+        <button type="button" class="btn ghost sm" data-ren>${E(ZG.t("Перейменувати"))}</button><button type="button" class="btn ghost sm" data-delg>${E(ZG.t("Видалити групу"))}</button></div>
+      <div data-gconf></div>
+    </details>`;
+  }
+  const openG = {};
+
+  let sortKey = "ts", sortDir = -1, filter = null, gfilter = "";
 
   ZG.route("teacher", () => {
     ZG.setTheme(ZG.myTheme());
     if (ZG.creator && ZG.creator.proChip) ZG.creator.proChip();
-    const d = load();
-    const games = {};
-    d.r.concat(d.a).forEach((x) => { if (!games[x.gid]) games[x.gid] = { t: x.t, n: 0 }; games[x.gid].n++; });
-    const gids = Object.keys(games);
+    const d = load(), G = loadG(), games = myGames();
+    const gamesR = {};
+    d.r.concat(d.a).forEach((x) => { if (!gamesR[x.gid]) gamesR[x.gid] = { t: x.t, n: 0 }; gamesR[x.gid].n++; });
+    const gids = Object.keys(gamesR);
     if (filter === null) filter = gids.length === 1 ? gids[0] : "";
-    if (filter && !games[filter]) filter = "";
-    const T = ZG.PLANS.teacher;
-    const cc = (d.r[0] && d.r[0].cc) || (ZG.lang === "uk" ? "UA" : "XX");
+    if (filter && !gamesR[filter]) filter = "";
+    if (gfilter && !G.list.some((g) => g.id === gfilter)) gfilter = "";
+    const knownNicks = [...new Set(d.r.map((x) => x.n))].sort();
 
     $("#app").innerHTML = `<div class="zg-teacher" data-route="teacher">
-      <div class="cr-top"><button class="btn ghost sm" id="tc-home">← ${E(ZG.t("Головна"))}</button><button class="btn ghost sm" id="tc-new">${E(ZG.t("Нова гра для класу"))}</button></div>
-      <h2>${E(ZG.t("Кабінет класу"))}</h2>
-      <p class="tc-lead">${E(ZG.t("Учні після тренування натискають «Звіт вчителю» й надсилають вам посилання. Відкрийте його — звіт сам додасться сюди."))}<br>
-      <span class="mute">${E(ZG.t("Або вставте сюди повідомлення учнів і батьків (можна кілька одразу) — звіти знайдуться самі."))}</span></p>
+      <div class="cr-top"><button class="btn ghost sm" id="tc-home">← ${E(ZG.t("Головна"))}</button><button class="btn ghost sm" id="tc-new">${E(ZG.t("Нова колода"))}</button></div>
+      <h2>${E(ZG.t("Кабінет репетитора"))}</h2>
+      <p class="tc-lead">${E(ZG.t("Колоди під ваш підручник чи НМТ, групи учнів зі спільним ДЗ і звіт про кожного — без ручної перевірки."))}<br>
+      <span class="mute">${E(ZG.t("Учні після тренування натискають «Звіт вчителю» й надсилають вам посилання. Відкрийте його — звіт сам додасться сюди."))}</span></p>
+
+      <section class="panel" id="tc-groups">
+        <h3>${E(ZG.t("Групи"))}</h3>
+        <p class="mute small">${E(ZG.t("Об'єднайте учнів у групу й призначайте їм спільне ДЗ. Тут же видно, хто вже потренувався."))}</p>
+        <datalist id="tc-nicks">${knownNicks.map((n) => `<option value="${E(n)}">`).join("")}</datalist>
+        <div class="tc-groups">${G.list.map((g) => groupHtml(g, d.r, games, knownNicks)).join("")}</div>
+        <div class="tc-addrow"><input id="tc-gname" maxlength="40" autocomplete="off" placeholder="${E(ZG.t("Напр.: НМТ-математика, вівторок"))}"><button type="button" class="btn sm" id="tc-gadd">＋ ${E(ZG.t("Нова група"))}</button></div>
+      </section>
 
       <section class="panel">
         <label class="f" for="tc-in">${E(ZG.t("Вставте повідомлення учнів і батьків"))}</label>
-        <textarea id="tc-in" rows="5" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${E(ZG.t("Вставте повідомлення зі звітом"))}"></textarea>
+        <textarea id="tc-in" rows="4" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${E(ZG.t("Вставте повідомлення зі звітом"))}"></textarea>
         <div class="row"><button class="btn" id="tc-add">${E(ZG.t("Додати звіти"))}</button><span class="mute small" id="tc-cnt">${E(ZG.t("Збережено: звітів {0}, реакцій батьків {1}", d.r.length, d.a.length))}</span></div>
       </section>
 
       ${d.r.length || d.a.length ? `
-      <section class="panel">
-        ${gids.length > 1 ? `<label class="f" for="tc-f">${E(ZG.t("Гра"))}</label><select id="tc-f"><option value="">${E(ZG.t("Усі ігри"))}</option>${gids.map((g) => `<option value="${E(g)}"${g === filter ? " selected" : ""}>${E(games[g].t || g)} (${games[g].n})</option>`).join("")}</select>` : `<p class="mute small">${E(ZG.t("Гра"))}: <b>${E(games[gids[0]].t || gids[0])}</b></p>`}
-        <div class="tc-sum" id="tc-sum"></div>
-      </section>
       <section class="panel tc-tablep">
+        <h3>${E(ZG.t("Учні"))}</h3>
+        <div class="grid2">
+          ${G.list.length ? `<div><label class="f" for="tc-gf">${E(ZG.t("Група"))}</label><select id="tc-gf"><option value="">${E(ZG.t("Усі учні"))}</option>${G.list.map((g) => `<option value="${E(g.id)}"${g.id === gfilter ? " selected" : ""}>${E(g.name)}</option>`).join("")}</select></div>` : ""}
+          ${gids.length > 1 ? `<div><label class="f" for="tc-f">${E(ZG.t("Гра"))}</label><select id="tc-f"><option value="">${E(ZG.t("Усі ігри"))}</option>${gids.map((g) => `<option value="${E(g)}"${g === filter ? " selected" : ""}>${E(gamesR[g].t || g)} (${gamesR[g].n})</option>`).join("")}</select></div>` : `<p class="mute small">${E(ZG.t("Гра"))}: <b>${E(gamesR[gids[0]].t || gids[0])}</b></p>`}
+        </div>
         <p class="tc-private">${E(ZG.t("Це бачите лише ви. Не публікуйте список — публічне порівняння шкодить мотивації."))}</p>
         <div class="scroll"><table class="tc-table" id="tc-table"></table></div>
         <p class="mute small">${E(ZG.t("Натисніть заголовок стовпця, щоб відсортувати. Залученість учня: свіжість, кількість звітів, майстерність, бейджі. Залученість батьків: кількість і свіжість реакцій."))}</p>
-      </section>
-      <section class="panel">
-        <h3>${E(ZG.t("Звіт для батьківських зборів / школи"))}</h3>
-        <p class="mute small">${E(ZG.t("Узагальнені дані без імен."))}</p>
-        <pre class="cr-msg" id="tc-meet"></pre>
-        <div class="row"><button class="btn sm" id="tc-meetc">${E(ZG.t("Копіювати звіт"))}</button></div>
+        <p class="tc-help" id="tc-help" hidden></p>
       </section>
       <section class="panel">
         <h3>${E(ZG.t("Експорт у таблицю (CSV)"))}</h3>
         <p class="mute small">${E(ZG.t("Роздільник — крапка з комою, відкривається в Excel."))}</p>
-        <div class="row"><button class="btn ghost sm" id="tc-csvc">${E(ZG.t("Копіювати CSV"))}</button><a class="btn ghost sm" id="tc-csvd" download="zgraya-class.csv">${E(ZG.t("Завантажити CSV"))}</a></div>
+        <div class="row"><button class="btn ghost sm" id="tc-csvc">${E(ZG.t("Копіювати CSV"))}</button><a class="btn ghost sm" id="tc-csvd" download="zgraya-students.csv">${E(ZG.t("Завантажити CSV"))}</a></div>
       </section>
       <section class="panel">
-        <button class="btn ghost sm" id="tc-clear">${E(ZG.t("Очистити дані"))}</button><div id="tc-clearc"></div>
-      </section>` : `<section class="panel tc-empty"><p><b>${E(ZG.t("Поки що порожньо."))}</b></p><p class="mute">${E(ZG.t("Створіть гру для класу, надішліть посилання, а отримані звіти вставте вище."))}</p></section>`}
-
-      <a class="panel tc-pro" href="#pro" id="tc-pro"><b>${E(T.name)}</b>
-        <span>${E(ZG.t("Автоматичний збір звітів без копіювання, залученість учнів і батьків, експорт — {0}.", ZG.pro.price(cc === "UA" ? "UA" : "EU", "teacher")))}</span>
-        <span class="mute small">${E(ZG.t("Зараз усе працює вручну й безкоштовно."))}</span></a>
+        <button class="btn ghost sm" id="tc-clear">${E(ZG.t("Очистити звіти"))}</button><div id="tc-clearc"></div>
+      </section>` : `<section class="panel tc-empty"><p><b>${E(ZG.t("Звітів поки немає."))}</b></p><p class="mute">${E(ZG.t("Створіть колоду, призначте її групі й надішліть учням. Звіти, які вони надішлють, з'являться тут."))}</p></section>`}
     </div>`;
 
     $("#tc-home").onclick = () => ZG.creator ? ZG.creator.nav("home") : (location.href = ZG.base);
-    $("#tc-new").onclick = () => { ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: "teacher" })); ZG.creator ? ZG.creator.nav("create") : (location.hash = "#create"); };
-    $("#tc-pro").onclick = (e) => { e.preventDefault(); ZG.creator ? ZG.creator.nav("pro") : (location.hash = "#pro"); };
+    $("#tc-new").onclick = () => { ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: "tutor" })); ZG.creator ? ZG.creator.nav("create") : (location.hash = "#create"); };
     $("#tc-add").onclick = async () => {
       const btn = $("#tc-add"); btn.disabled = true;
       let text = $("#tc-in").value;
@@ -260,43 +304,79 @@
       ZG.go("teacher");
       ZG.toast(ZG.t("Додано: звітів {0}, реакцій {1}", res.nr, res.na) + (res.dup ? " · " + ZG.t("повторів пропущено: {0}", res.dup) : ""));
     };
+
+    /* групи */
+    const redraw = () => { const y = window.scrollY; ZG.go("teacher"); window.scrollTo(0, y); };
+    $("#tc-gadd").onclick = () => {
+      const inp = $("#tc-gname"), name = short(inp.value.trim(), 40);
+      if (!name) { ZG.toast(ZG.t("Напишіть назву групи"), true); inp.focus(); return; }
+      const g = { id: newId(), name, nicks: [], hw: [], ts: ZG.now() };
+      G.list.push(g); saveG(G); openG[g.id] = true; ZG.haptic("success"); redraw();
+    };
+    $("#tc-gname").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#tc-gadd").click(); } };
+    ZG.$$(".tc-group").forEach((box) => {
+      const g = G.list.find((x) => x.id === box.dataset.g); if (!g) return;
+      box.addEventListener("toggle", () => { openG[g.id] = box.open; });
+      const q = (s) => ZG.$(s, box);
+      const addN = () => {
+        const inp = q("[data-nick]"), n = ZG.cleanNick(inp.value);
+        if (!n) { inp.focus(); return; }
+        if (!g.nicks.some((m) => nk(m) === nk(n))) { g.nicks.push(n); saveG(G); }
+        openG[g.id] = true; redraw();
+      };
+      q("[data-addn]").onclick = addN;
+      q("[data-nick]").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addN(); } };
+      ZG.$$("[data-rmn]", box).forEach((b) => (b.onclick = () => { g.nicks = g.nicks.filter((m) => m !== b.dataset.rmn); saveG(G); openG[g.id] = true; redraw(); }));
+      ZG.$$("[data-rmh]", box).forEach((b) => (b.onclick = () => { g.hw = g.hw.filter((h) => h.id !== b.dataset.rmh); saveG(G); openG[g.id] = true; redraw(); }));
+      const ah = q("[data-addh]");
+      if (ah) ah.onclick = () => {
+        const id = q("[data-hwg]").value, x = games.find((y) => y.id === id); if (!x) return;
+        g.hw.push({ id, t: short(x.t, 80), due: q("[data-hwd]").value || "", ts: ZG.now() }); saveG(G); openG[g.id] = true; ZG.haptic("success"); redraw();
+      };
+      const sb = q("[data-send]");
+      if (sb) sb.onclick = async () => { sb.disabled = true; const msg = await hwMessage(g); sb.disabled = false; ZG.share(msg); };
+      q("[data-ren]").onclick = () => {
+        q("[data-gconf]").innerHTML = `<div class="tc-addrow"><input data-newname maxlength="40" value="${E(g.name)}"><button type="button" class="btn sm" data-renok>${E(ZG.t("Зберегти"))}</button></div>`;
+        const inp = q("[data-newname]"); inp.focus();
+        q("[data-renok]").onclick = () => { const n = short(inp.value.trim(), 40); if (n) { g.name = n; saveG(G); } redraw(); };
+      };
+      q("[data-delg]").onclick = () => {
+        q("[data-gconf]").innerHTML = `<div class="tc-confirm" role="alertdialog"><p>${E(ZG.t("Видалити групу «{0}»? Звіти учнів залишаться.", g.name))}</p>
+          <div class="row"><button class="btn alt sm" data-y>${E(ZG.t("Так, видалити"))}</button><button class="btn ghost sm" data-n>${E(ZG.t("Скасувати"))}</button></div></div>`;
+        q("[data-y]").onclick = () => { G.list = G.list.filter((x) => x.id !== g.id); saveG(G); redraw(); };
+        q("[data-n]").onclick = () => { q("[data-gconf]").innerHTML = ""; };
+      };
+    });
+
     if (!d.r.length && !d.a.length) return;
 
     if ($("#tc-f")) $("#tc-f").onchange = () => { filter = $("#tc-f").value; ZG.go("teacher"); };
-    const rows = buildRows(d, filter);
-    const s = summary(rows);
-    const pct = (x) => (x == null ? "—" : Math.round(x * 100) + "%");
-    $("#tc-sum").innerHTML = [
-      [ZG.t("Надіслали звіт"), s.n],
-      [ZG.t("Середня майстерність"), pct(s.mas)],
-      [ZG.t("Середній рейтинг"), s.rat == null ? "—" : Math.round(s.rat)],
-      [ZG.t("Точність прогнозу"), s.accN ? pct(1 - s.acc) : "—"],
-      [ZG.t("Батьки залучені"), pct(s.par)],
-    ].map(([k, v]) => `<div class="kpi"><b>${E(v)}</b><small>${E(k)}</small></div>`).join("") +
-      (s.help ? `<p class="tc-help">${E(ZG.t("Батьки просять допомоги: {0}. Варто поговорити з ними особисто.", s.help))}</p>` : "");
+    if ($("#tc-gf")) $("#tc-gf").onchange = () => { gfilter = $("#tc-gf").value; ZG.go("teacher"); };
+    let rows = buildRows(d, filter);
+    const grp = gfilter ? G.list.find((g) => g.id === gfilter) : null;
+    if (grp) { const set = new Set(grp.nicks.map(nk)); rows = rows.filter((r) => set.has(nk(r.nick))); }
+    const help = rows.filter((r) => r.react === "help").length;
+    if (help) { const h = $("#tc-help"); h.hidden = false; h.textContent = ZG.t("Батьки просять допомоги: {0}. Варто поговорити з ними особисто.", help); }
 
     const drawTable = () => {
       const val = (r, k) => (k === "nick" ? nk(r.nick) : k === "react" ? r.acks.length : k === "acc" ? (r.acc == null ? 99 : r.acc) : r[k]);
       const sorted = rows.slice().sort((a, b) => { const x = val(a, sortKey), y = val(b, sortKey); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
       $("#tc-table").innerHTML = `<thead><tr>${COLS.map(([k]) => `<th><button data-k="${k}" aria-sort="${sortKey === k ? (sortDir > 0 ? "ascending" : "descending") : "none"}">${E(colName(k))}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("")}</tr></thead>
-        <tbody>${sorted.map((r) => `<tr${r.react === "help" ? ' class="needs"' : ""}>${COLS.map(([k]) => `<td class="c-${k}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+        <tbody>${sorted.length ? sorted.map((r) => `<tr${r.react === "help" ? ' class="needs"' : ""}>${COLS.map(([k]) => `<td class="c-${k}">${cell(r, k)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${COLS.length}" class="mute">${E(ZG.t("У цій групі ще немає звітів."))}</td></tr>`}</tbody>`;
       ZG.$$("#tc-table th button").forEach((b) => (b.onclick = () => { const k = b.dataset.k; if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === "nick" || k === "acc" ? 1 : -1; } drawTable(); }));
     };
     drawTable();
 
-    const meet = meetingText(s, filter && games[filter] ? games[filter].t : "");
-    $("#tc-meet").textContent = meet;
-    $("#tc-meetc").onclick = () => ZG.copy(meet);
     const csv = toCSV(rows);
     $("#tc-csvc").onclick = () => ZG.copy(csv);
     $("#tc-csvd").href = "data:text/csv;charset=utf-8," + encodeURIComponent("﻿" + csv);
     $("#tc-clear").onclick = () => {
-      $("#tc-clearc").innerHTML = `<div class="tc-confirm" role="alertdialog"><p>${E(ZG.t("Видалити всі звіти й реакції з цього пристрою? Цю дію не можна скасувати."))}</p>
+      $("#tc-clearc").innerHTML = `<div class="tc-confirm" role="alertdialog"><p>${E(ZG.t("Видалити всі звіти й реакції з цього пристрою? Групи залишаться. Цю дію не можна скасувати."))}</p>
         <div class="row"><button class="btn alt sm" id="tc-y">${E(ZG.t("Так, видалити"))}</button><button class="btn ghost sm" id="tc-n">${E(ZG.t("Скасувати"))}</button></div></div>`;
-      $("#tc-y").onclick = () => { ZG.store.del(KEY); filter = null; ZG.go("teacher"); ZG.toast(ZG.t("Дані кабінету видалено")); };
+      $("#tc-y").onclick = () => { ZG.store.del(KEY); filter = null; ZG.go("teacher"); ZG.toast(ZG.t("Звіти видалено")); };
       $("#tc-n").onclick = () => ($("#tc-clearc").innerHTML = "");
     };
   });
 
-  ZG.teacher = { parse, cleanR, cleanA, buildRows, studentEng, parentEng };
+  ZG.teacher = { parse, cleanR, cleanA, buildRows, studentEng, parentEng, loadGroups: loadG, mergeGroups, hwStatus };
 })();

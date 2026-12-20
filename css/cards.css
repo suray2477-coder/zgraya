@@ -92,3 +92,8 @@ body[data-theme] .zc .btn.ghost,body[data-theme] .zc-parent .btn.ghost,body[data
 .zc-plan .pill{align-self:flex-start}
 .zc-table th:nth-child(2),.zc-table th:nth-child(3){font-size:13px;padding:8px 4px}
 .zc-table td:nth-child(2),.zc-table td:nth-child(3),.zc-table th:nth-child(2),.zc-table th:nth-child(3){width:64px}
+/* 20.12.2026: «Pro відкривають батьки» — нейтральний блок для дитини; запрошення для репетиторів на сторінці тарифів */
+.zc-par{margin-top:10px;padding:12px;border-radius:var(--r);border:1px dashed var(--line);background:var(--panel);text-align:center}
+.zc-par-qr{width:132px;height:132px;image-rendering:pixelated;background:#fff;padding:6px;border-radius:8px;margin:6px auto;display:block}
+.zc-tutor{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);border:1px dashed var(--accent2)}
+.zc-tutor b{font:400 18px var(--display)}

@@ -153,7 +153,9 @@
   function refreshInstall() { $$(".ap-install").forEach((el) => { const w = document.createElement("div"); w.innerHTML = installHTML(); const n = w.firstElementChild; el.replaceWith(n); bindInstall(n.parentNode); }); }
 
   /* ================= перенесення ігор і прогресу ================= */
-  const TKEY = "zg2:teacher:reports";
+  const TKEY = "zg2:teacher:reports", GKEY = "zg2:teacher:groups";
+  /* приватна колода (js/private.js): шифр і код репетитора переносимо разом із грою */
+  const privBits = (x) => { const o = {}; if (typeof x.pg === "string" && ZG.priv && ZG.priv.is(x.pg)) { o.pg = x.pg; if (typeof x.pk === "string") o.pk = x.pk.slice(0, 16); } return o; };
   const stamp = (p) => {
     let m = 0;
     if (!p || typeof p !== "object") return 0;
@@ -175,6 +177,8 @@
       const run = {}; lib.forEach((x) => { const r = ZG.store.get("zg2:run:" + x.id, null); if (r) run[x.id] = r; }); if (Object.keys(run).length) d.run = run;
       const tch = ZG.store.get(TKEY, null);
       if (tch && ((tch.r && tch.r.length) || (tch.a && tch.a.length))) d.tch = { r: tch.r || [], a: tch.a || [] };
+      const grp = ZG.store.get(GKEY, null);
+      if (grp && Array.isArray(grp.list) && grp.list.length) d.grp = grp;
       return d;
     },
     code: (d) => "ZGX1:" + ZG.enc(d),
@@ -198,7 +202,7 @@
     merge(d) {
       const lib = ZG.library.list(), have = new Set(lib.map((x) => x.id));
       const add = d.lib.filter((x) => x && typeof x.id === "string" && /^[0-9a-z]{1,13}$/.test(x.id) && typeof x.raw === "string" && !have.has(x.id) && ZG.dec(x.raw))
-        .map((x) => (x.from === "parent" ? { id: x.id, raw: x.raw, t: String(x.t || "").slice(0, 80), ts: +x.ts || ZG.now(), from: "parent" } : { id: x.id, raw: x.raw, t: String(x.t || "").slice(0, 80), ts: +x.ts || ZG.now() }));
+        .map((x) => Object.assign(x.from === "parent" ? { id: x.id, raw: x.raw, t: String(x.t || "").slice(0, 80), ts: +x.ts || ZG.now(), from: "parent" } : { id: x.id, raw: x.raw, t: String(x.t || "").slice(0, 80), ts: +x.ts || ZG.now() }, privBits(x)));
       ZG.store.set("zg2:lib", lib.concat(add).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 60));
       let np = 0;
       Object.keys(d.prog || {}).forEach((gid) => {
@@ -242,6 +246,7 @@
         (Array.isArray(d.tch.a) ? d.tch.a : []).map(ZG.teacher.cleanA).forEach((x) => { if (x && !sa.has(uid(x))) { sa.add(uid(x)); a.push(x); nr++; } });
         ZG.store.set(TKEY, { r, a });
       }
+      if (d.grp && ZG.teacher && ZG.teacher.mergeGroups) nr += ZG.teacher.mergeGroups(d.grp);
       return { games: add.length, prog: np, rep: nr };
     },
   };
@@ -474,7 +479,7 @@
     if (incoming ? s.newer : s.prog) bits.push(T("прогрес: {0}", incoming ? s.newer : s.prog));
     if (s.prof) bits.push(T("профіль"));
     if (s.app) bits.push(T("додаток «{0}»", s.app.name));
-    if (s.rep) bits.push(T("звіти класу: {0}", s.rep));
+    if (s.rep) bits.push(T("звіти учнів: {0}", s.rep));
     return bits.join(" · ");
   }
   function renderTransfer() {
@@ -654,7 +659,7 @@
   const KID_NAMES = ["Мій Тренажер", "Вовчик", "Супермозок", "Знайко", "Ракета", "Розумник", "Чемпіон", "Зіркограй"];
   const SUBJ = ["Математика", "Історія", "Укр. мова", "Англійська", "Біологія", "Хімія", "Фізика", "Географія"];
   function libGames() {
-    return ZG.library.list().map((x) => { const g = ZG.dec(x.raw); return g && Array.isArray(g.p) ? { id: x.id, raw: x.raw, t: g.t || x.t || "", n: g.p.length + (Array.isArray(g.e) ? g.e.length : 0), g } : null; }).filter(Boolean);
+    return ZG.library.list().map((x) => { const g = ZG.dec(x.raw); return g && Array.isArray(g.p) ? { id: x.id, raw: x.raw, pg: x.pg, pk: x.pk, t: g.t || x.t || "", n: g.p.length + (Array.isArray(g.e) ? g.e.length : 0), g } : null; }).filter(Boolean);
   }
   function phoneHTML(cfg, big) {
     const fake = ["#6f7fb0", "#5aa36f", "#c0863b", "#8f5fc4", "#3d8fbf", "#bd5a6a", "#7a8a99"];
@@ -678,7 +683,7 @@
         <section class="panel"><h3>${E(T("Для кого додаток?"))}</h3><div class="ap-who">
           <button class="ap-whob" data-who="kid"${role === "student" ? ' aria-pressed="true"' : ""}><span>🧒</span><b>${E(T("Для мене"))}</b><small>${E(T("учень"))}</small></button>
           <button class="ap-whob" data-who="parent"${role === "parent" ? ' aria-pressed="true"' : ""}><span>👪</span><b>${E(T("Для моєї дитини"))}</b><small>${E(T("батьки"))}</small></button>
-          <button class="ap-whob" data-who="teacher"${role === "teacher" || role === "tutor" ? ' aria-pressed="true"' : ""}><span>🏫</span><b>${E(T("Для мого класу"))}</b><small>${E(T("вчитель"))}</small></button>
+          <button class="ap-whob" data-who="teacher"${role === "teacher" || role === "tutor" ? ' aria-pressed="true"' : ""}><span>🏫</span><b>${E(T("Для моїх учнів"))}</b><small>${E(T("репетитор"))}</small></button>
         </div></section>
         ${getCfg() ? `<p class="mute small">${E(T("Зараз на цьому пристрої: «{0}». Новий додаток замінить його.", getCfg().name))}</p>` : ""}</div>`;
       bindTop();
@@ -695,10 +700,10 @@
     const dots = `<ol class="ap-dots">${steps.map((s, i) => `<li class="${i < B.step ? "done" : i === B.step ? "cur" : ""}"><i>${i < B.step ? "✓" : i + 1}</i><span>${E(stepLabel(s))}</span></li>`).join("")}</ol>`;
     let body = "", say = "";
     if (k === "name") {
-      say = teacher ? T("Назва класу і предмет") : B.who === "parent" ? T("Як назвемо додаток для дитини?") : T("Як назвемо твій додаток?");
+      say = teacher ? T("Назва групи і предмет") : B.who === "parent" ? T("Як назвемо додаток для дитини?") : T("Як назвемо твій додаток?");
       const chips = teacher ? SUBJ.map((s) => `<button class="ap-chip" data-subj="${E(T(s))}">${E(T(s))}</button>`).join("") : KID_NAMES.map((s) => `<button class="ap-chip" data-name="${E(T(s))}">${E(T(s))}</button>`).join("");
       body = `<h3>${E(say)}</h3>
-        ${little() && !teacher ? `<p class="ap-cur">${cfg.name ? E(cfg.name) : "…"}</p>` : `<input id="ap-name" maxlength="${teacher ? 20 : 12}" autocomplete="off" value="${E(cfg.name)}" placeholder="${E(teacher ? T("Зграя 7-Б · Історія") : T("Назва"))}">`}
+        ${little() && !teacher ? `<p class="ap-cur">${cfg.name ? E(cfg.name) : "…"}</p>` : `<input id="ap-name" maxlength="${teacher ? 20 : 12}" autocomplete="off" value="${E(cfg.name)}" placeholder="${E(teacher ? T("НМТ · Історія") : T("Назва"))}">`}
         <div class="ap-chips">${chips}</div>
         <p class="mute small">${E(teacher ? T("До 20 символів. Без прізвищ учнів.") : T("До 12 символів. Без справжніх імен — так безпечно показувати друзям."))}</p>`;
     } else if (k === "icon") {
@@ -711,7 +716,7 @@
       say = T("Обери стиль оформлення");
       body = `<h3>${E(say)}</h3><div id="ap-themes"></div>`;
     } else if (k === "games") {
-      say = teacher ? T("Які ігри дати класу?") : T("Які ігри покласти в додаток?");
+      say = teacher ? T("Які ігри дати учням?") : T("Які ігри покласти в додаток?");
       const list = libGames();
       if (!cfg.games.length && list.length && !teacher) cfg.games = list.slice(0, 3).map((x) => x.id);
       body = `<h3>${E(say)}</h3>
@@ -752,7 +757,7 @@
     if ($("#ap-prev")) $("#ap-prev").onclick = () => { B.step--; saveDraft(); renderBuilder(); };
     if ($("#ap-next")) $("#ap-next").onclick = () => {
       if (k === "name") {
-        if (!cfg.name.trim()) { ZG.toast(teacher ? T("Напиши назву класу") : T("Дай додатку назву"), true); ZG.haptic("error"); return; }
+        if (!cfg.name.trim()) { ZG.toast(teacher ? T("Напиши назву групи") : T("Дай додатку назву"), true); ZG.haptic("error"); return; }
         if (isBad(cfg.name)) { ZG.toast(T("Обери іншу назву 🙂"), true); ZG.haptic("error"); return; }
       }
       if (k === "games") {
@@ -791,7 +796,7 @@
       ZG.store.del(DRAFT);
       track("app_build_done", { kind: cfg.type });
       ZG.haptic("success");
-      ZG.banner(teacher ? T("Мій клас у грі") : cfg.forKid ? T("Додаток для дитини готовий") : ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"), cfg.name);
+      ZG.banner(teacher ? T("Мої учні в грі") : cfg.forKid ? T("Додаток для дитини готовий") : ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"), cfg.name);
       B = null;
       setTimeout(() => renderDone(cfg), 400);
     }
@@ -803,15 +808,15 @@
       <section class="panel ap-done" style="--a:${bg[0]};--b:${bg[1]}">
         <img class="ap-bigicon" src="${iconURL(cfg, 256)}" alt="">
         <h2>${E(cfg.name)}</h2>
-        <p class="ap-badge">${E(teacher ? "🏫 " + T("Мій клас у грі") : cfg.forKid ? "👪 " + T("Додаток для дитини") : "🏅 " + ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"))}</p>
-        <p class="mute">${E(teacher ? T("Ігри класу, кабінет звітів і режим уроку — без інтернету.") : cfg.forKid ? T("Готово! Тепер перенесіть його на телефон дитини: «Перенести на інший пристрій» → дитина сканує QR-код і встановлює додаток у себе.") : T("Твій додаток зібрано! Тепер постав його на екран."))}</p></section>
+        <p class="ap-badge">${E(teacher ? "🏫 " + T("Мої учні в грі") : cfg.forKid ? "👪 " + T("Додаток для дитини") : "🏅 " + ZG.gt("Я розробник!", "Я розробниця!", "Я розробник(-ця)!"))}</p>
+        <p class="mute">${E(teacher ? T("Ігри для учнів, кабінет репетитора і режим заняття — без інтернету.") : cfg.forKid ? T("Готово! Тепер перенесіть його на телефон дитини: «Перенести на інший пристрій» → дитина сканує QR-код і встановлює додаток у себе.") : T("Твій додаток зібрано! Тепер постав його на екран."))}</p></section>
       <section class="panel"><h3>📲 ${E(T("Встановити"))}</h3>${installHTML()}</section>
       <section class="panel"><h3>🔁 ${E(T("Перенести ігри"))}</h3>
         ${iosCopy ? `<p>${E(T("На iPhone додаток не бачить ігор із Safari. Натисни кнопку, встанови додаток, відкрий його і встав код («Перенести» → «Отримати» → «Вставити»)."))}</p><div class="row"><button class="btn" id="dn-copy">📋 ${E(T("Копіювати мої ігри для додатка"))}</button></div>` : `<p class="mute">${E(T("Новий телефон, планшет чи комп'ютер? Перенеси ігри й прогрес через QR, код або посилання."))}</p>`}
         <div class="row"><button class="btn ghost" id="dn-tx">${E(T("Перенести на інший пристрій"))}</button></div></section>
       <div class="row ap-endrow">
         ${teacher ? "" : `<button class="btn alt" id="dn-par">👪 ${E(T("Показати батькам"))}</button>`}
-        <button class="btn" id="dn-open">${E(teacher ? T("Відкрити кабінет класу") : T("Відкрити мій додаток"))}</button></div></div>`;
+        <button class="btn" id="dn-open">${E(teacher ? T("Відкрити кабінет репетитора") : T("Відкрити мій додаток"))}</button></div></div>`;
     bindInstall($("#app"));
     if ($("#dn-copy")) $("#dn-copy").onclick = () => ZG.copy(X.code(X.collect()));
     $("#dn-tx").onclick = () => nav("transfer");
@@ -847,11 +852,11 @@
   const gameById = (id) => libGames().find((x) => x.id === id);
   function bindGameActions(root, cfg) {
     $$("[data-qr]", root).forEach((b) => (b.onclick = () => lesson(cfg, b.dataset.qr)));
-    $$("[data-lnk]", root).forEach((b) => (b.onclick = async () => { const x = gameById(b.dataset.lnk); if (!x) return; const l = ZG.link({ g: x.raw }); ZG.copy(online() ? await ZG.short(l) : l); }));
+    $$("[data-lnk]", root).forEach((b) => (b.onclick = async () => { const x = gameById(b.dataset.lnk); if (!x) return; const l = ZG.libLink(x); ZG.copy((online() ? await ZG.short(l) : l) + (x.pg && x.pk ? "\n" + T("Код для входу: {0}", x.pk) : "")); }));
     $$("[data-par]", root).forEach((b) => (b.onclick = async () => {
       const x = gameById(b.dataset.par); if (!x) return;
-      const l = ZG.link({ g: x.raw }), link = online() ? await ZG.short(l) : l;
-      const msg = ZG.creator && ZG.creator.parentsMsg ? ZG.creator.parentsMsg(Object.assign({}, x.g, { t: x.t })) : x.t;
+      const l = ZG.libLink(x), link = online() ? await ZG.short(l) : l;
+      const msg = ZG.creator && ZG.creator.parentsMsg ? ZG.creator.parentsMsg(Object.assign({}, x.g, { t: x.t }), x.pg ? x.pk : "") : x.t;
       ZG.copy(msg + "\n" + link);
     }));
   }
@@ -859,7 +864,7 @@
   /* ---------- режим уроку: великий QR на дошку/проєктор ---------- */
   function lesson(cfg, startId) {
     const ids = (cfg && cfg.games.length ? cfg.games : libGames().map((x) => x.id)).filter((id) => gameById(id));
-    if (!ids.length) { ZG.toast(T("Немає ігор для уроку"), true); return; }
+    if (!ids.length) { ZG.toast(T("Немає ігор для заняття"), true); return; }
     let i = Math.max(0, ids.indexOf(startId));
     const ov = document.createElement("div");
     ov.className = "ap-lesson"; ov.setAttribute("role", "dialog");
@@ -868,7 +873,7 @@
     const key = (e) => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") { i = (i + 1) % ids.length; draw(); } if (e.key === "ArrowLeft") { i = (i - 1 + ids.length) % ids.length; draw(); } };
     document.addEventListener("keydown", key);
     const draw = () => {
-      const x = gameById(ids[i]), long = ZG.link({ g: x.raw });
+      const x = gameById(ids[i]), long = ZG.libLink(x);
       const put = (url) => { const q = url.length <= 2900 ? ZG.qr(url, 8) : ""; const im = $(".ap-lqr", ov); if (!im) return; im.innerHTML = q ? `<img src="${q}" alt="QR">` : `<p>${E(T("Гра завелика для QR без інтернету. Скопіюйте посилання або розбийте матеріал."))}</p>`; };
       ov.innerHTML = `<div class="ap-lhead"><span>${E(cfg ? cfg.emo + " " + cfg.name : "")}</span><button class="btn ghost sm" id="ls-x">✕ ${E(T("Закрити"))}</button></div>
         <h1>${E(x.t)}</h1><div class="ap-lqr"></div><p class="ap-lsub">${E(T("Скануй камерою телефона — і грай"))}</p>
@@ -897,7 +902,7 @@
       const has = ZG.store.get(ZG.progress.key(x.id), null);
       let pct = 0, sub = ZG.creator ? ZG.creator.plural(x.n, T("картка"), T("картки"), T("карток")) : "";
       if (has) { const s = ZG.progress.summary(x.g, ZG.progress.load(x.id)); pct = Math.round(s.masteryPct * 100); sub = T("Майстер {0}/{1}", s.master, s.total); }
-      return `<a class="ap-tile" href="${E(ZG.link({ g: x.raw }))}"><b>${ZG.fmt(x.t)}</b><small>${E(sub)}</small><span class="bar"><i style="width:${pct}%"></i></span></a>`;
+      return `<a class="ap-tile" href="${E(ZG.libLink(x))}"><b>${ZG.fmt(x.t)}</b><small>${E(sub)}</small><span class="bar"><i style="width:${pct}%"></i></span></a>`;
     };
     $("#app").innerHTML = `<div class="zg-apphome" data-route="apphome">
       ${cfg ? `<section class="ap-head"><img src="${iconURL(cfg, 160)}" alt=""><div><h1>${E(cfg.name)}</h1><small class="mute">${online() ? "" : "✈️ " + E(T("Без інтернету — усе працює"))}</small></div></section>`
@@ -938,8 +943,8 @@
   function teacherTabs(cur) {
     return `<nav class="ap-ttabs" id="ap-ttabs">
       <button data-tt="teacher" aria-pressed="${cur === "teacher"}">📋 ${E(T("Кабінет"))}</button>
-      <button data-tt="classgames" aria-pressed="${cur === "classgames"}">🎯 ${E(T("Ігри класу"))}</button>
-      <button data-tt="lesson">📺 ${E(T("Урок"))}</button>
+      <button data-tt="classgames" aria-pressed="${cur === "classgames"}">🎯 ${E(T("Ігри учнів"))}</button>
+      <button data-tt="lesson">📺 ${E(T("Заняття"))}</button>
       <button data-tt="new">➕ ${E(T("Нова гра"))}</button>
       <button data-tt="more">⚙️</button></nav>
       <div class="ap-tmore" id="ap-tmore" hidden><button class="btn ghost sm" data-tm="re">🛠️ ${E(T("Перебудувати"))}</button><button class="btn ghost sm" data-tm="tx">📲 ${E(T("Перенести"))}</button><button class="btn ghost sm" data-tm="all">📚 ${E(T("Усі ігри й профіль"))}</button></div>`;
@@ -967,11 +972,11 @@
     applyChrome();
     const all = libGames(), list = cfg ? cfg.games.map((id) => all.find((x) => x.id === id)).filter(Boolean) : [];
     $("#app").innerHTML = `<div class="zg-classgames" data-route="classgames">${teacherTabs("classgames")}
-      <h2>🎯 ${E(T("Ігри класу"))}${cfg ? ` <small class="mute">${E(cfg.name)}</small>` : ""}</h2>
+      <h2>🎯 ${E(T("Ігри учнів"))}${cfg ? ` <small class="mute">${E(cfg.name)}</small>` : ""}</h2>
       ${online() ? "" : `<p class="ap-note">✈️ ${E(T("Без інтернету: QR і посилання повні (довші). Короткі посилання з'являться, коли буде мережа."))}</p>`}
       ${list.length ? list.map((x) => `<section class="panel ap-cg"><div><b>${ZG.fmt(x.t)}</b><small class="mute">${E(ZG.creator ? ZG.creator.plural(x.n, T("картка"), T("картки"), T("карток")) : "")}</small></div>
         <div class="row"><button class="btn sm" data-qr="${E(x.id)}">📺 ${E(T("QR на дошку"))}</button><button class="btn ghost sm" data-lnk="${E(x.id)}">🔗 ${E(T("Копіювати посилання"))}</button><button class="btn ghost sm" data-par="${E(x.id)}">✉️ ${E(T("Текст для батьків"))}</button></div></section>`).join("")
-        : `<section class="panel"><p>${E(T("У класу ще немає ігор."))}</p></section>`}
+        : `<section class="panel"><p>${E(T("Учням ще не додано ігор."))}</p></section>`}
       <button class="btn ghost" id="cg-edit">➕ ${E(T("Додати чи прибрати ігри"))}</button></div>`;
     bindTeacherTabs($("#app"));
     bindGameActions($("#app"), cfg);
@@ -1013,7 +1018,7 @@
     } else {
       const el = document.createElement("a");
       el.className = "panel ap-tbuild"; el.id = "ap-tbuild"; el.href = "#app";
-      el.innerHTML = `<b>🛠️ ${E(T("«Зграя для вчителя» — офлайн-додаток"))}</b><span class="mute small">${E(T("Кабінет класу, ігри з QR для дошки і режим уроку — з іконкою на екрані й без інтернету."))}</span>`;
+      el.innerHTML = `<b>🛠️ ${E(T("«Зграя для репетитора» — офлайн-додаток"))}</b><span class="mute small">${E(T("Кабінет репетитора, ігри з QR і режим заняття — з іконкою на екрані й без інтернету."))}</span>`;
       el.onclick = (e) => { e.preventDefault(); B = { who: "teacher", step: 0, cfg: cfg && cfg.type === "teacher" ? Object.assign({}, cfg) : blank("teacher") }; saveDraft(); nav("app"); };
       const h2 = $("h2", box);
       if (h2) h2.after(el); else box.prepend(el);
@@ -1068,7 +1073,7 @@
   const MENU = [
     ["🏠", "Головна", "home"], ["✨", "Зробити гру", "#h-make"], ["📚", "Мої предмети", "#h-subj"], ["🎮", "Мої ігри", "#h-lib"],
     ["🎓", "Шкільна програма", "shkola"], ["🏆", "Підготовка до конкурсів", "contests"], ["🔁", "Перенести на інший пристрій", "transfer"], ["⭐", "Тарифи", "pro"],
-    ["👩‍🏫", "Кабінет вчителя", "teacher"], ["📄", "Умови і приватність", "legal"]
+    ["👩‍🏫", "Кабінет репетитора", "teacher"], ["📄", "Умови і приватність", "legal"]
   ];
   let menuRelease = null;
   function closeMenu(back) { const m = document.getElementById("zg-menu"); if (m) m.remove(); if (menuRelease) { menuRelease(); menuRelease = null; } document.removeEventListener("keydown", menuKey, true); const l = document.getElementById("zg-menubtn"); if (l) { l.setAttribute("aria-expanded", "false"); if (back) l.focus(); } }

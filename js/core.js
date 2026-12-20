@@ -764,12 +764,15 @@
               p:[[питання, відповідь, пояснення, «хибна1 | хибна2 | хибна3»?]], e:[[[ліва частина],[права частина]]] } */
   ZG.loadGame = () => {
     /* «+» в адресі браузер читає як пробіл: без нормалізації та сама гра отримувала інший id і дублювалась у «Моїх іграх» */
-    const raw = String(ZG.params.get("g") || "").replace(/ /g, "+");
+    let raw = String(ZG.params.get("g") || "").replace(/ /g, "+"), tok = "";
+    /* приватна колода репетитора (js/private.js): у посиланні шифр; розшифрований raw лежить у пам'яті після введення коду */
+    if (ZG.priv && ZG.priv.is(raw)) { tok = raw; raw = ZG.priv.mem[tok] || ""; if (!raw) return null; }
     const g = ZG.dec(raw);
     if (!g || !Array.isArray(g.p) || !Array.isArray(g.e)) return null;
     g.id = ZG.hash(raw);
     g.ag = g.ag || "m"; g.cc = g.cc || "XX"; g.q = g.q || "Питання"; g.a = g.a || "Відповідь"; g.t = g.t || "Тренування";
     g.raw = raw;
+    if (tok) g.tok = tok;
     /* мова інтерфейсу з гри, якщо користувач сам не обрав */
     try { if (g.ul && ZG.LANGS[g.ul] && !new URLSearchParams(location.search).get("lang") && !(JSON.parse(localStorage.getItem("zg2:profile") || "{}").lang)) ZG.lang = g.ul; } catch (e) {}
     return g;
@@ -1050,6 +1053,10 @@
       const e = { id: game.id, raw: game.raw || ZG.enc(game), t: game.t, ts: ZG.now() };
       /* from:"parent" — гра отримана від батьків за посиланням (блок «Завдання від батьків»); ставиться один раз і зберігається */
       if (game.from === "parent" || (old && old.from === "parent")) e.from = "parent";
+      /* приватна колода: зашифроване посилання (pg) і, на пристрої репетитора, код (pk) — щоб ділитися лише закритою версією */
+      const pg = game.tok || game.pg || (old && old.pg), pk = game.pk || (old && old.pk);
+      if (pg && ZG.priv && ZG.priv.is(pg)) e.pg = pg;
+      if (e.pg && pk) e.pk = String(pk).slice(0, 16);
       l.unshift(e); ZG.store.set("zg2:lib", l.slice(0, 60));
     },
     touch(gid) { const l = ZG.library.list(); const x = l.find((y) => y.id === gid); if (x) { x.ts = ZG.now(); ZG.store.set("zg2:lib", l.sort((a, b) => b.ts - a.ts)); } },
@@ -1193,19 +1200,19 @@
 
   /* ---------- підписка (бізнес-модель) ----------
      Free: створення ігор, тренування, рівні майстерності, виклик другу, картки досягнень.
-     Pro (родина, до 4 дітей): симулятор контрольної + порівняння з реальною оцінкою + реванш,
-       бос і спідран-ліги, щотижневий звіт батькам, необмежено ігор, усі теми. Пробний період 14 днів.
-     Teacher Pro: кабінет класу, експорт звітів.
+     Pro (родина): симулятор контрольної + порівняння з реальною оцінкою + реванш,
+       бос і спідран-ліги, персональна шпаргалка, усі теми. Пробний період 14 днів.
+     20.12.2026 (рішення власника): тарифи «Вчитель Pro», «до 4 дітей» і «щотижневий звіт» прибрано —
+       ми не замінюємо школу; кабінет репетитора (групи, ДЗ, приватні колоди) безкоштовний. Pro для дитини відкривають батьки.
      ВАЖЛИВО: без сервера оплату неможливо перевірити надійно. PAY_LINKS заповнює власник
      (Stripe Payment Link для ЄС, monobank/LiqPay для UA). Код активації тут — лише MVP-заглушка,
      замінити серверною перевіркою перед справжнім запуском. */
   ZG.PLANS = {
     family: { name: "Родина Pro", priceUA: "79 грн/міс", priceEU: "€3,99/міс", yearUA: "690 грн/рік", yearEU: "€34/рік", trialDays: 14,
-      perks: ["Симулятор контрольної з прогнозом оцінки", "Порівняння з реальною оцінкою і реванш", "Боси і спідран", "Персональна шпаргалка з твоїми помилками", "До 4 дітей, необмежено ігор"] },
-    teacher: { name: "Вчитель Pro", priceUA: "149 грн/міс", priceEU: "€6,99/міс", perks: ["Кабінет класу", "Залученість учнів і батьків", "Експорт звітів"] },
+      perks: ["Симулятор контрольної з прогнозом оцінки", "Порівняння з реальною оцінкою і реванш", "Боси і спідран", "Персональна шпаргалка з твоїми помилками"] },
   };
   ZG.PAY_LINKS = { UA: "", EU: "" };           // ← вставити посилання на оплату
-  ZG.PRO_FEATURES = ["sim", "boss", "speed", "weekly", "themes", "sheetpro", "sync"];
+  ZG.PRO_FEATURES = ["sim", "boss", "speed", "themes", "sheetpro", "sync"];
   ZG.pro = {
     state: () => ZG.store.get("zg2:pro", { trialStart: 0, until: 0, plan: "" }),
     isPro() { const s = ZG.pro.state(); return s.until > ZG.now() || (s.trialStart && ZG.now() - s.trialStart < ZG.PLANS.family.trialDays * ZG.DAY); },
@@ -1264,7 +1271,12 @@
       setTimeout(() => ZG.banner(ok ? ZG.t("Pro увімкнено!") : ZG.t("Код не підійшов"), ok ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(ZG.pro.state().until).toLocaleDateString()) : ""), 400);
       try { history.replaceState(null, "", ZG.base + location.hash); } catch (e) {}
     }
-    if (P.get("g")) return ZG.go(P.get("sheet") && ZG.routes.sheet ? "sheet" : "play");
+    if (P.get("g")) {
+      const goGame = () => ZG.go(P.get("sheet") && ZG.routes.sheet ? "sheet" : "play");
+      const gv = String(P.get("g")).replace(/ /g, "+");
+      if (ZG.priv && ZG.priv.is(gv) && !ZG.priv.mem[gv]) return ZG.priv.gate(gv, goGame); /* приватна колода: спершу код */
+      return goGame();
+    }
     if (P.get("card")) return ZG.go("card");
     if ((P.get("rep") || P.get("ack")) && ZG.teacherImport) {
       const fx = (k) => String(P.get(k) || "").replace(/ /g, "+"); /* «+» у посиланні браузер читає як пробіл */
