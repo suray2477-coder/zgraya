@@ -53,7 +53,7 @@
         const f = await ZG.pro.family();
         if (!f || f.error) { list.innerHTML = ""; return; }
         list.innerHTML = f.devices.length ? f.devices.map((d) => `<li><span>📱 ${E(d.label || T("Пристрій дитини"))}</span> <span class="mute small">${E(T("з {0}", dateStr(d.created)))}</span>
-            <button class="linkbtn" data-rm="${E(d.ref)}">${E(T("Від'єднати"))}</button></li>`).join("") + `<li class="mute small">${E(T("{0} з {1}", f.devices.length, f.max))}</li>`
+            <button class="linkbtn" data-rm="${E(d.ref)}">${E(T("Від'єднати"))}</button></li>`).join("") + `<li class="mute small">${E(T("{0} з {1}", f.devices.length, f.max))}</li>` + (f.pro && f.max < f.pro ? `<li class="mute small">${E(T("Безкоштовно до {0} пристроїв, з Pro до {1}.", f.max, f.pro))}</li>` : "")
           : `<li class="mute small">${E(T("Ще немає під'єднаних пристроїв. Можна до {0}.", f.max))}</li>`;
         list.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => { b.disabled = true; await ZG.pro.familyRemove(b.dataset.rm); loadKids(); }));
       };
@@ -103,7 +103,7 @@
        Роль, 18+ і nonce чекають у sessionStorage, nonce потрапляє в ID-токен і перевіряється сервером. */
     const redirect = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
     const nonce = redirect ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("") : "";
-    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now(), h: location.hash })); } catch (e) {} };
+    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now(), h: location.hash, q: location.search })); } catch (e) {} };
     box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); savePend(); }));
     const adult = box.querySelector('[data-a="adult"]'), area = box.querySelector(".zc-signin");
     const sync = () => { area.setAttribute("aria-disabled", adult.checked ? "false" : "true"); savePend(); };
