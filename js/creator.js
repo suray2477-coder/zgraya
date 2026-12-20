@@ -433,37 +433,45 @@
   const ui = { profOpen: null, themeOpen: false, linkOpen: false, custom: false, advOpen: false };
   const langLabel = (l) => (l === "custom" ? ZG.customPack().name || ZG.t("Інша мова") : ZG.LANGS[l]);
 
+  /* Обов'язкові для «Готово» (рішення власника 20.12): мова, країна навчання, вік, «Я», стиль. Мова є завжди. */
+  const styleChosen = (pr) => !!(pr.theme || pr.setup);
+  function profMissing() {
+    const pr = ZG.profile.get(), m = [];
+    if (!(pr.cc && ZG.COUNTRIES[pr.cc])) m.push(["cc", ZG.t("Країна навчання")]);
+    if (!ZG.AGES[pr.age]) m.push(["age", ZG.t("Вік")]);
+    if (ROLE_KEYS.indexOf(pr.role === "teacher" ? "tutor" : pr.role) < 0) m.push(["role", ZG.t("Я")]);
+    if (!styleChosen(pr)) m.push(["style", ZG.t("Стиль")]);
+    return m;
+  }
+
   function profileHTML() {
-    const pr = ZG.profile.get(), role = validRole(pr.role), nm = myName();
-    const open = ui.profOpen == null ? !pr.setup : ui.profOpen;
-    const who = nm || pr.nick;
-    const theme = myTheme();
-    if (!open) {
-      const bits = [langLabel(ZG.lang), ZG.AGES[pr.age] ? ZG.t(ZG.AGES[pr.age]) : "", roleName(role), pr.gender === "m" ? ZG.t("Хлопець") : pr.gender === "f" ? ZG.t("Дівчина") : "", ZG.t(ZG.THEMES[theme])].filter(Boolean);
-      const sumTxt = [who, ZG.AGES[pr.age] ? ZG.AGES[pr.age].replace(/[^0-9–]/g, "") : "", pr.gender === "m" ? ZG.t("Хлопець") : pr.gender === "f" ? ZG.t("Дівчина") : "", roleName(role)].filter(Boolean).join(" · ");
-      return `<section class="panel prof mini strip" id="h-prof"><button type="button" class="pf-strip" id="pf-edit" aria-expanded="false" aria-label="${E(ZG.t("Про себе") + ": " + bits.join(", ") + ". " + ZG.t("Змінити"))}">
-        <span class="pf-ava" aria-hidden="true">${E((who || "?").trim().charAt(0).toUpperCase() || "?")}</span>
-        <span class="pf-sum"><b>${E(ZG.t("Про себе"))}</b><small class="mute">${E(sumTxt)}</small></span>
-        <span class="pf-chev" aria-hidden="true">${E(ZG.t("Змінити"))} ›</span></button></section>`;
-    }
+    const pr = ZG.profile.get(), nm = myName();
+    const role = pr.role ? validRole(pr.role) : "";
+    /* після «Готово» блок лишається на місці, але зафіксований; «Змінити» розблоковує (20.12) */
+    const locked = !!pr.setup && !ui.profEdit;
+    const theme = myTheme(), hasStyle = styleChosen(pr);
     const seg = (name, items, cur) => `<div class="seg pf-seg pf-${name}" role="group" data-pf="${name}">${items.map(([k, label]) => `<button type="button" data-v="${E(k)}" aria-pressed="${k === cur}">${E(label)}</button>`).join("")}</div>`;
     const langs = ["uk", "en", "custom"].map((l) => [l, langLabel(l)]);
     const ages = Object.keys(ZG.AGES).map((k) => [k, k === "a" ? "18+" : ZG.AGES[k].replace(/[^0-9–]/g, "")]);
     const roles = ROLE_KEYS.map((k) => [k, roleName(k)]);
     const genders = [["m", ZG.t("Хлопець")], ["f", ZG.t("Дівчина")]], g0 = ZG.gender();
     const hasSound = !!(ZG.sound && typeof ZG.sound.settingsUI === "function");
-    /* перший вхід (20.12): мова, країна, вік, роль, ім'я, стиль; звертання, нік і звук — за кнопкою «Ще» (нік згенерується сам) */
+    const ccSet = !!(pr.cc && ZG.COUNTRIES[pr.cc]), ccCur = ccSet ? pr.cc : "";
+    const miss = ui.profMiss || [];
+    const M = (k) => (miss.indexOf(k) >= 0 ? " pf-miss" : "");
+    /* перший вхід: мова, країна, вік, роль, звертання, ім'я, стиль; нік і звук — за кнопкою «Ще» (нік згенерується сам) */
     const X = !pr.setup && !ui.more ? " hidden" : "";
-    return `<section class="panel prof" id="h-prof">
+    return `<section class="panel prof${locked ? " pf-locked" : ""}" id="h-prof">
       <div class="pf-h"><h2>${E(pr.setup ? ZG.t("Про себе") : ZG.t("Привіт! Розкажи про себе"))}</h2>${pr.setup ? "" : `<p class="mute small">${E(ZG.t("Це займе 10 секунд. Можна змінити будь-коли."))}</p>`}</div>
+      <fieldset class="pf-fs"${locked ? " disabled" : ""}>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Мова"))}</span>${seg("lang", langs, ui.custom ? "custom" : ZG.lang)}</div>
       <div id="h-langc"></div>
-      <div class="pf-row pf-cc"><label class="pf-l" for="pf-cc">${E(ZG.t("Країна навчання"))}</label>
-        <select id="pf-cc">${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ZG.studyCountry() ? " selected" : ""}>${E(ZG.t(k === "XX" ? "Інша країна" : ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
-      <label class="ck pf-ua"${ZG.studyCountry() === "UA" ? ' style="display:none"' : ""}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
-      <div class="pf-row"><span class="pf-l">${E(ZG.t("Вік"))}</span>${seg("age", ages, pr.age)}</div>
-      <div class="pf-row"><span class="pf-l">${E(ZG.t("Я"))}</span>${seg("role", roles, role)}</div>
-      <div class="pf-blk"${X}><div class="pf-lh"><span class="pf-l">${E(ZG.t("Звертання"))}</span><button type="button" class="pf-link pf-gnone" id="pf-gnone" aria-pressed="${!g0}">${E(ZG.t("Не вказувати"))}</button></div>${seg("gender", genders, g0)}</div>
+      <div class="pf-row pf-cc${M("cc")}"><label class="pf-l" for="pf-cc">${E(ZG.t("Країна навчання"))}</label>
+        <select id="pf-cc">${ccSet ? "" : `<option value="" selected disabled>${E(ZG.t("— обери країну —"))}</option>`}${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ccCur ? " selected" : ""}>${E(ZG.t(k === "XX" ? "Інша країна" : ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
+      <label class="ck pf-ua"${!ccSet || ccCur === "UA" ? ' style="display:none"' : ""}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
+      <div class="pf-row${M("age")}"><span class="pf-l">${E(ZG.t("Вік"))}</span>${seg("age", ages, pr.age)}</div>
+      <div class="pf-row${M("role")}"><span class="pf-l">${E(ZG.t("Я"))}</span>${seg("role", roles, role)}</div>
+      <div class="pf-blk"><div class="pf-lh"><span class="pf-l">${E(ZG.t("Звертання"))}</span><button type="button" class="pf-link pf-gnone" id="pf-gnone" aria-pressed="${!g0}">${E(ZG.t("Не вказувати"))}</button></div>${seg("gender", genders, g0)}</div>
       <div class="pf-names">
         <div><label class="f" for="pf-name">${E(ZG.t("Ім'я (можна не писати)"))}</label>
           <input id="pf-name" maxlength="30" autocomplete="off" value="${E(nm)}" placeholder="${E(ZG.t("Як тебе звати?"))}">
@@ -472,16 +480,37 @@
           <input id="pf-nick" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" value="${E(pr.nick || "")}" placeholder="${E(ZG.t("Напр.: ЗорянийЛис-27"))}">
           <small class="pf-note">${E(ZG.t("Його бачать друзі. Без справжнього імені й телефону."))}</small></div>
       </div>
-      <div class="pf-row"><span class="pf-l">${E(ZG.t("Стиль"))}</span>
-        <button type="button" class="pf-style" id="pf-style" aria-expanded="${ui.themeOpen}"><span class="sw sw-${E(theme)}"></span><b>${E(ZG.t(ZG.THEMES[theme]))}</b><i>${E(ui.themeOpen ? ZG.t("Сховати") : ZG.t("Змінити"))}</i></button></div>
-      <div id="pf-themes" class="pf-themes"${ui.themeOpen ? "" : " hidden"}></div>
-      ${X ? `<button type="button" class="pf-more" id="pf-more" aria-expanded="false">${E(ZG.t("Ще: звертання, нік, звук"))} ›</button>` : ""}
+      <div class="pf-row${M("style")}"><span class="pf-l">${E(ZG.t("Стиль"))}</span>
+        <button type="button" class="pf-style" id="pf-style" aria-expanded="${ui.themeOpen}">${hasStyle ? `<span class="sw sw-${E(theme)}"></span><b>${E(ZG.t(ZG.THEMES[theme]))}</b>` : `<span class="sw pf-sw0"></span><b class="mute">${E(ZG.t("Обери стиль"))}</b>`}<i>${E(ui.themeOpen ? ZG.t("Сховати") : hasStyle ? ZG.t("Змінити") : ZG.t("Обрати"))}</i></button></div>
+      <div id="pf-themes" class="pf-themes"${ui.themeOpen && !locked ? "" : " hidden"}></div>
+      ${X ? `<button type="button" class="pf-more" id="pf-more" aria-expanded="false">${E(ZG.t("Ще: нік, звук"))} ›</button>` : ""}
       ${hasSound ? `<div class="pf-row pf-sound"${X}><span class="pf-l">${E(ZG.t("Звук"))}</span><div id="pf-sound"></div></div>` : ""}
-      <button type="button" class="btn wide pf-done" id="pf-done">${E(ZG.t("Готово"))}</button></section>`;
+      </fieldset>
+      ${miss.length ? `<p class="pf-err" role="alert">${E(ZG.t("Обери: {0}", (ui.profMissL || []).join(", ")))}</p>` : ""}
+      <button type="button" class="btn wide pf-done${locked ? " ghost" : ""}" id="pf-done">${E(locked ? ZG.t("Змінити") : ZG.t("Готово"))}</button></section>`;
   }
 
   function bindProfile() {
-    if ($("#pf-edit")) { $("#pf-edit").onclick = () => { ui.profOpen = true; renderProfile(); }; return; }
+    const locked = !!ZG.profile.get().setup && !ui.profEdit;
+    $("#pf-done").onclick = () => {
+      if (locked) { ui.profEdit = true; renderProfile(); const f = ZG.$("#h-prof button[aria-pressed]"); if (f) f.focus(); return; }
+      const m = profMissing();
+      if (m.length) {
+        ui.profMiss = m.map((x) => x[0]); ui.profMissL = m.map((x) => x[1]);
+        renderProfile();
+        const first = ZG.$("#h-prof .pf-miss"); if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
+        ZG.haptic && ZG.haptic("error");
+        return;
+      }
+      const p = ZG.profile.get();
+      if (!p.nick) ZG.profile.set({ nick: ZG.randomNick() });
+      ZG.profile.set({ setup: 1 });
+      ui.profEdit = false; ui.themeOpen = false; ui.custom = false; ui.profMiss = null; ui.profMissL = null;
+      renderProfile();
+      ZG.haptic("success");
+    };
+    if (locked) return;
+    const clearMiss = (k) => { if (ui.profMiss && ui.profMiss.indexOf(k) >= 0) { const i = ui.profMiss.indexOf(k); ui.profMiss.splice(i, 1); ui.profMissL.splice(i, 1); const row = k === "cc" ? ZG.$("#h-prof .pf-cc") : null; if (row) row.classList.remove("pf-miss"); const e = ZG.$("#h-prof .pf-err"); if (e) { if (ui.profMiss.length) e.textContent = ZG.t("Обери: {0}", ui.profMissL.join(", ")); else e.remove(); } } };
     ZG.$$("[data-pf] button").forEach((b) => (b.onclick = () => {
       const kind = b.parentNode.dataset.pf, v = b.dataset.v;
       if (kind === "lang") {
@@ -492,15 +521,17 @@
         ZG.profile.set({ age: v });
         ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { ag: v }));
         ZG.setTheme(myTheme());
+        clearMiss("age");
       }
       if (kind === "gender") { ZG.profile.set({ gender: v === "m" || v === "f" ? v : "" }); const gn = $("#pf-gnone"); if (gn) gn.setAttribute("aria-pressed", "false"); renderLib(); }
       if (kind === "role") {
         ZG.profile.set({ role: v });
         ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: v }));
+        clearMiss("role");
         renderExtra();
       }
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      if (kind === "age") renderProfile();
+      if (kind === "age" || kind === "role") renderProfile();
     }));
     if (ui.custom) renderLangPanel($("#h-langc"));
     const nm = $("#pf-name");
@@ -513,22 +544,16 @@
       ZG.profile.set({ cc });
       ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { cc }));
       const ua = ZG.$(".pf-ua"); if (ua) ua.style.display = cc === "UA" ? "none" : "";
+      const ph = ZG.$('#pf-cc option[value=""]'); if (ph) ph.remove();
+      clearMiss("cc");
     };
     $("#pf-ua").onchange = () => ZG.profile.set({ ua: $("#pf-ua").checked });
     $("#pf-gnone").onclick = () => { ZG.profile.set({ gender: "" }); ZG.$$("[data-pf=gender] button").forEach((x) => x.setAttribute("aria-pressed", "false")); $("#pf-gnone").setAttribute("aria-pressed", "true"); renderLib(); };
     if ($("#pf-more")) $("#pf-more").onclick = () => { ui.more = true; renderProfile(); const f = $("#pf-nick"); if (f) f.focus(); };
     $("#pf-rnd").onclick = () => { const n = ZG.randomNick(); nk.value = n; ZG.profile.set({ nick: n }); };
     $("#pf-style").onclick = () => { ui.themeOpen = !ui.themeOpen; renderProfile(); };
-    if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; renderProfile(); });
+    if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; if (!ZG.profile.get().theme) ZG.profile.set({ theme: myTheme() }); clearMiss("style"); renderProfile(); });
     if ($("#pf-sound")) { try { ZG.sound.settingsUI($("#pf-sound"), { noCustom: true }); } catch (e) { const r = $(".pf-sound"); if (r) r.remove(); } }
-    $("#pf-done").onclick = () => {
-      const p = ZG.profile.get();
-      if (!p.nick) ZG.profile.set({ nick: ZG.randomNick() });
-      ZG.profile.set({ setup: 1 });
-      ui.profOpen = false; ui.themeOpen = false; ui.custom = false;
-      renderProfile();
-      ZG.haptic("success");
-    };
   }
   function renderProfile() {
     const box = $("#h-prof"); if (!box) return;

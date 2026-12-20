@@ -14,7 +14,8 @@
 
    Маршрути:
      GET  /api/auth/config                 → {google, tg, trialDays}
-     POST /api/auth/google  {cred, did, role, adult:true}
+     POST /api/auth/google  {cred, did, role, adult:true}  або {gc, nonce, did, role, adult:true} після redirect
+     POST /api/auth/google/redirect        ← форма від Google (телефон), 303 на сайт з ?gc= або ?gce=1
      POST /api/auth/telegram {widget|init, did, role, adult:true}
      POST /api/auth/me      (Bearer)       → свіжий квиток і стан
      POST /api/pro/trial    (Bearer, дорослий) → пробний період, один раз на обліковий запис
@@ -47,6 +48,7 @@ const SCHEMA = [
   "create table if not exists devices (id text primary key, acct text not null default '', kind text not null, label text not null default '', pro_until integer not null default 0, created integer not null, seen integer not null default 0)",
   "create index if not exists devices_acct on devices (acct)",
   "create table if not exists join_codes (code text primary key, acct text not null, exp integer not null)",
+  "create table if not exists auth_codes (code text primary key, cred text not null, exp integer not null)",
   "create table if not exists pro_codes (code text primary key, days integer not null, note text not null default '', created integer not null, used_by text not null default '', used_at integer not null default 0)",
 ];
 let schemaReady = false;
@@ -115,7 +117,8 @@ async function googleKeys() {
   if (!r.ok) throw new Error("google certs " + r.status);
   return (await r.json()).keys || [];
 }
-async function verifyGoogle(env, cred) {
+async function verifyGoogle(env, cred) { const c = await googleClaims(env, cred); return c && c.sub ? String(c.sub) : null; }
+async function googleClaims(env, cred) {
   const parts = String(cred || "").split(".");
   if (parts.length !== 3) return null;
   const head = JSON.parse(new TextDecoder().decode(unb64u(parts[0])));
@@ -129,7 +132,36 @@ async function verifyGoogle(env, cred) {
   if (claims.aud !== env.GOOGLE_CLIENT_ID) return null;
   if (claims.iss !== "accounts.google.com" && claims.iss !== "https://accounts.google.com") return null;
   if (!(claims.exp * 1000 > Date.now())) return null;
-  return claims.sub ? String(claims.sub) : null;
+  return claims;
+}
+
+/* ---------- Google на телефоні: ux_mode redirect (20.12) ----------
+   Google надсилає форму (credential) сюди, ми перевіряємо токен, кладемо його на 2 хвилини під одноразовим кодом
+   і повертаємо людину на сайт: ?gc=код. Сайт міняє код на квиток через /api/auth/google {gc, nonce, did, role, adult}.
+   nonce сайт задав до входу, він є в токені: чужий код без свого nonce не спрацює. */
+async function googleRedirect(req, env) {
+  const site = (env.SITE_URL || "https://zgraya.org/").replace(/\/?$/, "/");
+  const back = (q) => new Response(null, { status: 303, headers: { location: site + "?" + q, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  let cred = "";
+  try { const t = await req.text(); if (t.length < 8000) cred = new URLSearchParams(t).get("credential") || ""; } catch (e) {}
+  let claims = null;
+  try { claims = env.GOOGLE_CLIENT_ID && cred ? await googleClaims(env, cred) : null; } catch (e) { console.error("auth google redirect", e && e.message); }
+  if (!claims || !claims.sub || !claims.nonce) return back("gce=1");
+  const code = rnd(18), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("delete from auth_codes where exp < ?").bind(now),
+    env.DB.prepare("insert into auth_codes (code, cred, exp) values (?, ?, ?)").bind(code, cred, now + 120000),
+  ]);
+  return back("gc=" + encodeURIComponent(code));
+}
+async function takeGoogleCode(env, code, nonce) {
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(String(code || "")) || !/^[0-9a-f]{16,64}$/.test(String(nonce || ""))) return null;
+  const row = await env.DB.prepare("select cred, exp from auth_codes where code = ?").bind(code).first();
+  if (!row) return null;
+  await env.DB.prepare("delete from auth_codes where code = ?").bind(code).run();
+  if (!(row.exp > Date.now())) return null;
+  const c = await googleClaims(env, row.cred);
+  return c && c.sub && c.nonce === nonce ? String(c.sub) : null;
 }
 
 /* ---------- Telegram: віджет входу або Mini App (initData) ---------- */
@@ -163,7 +195,7 @@ async function login(req, env, json, prov) {
   if (!b || !DID.test(b.did || "")) return json(req, { error: "bad request" }, 400);
   if (b.adult !== true) return json(req, { error: "adult" }, 400);   // вхід лише для дорослих (18+), підтвердження на екрані
   let sub = null;
-  try { sub = prov === "google" ? (env.GOOGLE_CLIENT_ID ? await verifyGoogle(env, b.cred) : null) : await verifyTelegram(env, b); }
+  try { sub = prov === "google" ? (!env.GOOGLE_CLIENT_ID ? null : b.gc ? await takeGoogleCode(env, b.gc, b.nonce) : await verifyGoogle(env, b.cred)) : await verifyTelegram(env, b); }
   catch (e) { console.error("auth", prov, e && e.message); return json(req, { error: "unavailable" }, 503); }
   if (!sub) return json(req, { error: "denied" }, 401);
   const sh = hexOf(await hmac(env.AUTH_SECRET, prov + ":" + sub));
@@ -304,6 +336,7 @@ export async function authRoute(req, env, url, json, isOwner) {
     return json(req, { google: env.GOOGLE_CLIENT_ID || null, tg: env.TG_BOT_TOKEN ? env.TG_BOT_NAME || "zgraya_org_bot" : null, trialDays: trialDays(env), ready: !!env.AUTH_SECRET }, 200, { "cache-control": "public, max-age=300" });
   if (!env.AUTH_SECRET) return json(req, { error: "auth not configured" }, 503);
   await ensure(env);
+  if (p === "/api/auth/google/redirect" && M === "POST") return googleRedirect(req, env);
   if (p === "/api/auth/google" && M === "POST") return login(req, env, json, "google");
   if (p === "/api/auth/telegram" && M === "POST") return login(req, env, json, "telegram");
   if (p === "/api/auth/me" && M === "POST") {

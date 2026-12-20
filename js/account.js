@@ -95,9 +95,14 @@
       </div>
       <p class="mute small">${E(T("Ми не зберігаємо ні пошти, ні імені, ні номера телефону. Умови:"))} <a href="#legal">${E(T("політика конфіденційності"))}</a></p>`;
     let role = "parent";
-    box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+    /* телефон: вхід Google у тій самій вкладці (ux_mode redirect), бо вікно-вкладка popup на Android повертає не на ту вкладку (20.12).
+       Роль, 18+ і nonce чекають у sessionStorage, nonce потрапляє в ID-токен і перевіряється сервером. */
+    const redirect = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
+    const nonce = redirect ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("") : "";
+    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now() })); } catch (e) {} };
+    box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); savePend(); }));
     const adult = box.querySelector('[data-a="adult"]'), area = box.querySelector(".zc-signin");
-    const sync = () => area.setAttribute("aria-disabled", adult.checked ? "false" : "true");
+    const sync = () => { area.setAttribute("aria-disabled", adult.checked ? "false" : "true"); savePend(); };
     adult.onchange = sync; sync();
     const finish = async (prov, data) => {
       if (!adult.checked) { ZG.toast(T("Вхід лише для дорослих: позначте, що вам виповнилося 18."), true); return; }
@@ -111,7 +116,9 @@
     if (g) {
       try {
         if (!(window.google && google.accounts && google.accounts.id)) await loadScript("https://accounts.google.com/gsi/client");
-        google.accounts.id.initialize({ client_id: cfg.google, callback: (resp) => finish("google", { cred: resp.credential }), ux_mode: "popup", context: "signin", auto_select: false, itp_support: true });
+        google.accounts.id.initialize(redirect
+          ? { client_id: cfg.google, ux_mode: "redirect", login_uri: ZG.API + "/api/auth/google/redirect", nonce, context: "signin", auto_select: false }
+          : { client_id: cfg.google, callback: (resp) => finish("google", { cred: resp.credential }), ux_mode: "popup", context: "signin", auto_select: false, itp_support: true });
         google.accounts.id.renderButton(g, { theme: "outline", size: "large", text: "continue_with", shape: "pill", locale: ZG.lang || "uk" });
       } catch (e) { g.innerHTML = `<p class="mute small">${E(T("Кнопка Google не завантажилася."))}</p>`; }
     }

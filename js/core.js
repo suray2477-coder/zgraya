@@ -960,7 +960,7 @@
 
   /* ---------- профіль пристрою та бібліотека ігор ---------- */
   ZG.profile = {
-    get: () => ZG.store.get("zg2:profile", { nick: "", age: "", role: "student" }),
+    get: () => ZG.store.get("zg2:profile", { nick: "", age: "", role: "" }), /* роль без вибору за замовчуванням (20.12) */
     set: (p) => ZG.store.set("zg2:profile", Object.assign(ZG.profile.get(), p)),
   };
   /* Країна навчання (12.12.2026): профіль cc (ключ ZG.COUNTRIES) + ua — «також навчаюсь в українській школі».
@@ -1360,6 +1360,18 @@
     }
     const P = ZG.params;
     ZG.pro.refresh();
+    if (P.get("gc") || P.get("gce")) {
+      /* повернення з входу Google на телефоні (ux_mode redirect, 20.12): сервер віддав одноразовий код, міняємо його на квиток */
+      const gc = P.get("gc"), err = P.get("gce");
+      let pend = null; try { pend = JSON.parse(sessionStorage.getItem("zg:gpend") || "null"); sessionStorage.removeItem("zg:gpend"); } catch (e) {}
+      try { history.replaceState(null, "", ZG.base + "#pro"); } catch (e) {}
+      try { sessionStorage.setItem("zg:acct-focus", "1"); } catch (e) {}
+      const done = (r) => { if (r && r.ok) { ZG.haptic && ZG.haptic("success"); setTimeout(() => ZG.toast(ZG.t("Ви увійшли")), 400); } else setTimeout(() => ZG.toast(ZG.pro.errText(r || { error: "denied" }), true), 400); };
+      if (err || !gc) done({ error: "denied" });
+      else if (!pend || !pend.a || !pend.n) done({ error: "adult" });
+      else ZG.pro.signIn("google", { gc, nonce: pend.n }, pend.r || "parent").then((r) => { done(r); window.dispatchEvent(new Event("zg:pro")); });
+      if (!location.hash || location.hash === "#pro") setTimeout(() => ZG.go("pro"), 0);
+    }
     if (P.get("pro") || P.get("join")) {
       /* код Pro (?pro=) або код батьків для пристрою дитини (?join=) — перевіряє сервер, кожен код один раз */
       const code = P.get("pro") || P.get("join"), kid = !!P.get("join");

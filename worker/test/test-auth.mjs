@@ -134,5 +134,34 @@ const c2 = (await call("/api/family/code", {}, T1)).j.code;
 r = await call("/api/pro/redeem", { code: c2, did: "adultDevice01" }, T1);
 ok(r.status === 409, "дорослий пристрій не приєднується як дитячий");
 
+/* --- Google на телефоні: redirect → одноразовий код → квиток (20.12) --- */
+const N = "0123456789abcdef0123456789abcdef";
+const form = async (cred) => {
+  const req = new Request("https://api.test/api/auth/google/redirect", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ credential: cred, g_csrf_token: "x" }).toString() });
+  return authRoute(req, env, new URL(req.url), json, isOwner);
+};
+let rr = await form(await gToken({ iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub: "g-222", exp: now + 600, nonce: N }));
+const loc = rr.headers.get("location") || "";
+ok(rr.status === 303 && /^https:\/\/zgraya\.org\/\?gc=[A-Za-z0-9_-]{16,40}$/.test(loc), "redirect: Google-форма → 303 на сайт з одноразовим кодом");
+const gc = decodeURIComponent(loc.split("gc=")[1] || "");
+r = await call("/api/auth/google", { gc, nonce: "ffffffffffffffffffffffffffffffff", did: "phoneDevice01", adult: true, role: "tutor" });
+ok(r.status === 401, "redirect: код із чужим nonce не спрацьовує");
+r = await call("/api/auth/google", { gc, nonce: N, did: "phoneDevice01", adult: true, role: "tutor" });
+ok(r.status === 401, "redirect: код одноразовий (після невдалої спроби вже згорів)");
+rr = await form(await gToken({ iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub: "g-222", exp: now + 600, nonce: N }));
+const gc2 = decodeURIComponent((rr.headers.get("location") || "").split("gc=")[1] || "");
+r = await call("/api/auth/google", { gc: gc2, nonce: N, did: "phoneDevice01", role: "tutor" });
+ok(r.status === 400 && r.j.error === "adult", "redirect: без 18+ код не міняється");
+rr = await form(await gToken({ iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub: "g-222", exp: now + 600, nonce: N }));
+const gc3 = decodeURIComponent((rr.headers.get("location") || "").split("gc=")[1] || "");
+r = await call("/api/auth/google", { gc: gc3, nonce: N, did: "phoneDevice01", adult: true, role: "tutor" });
+ok(r.status === 200 && r.j.st.k === "adult" && r.j.st.r === "tutor", "redirect: правильний код + nonce = вхід дорослого");
+r = await call("/api/auth/google", { gc: gc3, nonce: N, did: "phoneDevice02", adult: true });
+ok(r.status === 401, "redirect: повторне використання коду відхилено");
+rr = await form(await gToken({ iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub: "g-222", exp: now + 600 }));
+ok(rr.status === 303 && /\?gce=1$/.test(rr.headers.get("location") || ""), "redirect: токен без nonce → помилка на сайті");
+rr = await form(forged);
+ok(rr.status === 303 && /\?gce=1$/.test(rr.headers.get("location") || ""), "redirect: зіпсований токен → помилка на сайті");
+
 console.log(fails ? `\n${fails} перевірок не пройшли` : "\nУсі перевірки пройшли");
 process.exit(fails ? 1 : 0);
