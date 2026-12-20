@@ -5,7 +5,7 @@ import { authRoute, ticketPro, _test } from "../worker-auth.js";
 let fails = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fails++; };
 const json = (req, data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: Object.assign({ "content-type": "application/json" }, extra) });
 const BOT = "123456:TESTTOKEN";
-const env = { DB: fakeD1(), AUTH_SECRET: "s".repeat(40), GOOGLE_CLIENT_ID: "cid.apps.googleusercontent.com", TG_BOT_TOKEN: BOT, STATS_KEY: "owner", FAMILY_MAX: "2", LEGACY_CODES_UNTIL: "2099-01-01" };
+const env = { DB: fakeD1(), AUTH_SECRET: "s".repeat(40), GOOGLE_CLIENT_ID: "cid.apps.googleusercontent.com", TG_BOT_TOKEN: BOT, STATS_KEY: "owner", FAMILY_MAX: "2", FAMILY_FREE_MAX: "1", LEGACY_CODES_UNTIL: "2099-01-01" };
 const isOwner = async (req) => (req.headers.get("authorization") || "") === "Bearer owner";
 const call = async (path, body, tok, method) => {
   const req = new Request("https://api.test" + path, { method: method || (body ? "POST" : "GET"), headers: Object.assign({ "content-type": "application/json" }, tok ? { authorization: "Bearer " + tok } : {}), body: body ? JSON.stringify(body) : undefined });
@@ -93,6 +93,14 @@ for (const d of ["kidDevice0002", "kidDevice0003"]) { const c = (await call("/ap
 ok(r.status === 409 && r.j.error === "family_full", "ліміт пристроїв дітей (FAMILY_MAX=2) працює");
 r = await call("/api/family", null, T1);
 ok(r.j.devices.length === 2 && r.j.devices[0].label === "Оля", "дорослий бачить пристрої дітей");
+ok(r.j.max === 2 && r.j.free === 1 && r.j.pro === 2, "з Pro (пробним) ліміт родини — FAMILY_MAX");
+{ const a = await env.DB.prepare("select id, trial_start from accounts where trial_start > 0").first();
+  await env.DB.prepare("update accounts set trial_start = 1 where id = ?").bind(a.id).run();
+  r = await call("/api/family", null, T1);
+  ok(r.j.max === 1, "без Pro ліміт родини — FAMILY_FREE_MAX");
+  const c = (await call("/api/family/code", {}, T1)).j.code; r = await call("/api/pro/redeem", { code: c, did: "kidDevice0009" });
+  ok(r.status === 409 && r.j.max === 1, "без Pro нові пристрої понад безкоштовний ліміт не під'єднуються");
+  await env.DB.prepare("update accounts set trial_start = ? where id = ?").bind(a.trial_start, a.id).run(); }
 r = await call("/api/family/remove", { id: "kidDevice0001" }, T1);
 r = await call("/api/auth/me", {}, KT);
 ok(r.status === 401, "вилучений пристрій дитини більше не оновлює квиток");

@@ -9,7 +9,7 @@
      GOOGLE_CLIENT_ID  — OAuth Client ID (Web) з Google Cloud; без нього кнопки Google немає
      TG_BOT_TOKEN      — токен @zgraya_org_bot; без нього входу через Telegram немає
      TG_BOT_NAME       — ім'я бота без @ (за замовчуванням zgraya_org_bot)
-     TRIAL_DAYS (14), FAMILY_MAX (5 пристроїв дітей на дорослого),
+     TRIAL_DAYS (14), FAMILY_MAX (5 пристроїв дітей з Pro), FAMILY_FREE_MAX (2 без Pro),
      LEGACY_CODES_UNTIL (2026-12-31) — до цієї дати ще приймаються старі коди ZGFRND-/ZGPRO- (кожен один раз)
 
    Маршрути:
@@ -84,6 +84,10 @@ export async function ticketPro(req, env) {
 }
 const trialDays = (env) => Number(env.TRIAL_DAYS) || 14;
 const trialEnd = (env, a) => (a && a.trial_start ? a.trial_start + trialDays(env) * DAY : 0);
+/* пристрої дітей у родині (рішення власника 20.12): безкоштовно 2, з Pro (зокрема пробним) 5 */
+const familyPro = (env) => Number(env.FAMILY_MAX) || 5;
+const familyFree = (env) => Number(env.FAMILY_FREE_MAX) || 2;
+const familyMax = (env, a) => (a && Math.max(a.pro_until || 0, trialEnd(env, a)) > Date.now() ? familyPro(env) : familyFree(env));
 
 async function issue(req, env, json, did) {
   /* збирає стан із D1 і видає свіжий квиток для пристрою did */
@@ -325,7 +329,8 @@ async function redeem(req, env, json) {
     const j = await env.DB.prepare("select acct, exp from join_codes where code = ?").bind(code).first();
     if (!j || j.exp < now) return json(req, { error: "code" }, 404);
     if (tk && tk.k === "adult") return json(req, { error: "adult_device" }, 409);   // дорослий пристрій не стає дитячим
-    const max = Number(env.FAMILY_MAX) || 5;
+    const fam = await env.DB.prepare("select * from accounts where id = ?").bind(j.acct).first();
+    const max = familyMax(env, fam);
     const n = await env.DB.prepare("select count(*) as c from devices where acct = ? and kind = 'kid' and id <> ?").bind(j.acct, b.did).first();
     if (n && n.c >= max) return json(req, { error: "family_full", max }, 409);
     const label = String(b.label || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 24);
@@ -383,7 +388,8 @@ async function familyList(req, env, json) {
   const { p, err } = await requireAdult(req, env, json);
   if (err) return err;
   const rows = await env.DB.prepare("select id, label, created, seen from devices where acct = ? and kind = 'kid' order by created").bind(p.a).all();
-  return json(req, { devices: (rows.results || []).map((d) => ({ ref: d.id, label: d.label, created: d.created, seen: d.seen })), max: Number(env.FAMILY_MAX) || 5 }, 200, { "cache-control": "no-store" });
+  const fam = await env.DB.prepare("select * from accounts where id = ?").bind(p.a).first();
+  return json(req, { devices: (rows.results || []).map((d) => ({ ref: d.id, label: d.label, created: d.created, seen: d.seen })), max: familyMax(env, fam), free: familyFree(env), pro: familyPro(env) }, 200, { "cache-control": "no-store" });
 }
 
 async function familyRemove(req, env, json) {

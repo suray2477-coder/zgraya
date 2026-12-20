@@ -579,7 +579,7 @@
         ${syView === "enter" ? `<textarea id="sy-in" rows="2" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH-… / https://zgraya.org/#sync=…"></textarea>
           <div class="row"><button class="btn" id="sy-use">${E(T("Зв'язати"))}</button><button class="btn ghost" id="sy-scan">📷 ${E(T("Сканувати QR"))}</button></div><div class="ap-cam" id="sy-cam"></div>`
           : `<div class="row"><button class="btn" id="sy-new">${E(T("Створити ключ родини"))}</button><button class="btn ghost" id="sy-have">${E(T("У мене є ключ"))}</button></div>`}
-        ${pro ? "" : `<p class="mute small">${E(T("Це функція Pro. Якщо Pro є на іншому пристрої родини, після зв'язування він діятиме і тут."))}</p>`}`;
+        ${pro ? "" : `<p class="mute small">${E(T("Це функція Pro: без Pro ігри й прогрес прийдуть один раз, при зв'язуванні."))}</p>`}`;
     } else {
       const link = ROOT + "#sync=" + st.k;
       html = `<h3>🔗 ${E(T("Пристрої зв'язані"))} <span class="pill">Pro</span></h3>
@@ -655,7 +655,7 @@
     try { history.replaceState(null, "", ROOT + location.search + "#transfer"); } catch (e) {}
     return renderTransfer();
   }
-  window.addEventListener("hashchange", () => { if (/^#sync=/.test(location.hash) && !(ZG.consent && ZG.consent.ok && !ZG.consent.ok())) openPair(); });
+  window.addEventListener("hashchange", () => { if (/^#sync=/.test(location.hash) && !(ZG.consent && ZG.consent.ok && !ZG.consent.ok())) { if (ZG.needSignIn && ZG.needSignIn() && ZG.routes.signin) return ZG.go("signin", { to: "home" }); openPair(); } });
   function goHome() { if (location.hash) { try { history.replaceState(null, "", ROOT + location.search); } catch (e) {} } ZG.go("home"); }
 
   /* ================= «Розробник додатку» ================= */
@@ -993,7 +993,7 @@
   /* ================= прикраси наявних сторінок ================= */
   function decorateHome() {
     const home = $("[data-route=home]");
-    if (!home || $("#h-app")) return;
+    if (!home || $("#h-app") || (ZG.needSignIn && ZG.needSignIn())) return;
     const cfg = getCfg(), dr = ZG.store.get(DRAFT, null);
     const sub = dr && dr.who ? T("Продовжити: крок {0}", (dr.step || 0) + 1) : cfg ? T("Мій додаток «{0}» — змінити", cfg.name) : T("Збери свій додаток — і грай без інтернету");
     const sec = document.createElement("section");
@@ -1044,6 +1044,8 @@
   /* ================= маршрути ================= */
   const origHome = ZG.routes.home;
   ZG.route("home", (arg) => {
+    /* дорослий без входу: лише головна з налаштуваннями, «Як це працює» і прикладами (core.js ZG.needSignIn) */
+    if (ZG.needSignIn && ZG.needSignIn()) { if (/^#(app|transfer|sync=)/.test(location.hash) || /[?&]imp=/.test(location.search) || ZG.params.get("zgshare") != null) return ZG.go("signin"); if (origHome) origHome(arg); return; }
     if (/[?&]imp=/.test(location.search)) { const d = X.parse(location.search); if (d) return confirmImport(d, "link"); }
     if (ZG.params.get("zgshare") != null) return fromShare();
     if (location.hash === "#app") return renderBuilder();

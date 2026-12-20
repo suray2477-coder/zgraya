@@ -53,7 +53,7 @@
         const f = await ZG.pro.family();
         if (!f || f.error) { list.innerHTML = ""; return; }
         list.innerHTML = f.devices.length ? f.devices.map((d) => `<li><span>📱 ${E(d.label || T("Пристрій дитини"))}</span> <span class="mute small">${E(T("з {0}", dateStr(d.created)))}</span>
-            <button class="linkbtn" data-rm="${E(d.ref)}">${E(T("Від'єднати"))}</button></li>`).join("") + `<li class="mute small">${E(T("{0} з {1}", f.devices.length, f.max))}</li>`
+            <button class="linkbtn" data-rm="${E(d.ref)}">${E(T("Від'єднати"))}</button></li>`).join("") + `<li class="mute small">${E(T("{0} з {1}", f.devices.length, f.max))}</li>` + (f.pro && f.max < f.pro ? `<li class="mute small">${E(T("Безкоштовно до {0} пристроїв, з Pro до {1}.", f.max, f.pro))}</li>` : "")
           : `<li class="mute small">${E(T("Ще немає під'єднаних пристроїв. Можна до {0}.", f.max))}</li>`;
         list.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => { b.disabled = true; await ZG.pro.familyRemove(b.dataset.rm); loadKids(); }));
       };
@@ -96,12 +96,14 @@
           <div class="zc-tg" data-a="tg" hidden></div>` : ""}
       </div>
       <p class="mute small">${E(T("Ми не зберігаємо ні пошти, ні імені, ні номера телефону. Умови:"))} <a href="#legal">${E(T("політика конфіденційності"))}</a></p>`;
-    let role = "parent";
+    const pr0 = (ZG.profile.get().role || ""), r0 = pr0 === "teacher" ? "tutor" : ROLES.some((x) => x[0] === pr0) ? pr0 : "parent";
+    box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.r === r0));
+    let role = r0;
     /* телефон: вхід Google у тій самій вкладці (ux_mode redirect), бо вікно-вкладка popup на Android повертає не на ту вкладку (20.12).
        Роль, 18+ і nonce чекають у sessionStorage, nonce потрапляє в ID-токен і перевіряється сервером. */
     const redirect = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
     const nonce = redirect ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("") : "";
-    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now() })); } catch (e) {} };
+    const savePend = () => { if (redirect) try { sessionStorage.setItem("zg:gpend", JSON.stringify({ n: nonce, r: role, a: !!adult.checked, t: Date.now(), h: location.hash, q: location.search })); } catch (e) {} };
     box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { role = b.dataset.r; box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); savePend(); }));
     const adult = box.querySelector('[data-a="adult"]'), area = box.querySelector(".zc-signin");
     const sync = () => { area.setAttribute("aria-disabled", adult.checked ? "false" : "true"); savePend(); };
@@ -174,5 +176,21 @@
     if (ZG.creator && ZG.creator.nav) ZG.creator.nav("pro"); else { location.hash = "#pro"; ZG.go("pro"); }
   }
 
-  ZG.acctUI = { panel, render, tryTrial };
+  /* ---------- вхід обов'язковий для дорослих (20.12.2026, рішення власника) ----------
+     Батьки, репетитори й дорослі учні без входу бачать налаштування, «Як це працює» і пробні ігри; решта веде сюди. */
+  function gateHTML(id) {
+    return `<section class="panel zc-gate" id="h-gate"><h2>${E(T("Увійдіть, щоб продовжити"))}</h2>
+      <p class="mute">${E(T("Без входу відкриті налаштування, «Як це працює» і пробні ігри. Робити свої ігри, збирати додаток, вести учнів і відкрити Pro можна після входу через Google або Telegram."))}</p>
+      ${panel(id)}</section>`;
+  }
+  ZG.route("signin", (o) => {
+    if (ZG.myTheme) ZG.setTheme(ZG.myTheme());
+    const id = "zc-gacct";
+    ZG.$("#app").innerHTML = `<div class="zc-gatepage" data-route="signin">${gateHTML(id)}<p><button type="button" class="btn ghost" data-a="home">← ${E(T("На головну"))}</button></p></div>`;
+    ZG.$('#app [data-a="home"]').onclick = () => { if (ZG.creator && ZG.creator.nav) ZG.creator.nav("home"); else { location.href = ZG.base; } };
+    const after = () => { if (ZG.needSignIn()) return render(id, after); if (o && o.to === "reload") return location.reload(); ZG.go((o && o.to) || "home", o && o.arg); };
+    render(id, after);
+  });
+
+  ZG.acctUI = { panel, render, tryTrial, gateHTML };
 })();
