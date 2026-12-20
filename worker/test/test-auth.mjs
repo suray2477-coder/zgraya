@@ -1,0 +1,138 @@
+/* Тест worker-auth.js: node test/test-auth.mjs (без мережі; Google перевіряємо підробленим ключем) */
+import { webcrypto } from "node:crypto";
+import { fakeD1 } from "./fake-d1.mjs";
+import { authRoute, ticketPro, _test } from "../worker-auth.js";
+let fails = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fails++; };
+const json = (req, data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: Object.assign({ "content-type": "application/json" }, extra) });
+const BOT = "123456:TESTTOKEN";
+const env = { DB: fakeD1(), AUTH_SECRET: "s".repeat(40), GOOGLE_CLIENT_ID: "cid.apps.googleusercontent.com", TG_BOT_TOKEN: BOT, STATS_KEY: "owner", FAMILY_MAX: "2", LEGACY_CODES_UNTIL: "2099-01-01" };
+const isOwner = async (req) => (req.headers.get("authorization") || "") === "Bearer owner";
+const call = async (path, body, tok, method) => {
+  const req = new Request("https://api.test" + path, { method: method || (body ? "POST" : "GET"), headers: Object.assign({ "content-type": "application/json" }, tok ? { authorization: "Bearer " + tok } : {}), body: body ? JSON.stringify(body) : undefined });
+  const r = await authRoute(req, env, new URL(req.url), json, isOwner);
+  return { status: r.status, j: await r.json() };
+};
+const enc = new TextEncoder(), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const hm = async (key, msg) => new Uint8Array(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", typeof key === "string" ? enc.encode(key) : key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), enc.encode(msg)));
+
+/* --- Google: підроблений набір ключів --- */
+const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+const jwk = Object.assign(await crypto.subtle.exportKey("jwk", kp.publicKey), { kid: "k1", alg: "RS256", use: "sig" });
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (u, o) => (String(u).includes("googleapis.com/oauth2/v3/certs") ? new Response(JSON.stringify({ keys: [jwk] })) : realFetch(u, o));
+const b64u = (u8) => Buffer.from(u8).toString("base64url");
+async function gToken(claims) {
+  const h = b64u(enc.encode(JSON.stringify({ alg: "RS256", kid: "k1", typ: "JWT" }))), p = b64u(enc.encode(JSON.stringify(claims)));
+  const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", kp.privateKey, enc.encode(h + "." + p)));
+  return h + "." + p + "." + b64u(sig);
+}
+const now = Math.floor(Date.now() / 1000);
+const good = await gToken({ iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub: "g-111", exp: now + 600, email: "x@y" });
+
+let r = await call("/api/auth/config");
+ok(r.j.google === env.GOOGLE_CLIENT_ID && r.j.tg === "zgraya_org_bot" && r.j.trialDays === 14, "config віддає Google client id і бота");
+r = await call("/api/auth/google", { cred: good, did: "adultDevice01", role: "parent" });
+ok(r.status === 400 && r.j.error === "adult", "без підтвердження 18+ вхід не проходить");
+r = await call("/api/auth/google", { cred: await gToken({ iss: "https://accounts.google.com", aud: "other", sub: "g-111", exp: now + 600 }), did: "adultDevice01", adult: true });
+ok(r.status === 401, "чужий aud відхилено");
+r = await call("/api/auth/google", { cred: await gToken({ iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub: "g-111", exp: now - 10 }), did: "adultDevice01", adult: true });
+ok(r.status === 401, "прострочений токен Google відхилено");
+const forged = good.slice(0, -6) + (good.slice(-6, -5) === "A" ? "B" : "A") + good.slice(-5);
+r = await call("/api/auth/google", { cred: forged, did: "adultDevice01", adult: true });
+ok(r.status === 401, "зіпсований підпис Google відхилено");
+r = await call("/api/auth/google", { cred: good, did: "adultDevice01", role: "parent", adult: true });
+ok(r.status === 200 && r.j.st.k === "adult" && r.j.st.tu === false && !r.j.st.pu, "вхід через Google: дорослий, тріал не використано");
+let T1 = r.j.ticket;
+const rawRow = env.DB.raw.prepare("select sub from accounts").get();
+ok(!JSON.stringify(rawRow).includes("g-111") && !JSON.stringify(env.DB.raw.prepare("select * from accounts").all()).includes("x@y"), "у D1 немає ні sub, ні пошти — лише хеш");
+
+r = await call("/api/pro/trial", {}, T1);
+ok(r.status === 200 && r.j.st.te > Date.now() + 13 * 864e5 && r.j.st.tu === true, "пробний період почався на сервері");
+T1 = r.j.ticket;
+ok(await ticketPro(new Request("https://x", { headers: { authorization: "Bearer " + T1 } }), env), "квиток дає Pro для лімітів AI");
+r = await call("/api/pro/trial", {}, T1);
+ok(r.j.already === true, "другий тріал на тому ж обліковому записі не стартує заново");
+
+/* очищення сховища / новий браузер: новий did, той самий Google → той самий тріал */
+r = await call("/api/auth/google", { cred: good, did: "freshBrowser99", adult: true });
+ok(r.j.st.tu === true && r.j.st.te > 0, "новий браузер + той самий Google = тріал уже використано (не обнуляється)");
+
+r = await call("/api/pro/trial", {}, null);
+ok(r.status === 401, "без входу тріал не стартує");
+const fake = T1.split(".")[0] + "." + "A".repeat(43);
+r = await call("/api/pro/trial", {}, fake);
+ok(r.status === 401, "квиток із чужим підписом відхилено");
+ok(!(await ticketPro(new Request("https://x", { headers: { authorization: "Bearer " + fake } }), env)), "підроблений квиток не дає Pro для AI");
+
+/* --- пристрій дитини --- */
+r = await call("/api/family/code", {}, T1);
+ok(/^\d{6}$/.test(r.j.code), "дорослий отримав 6-значний код для дитини");
+const jc = r.j.code;
+r = await call("/api/pro/redeem", { code: jc, did: "kidDevice0001", label: "Оля" });
+ok(r.status === 200 && r.j.st.k === "kid" && r.j.st.te > Date.now(), "дитина приєдналась і бере Pro дорослого");
+const KT = r.j.ticket;
+r = await call("/api/pro/redeem", { code: jc, did: "kidDevice0002" });
+ok(r.status === 404, "код приєднання одноразовий");
+r = await call("/api/pro/trial", {}, KT);
+ok(r.status === 401, "дитина не може сама почати тріал");
+r = await call("/api/family/code", {}, KT);
+ok(r.status === 401, "дитина не може видавати коди");
+for (const d of ["kidDevice0002", "kidDevice0003"]) { const c = (await call("/api/family/code", {}, T1)).j.code; r = await call("/api/pro/redeem", { code: c, did: d }); }
+ok(r.status === 409 && r.j.error === "family_full", "ліміт пристроїв дітей (FAMILY_MAX=2) працює");
+r = await call("/api/family", null, T1);
+ok(r.j.devices.length === 2 && r.j.devices[0].label === "Оля", "дорослий бачить пристрої дітей");
+r = await call("/api/family/remove", { id: "kidDevice0001" }, T1);
+r = await call("/api/auth/me", {}, KT);
+ok(r.status === 401, "вилучений пристрій дитини більше не оновлює квиток");
+
+/* --- коди Pro --- */
+r = await call("/api/admin/codes", { n: 2, days: 30, note: "спринт" });
+ok(r.status === 401, "коди генерує лише власник");
+const codes = await realFetchless();
+async function realFetchless() { const req = new Request("https://api.test/api/admin/codes", { method: "POST", headers: { authorization: "Bearer owner" }, body: JSON.stringify({ n: 2, days: 30 }) }); const x = await authRoute(req, env, new URL(req.url), json, isOwner); return (await x.json()).codes; }
+ok(codes.length === 2 && /^ZG-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(codes[0]), "власник отримав 2 коди");
+r = await call("/api/pro/redeem", { code: codes[0].toLowerCase(), did: "anonDevice001" });
+ok(r.status === 200 && r.j.st.k === "dev" && r.j.st.pu > Date.now() + 29 * 864e5, "код без входу вмикає Pro на пристрої");
+r = await call("/api/pro/redeem", { code: codes[0], did: "anonDevice002" });
+ok(r.status === 409 && r.j.error === "used", "код одноразовий");
+r = await call("/api/pro/redeem", { code: codes[1], did: "adultDevice01" }, T1);
+ok(r.status === 200 && r.j.st.pu > Date.now() + 29 * 864e5, "код для дорослого додається до облікового запису");
+
+/* --- старі коди ZGFRND --- */
+const h = _test.legacyHash, mk = (r4) => "ZGFRND-" + r4 + "-" + h("F" + r4).slice(0, 4).toUpperCase();
+const old = mk("AB12");
+r = await call("/api/pro/redeem", { code: old, did: "oldTester0001" });
+ok(r.status === 200 && r.j.st.pu > Date.now() + 89 * 864e5, "старий ZGFRND до дати відсічки приймається (90 днів)");
+r = await call("/api/pro/redeem", { code: old, did: "oldTester0002" });
+ok(r.status === 409, "старий код — лише один раз");
+env.LEGACY_CODES_UNTIL = "2020-01-01";
+r = await call("/api/pro/redeem", { code: mk("CD34"), did: "oldTester0003" });
+ok(r.status === 404, "після дати відсічки старі коди не приймаються");
+
+/* --- Telegram --- */
+const tw = { id: 777, first_name: "Мама", auth_date: String(now) };
+const dcs = Object.keys(tw).sort().map((k) => k + "=" + tw[k]).join("\n");
+tw.hash = hex(await hm(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(BOT))), dcs));
+r = await call("/api/auth/telegram", { widget: tw, did: "tgDevice00001", adult: true, role: "tutor" });
+ok(r.status === 200 && r.j.st.k === "adult" && r.j.st.r === "tutor", "вхід через Telegram Login Widget (репетитор)");
+r = await call("/api/auth/telegram", { widget: Object.assign({}, tw, { id: 778 }), did: "tgDevice00002", adult: true });
+ok(r.status === 401, "змінене поле Telegram відхилено");
+const user = JSON.stringify({ id: 999, first_name: "Учень" });
+const init = new URLSearchParams({ auth_date: String(now), query_id: "q1", user });
+const idcs = [...init.keys()].sort().map((k) => k + "=" + init.get(k)).join("\n");
+init.set("hash", hex(await hm(await hm("WebAppData", BOT), idcs)));
+r = await call("/api/auth/telegram", { init: init.toString(), did: "miniApp000001", adult: true, role: "student" });
+ok(r.status === 200 && r.j.st.r === "student", "вхід у Telegram Mini App (повнолітній учень)");
+const oldTw = Object.assign({}, tw, { auth_date: String(now - 3 * 86400) });
+const odcs = Object.keys(oldTw).filter((k) => k !== "hash").sort().map((k) => k + "=" + oldTw[k]).join("\n");
+oldTw.hash = hex(await hm(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(BOT))), odcs));
+r = await call("/api/auth/telegram", { widget: oldTw, did: "tgDevice00003", adult: true });
+ok(r.status === 401, "застарілий (3 дні) вхід Telegram відхилено");
+
+/* --- дорослий пристрій не стає дитячим --- */
+const c2 = (await call("/api/family/code", {}, T1)).j.code;
+r = await call("/api/pro/redeem", { code: c2, did: "adultDevice01" }, T1);
+ok(r.status === 409, "дорослий пристрій не приєднується як дитячий");
+
+console.log(fails ? `\n${fails} перевірок не пройшли` : "\nУсі перевірки пройшли");
+process.exit(fails ? 1 : 0);
