@@ -412,3 +412,6 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 .cr-title #cr-t,.cr-title #cr-sb{margin-bottom:6px}
 .cr-set-top{margin-top:10px;padding-top:6px;border-top:1px dashed var(--line)}
 .mk [hidden]{display:none!important}
+/* вхід обов'язковий для дорослих (20.12.2026) */
+.zc-gate h2{margin:0 0 .4rem}
+.zc-gatepage{max-width:560px;margin:0 auto}

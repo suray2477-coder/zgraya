@@ -850,6 +850,13 @@
     ZG.setTheme(myTheme());
     proChip();
     seedSamples();
+    if (ZG.needSignIn && ZG.needSignIn() && ZG.acctUI) {
+      /* дорослий без входу: налаштування, вхід, пробні ігри й «Як це працює» (core.js ZG.needSignIn) */
+      $("#app").innerHTML = `<div class="zg-home" data-route="home">${nyHTML()}${ZG.brand ? `<p class="zg-slogan">${E(ZG.brand().line)}</p>` : ""}${profileHTML()}${ZG.acctUI.gateHTML("h-gacct")}${libHTML()}${videoHTML()}</div>`;
+      bindNy(); bindProfile(); bindVideo(); bindLib();
+      ZG.acctUI.render("h-gacct", () => renderHome());
+      return;
+    }
     $("#app").innerHTML = `<div class="zg-home" data-route="home">${nyHTML()}${ZG.brand ? `<p class="zg-slogan">${E(ZG.brand().line)}</p>` : ""}${profileHTML()}${parentTasksHTML()}${todayHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
     bindNy(); bindProfile(); bindMake(); bindVideo(); bindLib(); bindSubj(); bindExtra();
   }

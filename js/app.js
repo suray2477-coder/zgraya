@@ -980,7 +980,7 @@
   /* ================= прикраси наявних сторінок ================= */
   function decorateHome() {
     const home = $("[data-route=home]");
-    if (!home || $("#h-app")) return;
+    if (!home || $("#h-app") || (ZG.needSignIn && ZG.needSignIn())) return;
     const cfg = getCfg(), dr = ZG.store.get(DRAFT, null);
     const sub = dr && dr.who ? T("Продовжити: крок {0}", (dr.step || 0) + 1) : cfg ? T("Мій додаток «{0}» — змінити", cfg.name) : T("Збери свій додаток — і грай без інтернету");
     const sec = document.createElement("section");
@@ -1031,6 +1031,8 @@
   /* ================= маршрути ================= */
   const origHome = ZG.routes.home;
   ZG.route("home", (arg) => {
+    /* дорослий без входу: лише головна з налаштуваннями, «Як це працює» і прикладами (core.js ZG.needSignIn) */
+    if (ZG.needSignIn && ZG.needSignIn()) { if (/^#(app|transfer|sync=)/.test(location.hash) || /[?&]imp=/.test(location.search) || ZG.params.get("zgshare") != null) return ZG.go("signin"); if (origHome) origHome(arg); return; }
     if (/[?&]imp=/.test(location.search)) { const d = X.parse(location.search); if (d) return confirmImport(d, "link"); }
     if (ZG.params.get("zgshare") != null) return fromShare();
     if (location.hash === "#app") return renderBuilder();

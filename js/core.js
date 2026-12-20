@@ -1336,7 +1336,20 @@
      Модулі реєструють сторінки: ZG.route('play', fn), 'card', 'teacher', 'home', 'create'. */
   ZG.routes = {};
   ZG.route = (name, fn) => { ZG.routes[name] = fn; };
-  ZG.go = (name, arg) => { if (ZG.hush) ZG.hush(); const fn = ZG.routes[name]; if (fn) { window.scrollTo(0, 0); fn(arg); } else ZG.$("#app").innerHTML = `<div class="panel">${ZG.esc(ZG.t("Розділ «{0}» ще не готовий.", name))}</div>`; };
+  /* 20.12.2026 (рішення власника): батьки, репетитори й дорослі учні (вік «Дорослі») без входу бачать лише
+     налаштування («Про себе»), «Як це працює», умови й пробні ігри (приклади). Решта — після входу Google або Telegram. */
+  ZG.isAdultRole = () => { const p = ZG.profile.get(); return ["parent", "tutor", "teacher"].indexOf(p.role) >= 0 || p.age === "a"; };
+  ZG.needSignIn = () => ZG.isAdultRole() && !(ZG.pro && ZG.pro.who && ZG.pro.who() === "adult");
+  ZG.isSampleGame = (id) => !!(id && ZG.creator && ZG.creator.sampleIds && ZG.creator.sampleIds().indexOf(id) >= 0);
+  ZG.gateOpen = (name) => {
+    if (["home", "legal", "pro", "signin"].indexOf(name) >= 0) return true;
+    if (name === "play" || name === "sheet") { const g = ZG.loadGame(); return !!(g && ZG.isSampleGame(g.id)); }
+    return false;
+  };
+  ZG.go = (name, arg) => {
+    if (ZG.routes.signin && ZG.needSignIn() && !ZG.gateOpen(name)) { arg = { to: name, arg }; name = "signin"; }
+    ZG.curRoute = name;
+    if (ZG.hush) ZG.hush(); const fn = ZG.routes[name]; if (fn) { window.scrollTo(0, 0); fn(arg); } else ZG.$("#app").innerHTML = `<div class="panel">${ZG.esc(ZG.t("Розділ «{0}» ще не готовий.", name))}</div>`; };
   /* Навігація «Назад»: внутрішній перехід за хешем позначаємо, щоб «← Назад» і кнопка «Назад» телефона
      поверталися на попередній екран Зграї, а не виходили з сайту. */
   window.addEventListener("hashchange", () => {

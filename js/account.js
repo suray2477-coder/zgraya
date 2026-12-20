@@ -96,7 +96,9 @@
           <div class="zc-tg" data-a="tg" hidden></div>` : ""}
       </div>
       <p class="mute small">${E(T("Ми не зберігаємо ні пошти, ні імені, ні номера телефону. Умови:"))} <a href="#legal">${E(T("політика конфіденційності"))}</a></p>`;
-    let role = "parent";
+    const pr0 = (ZG.profile.get().role || ""), r0 = pr0 === "teacher" ? "tutor" : ROLES.some((x) => x[0] === pr0) ? pr0 : "parent";
+    box.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.r === r0));
+    let role = r0;
     /* телефон: вхід Google у тій самій вкладці (ux_mode redirect), бо вікно-вкладка popup на Android повертає не на ту вкладку (20.12).
        Роль, 18+ і nonce чекають у sessionStorage, nonce потрапляє в ID-токен і перевіряється сервером. */
     const redirect = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
@@ -174,5 +176,21 @@
     if (ZG.creator && ZG.creator.nav) ZG.creator.nav("pro"); else { location.hash = "#pro"; ZG.go("pro"); }
   }
 
-  ZG.acctUI = { panel, render, tryTrial };
+  /* ---------- вхід обов'язковий для дорослих (20.12.2026, рішення власника) ----------
+     Батьки, репетитори й дорослі учні без входу бачать налаштування, «Як це працює» і пробні ігри; решта веде сюди. */
+  function gateHTML(id) {
+    return `<section class="panel zc-gate" id="h-gate"><h2>${E(T("Увійдіть, щоб продовжити"))}</h2>
+      <p class="mute">${E(T("Без входу відкриті налаштування, «Як це працює» і пробні ігри. Робити свої ігри, збирати додаток, вести учнів і відкрити Pro можна після входу через Google або Telegram."))}</p>
+      ${panel(id)}</section>`;
+  }
+  ZG.route("signin", (o) => {
+    if (ZG.myTheme) ZG.setTheme(ZG.myTheme());
+    const id = "zc-gacct";
+    ZG.$("#app").innerHTML = `<div class="zc-gatepage" data-route="signin">${gateHTML(id)}<p><button type="button" class="btn ghost" data-a="home">← ${E(T("На головну"))}</button></p></div>`;
+    ZG.$('#app [data-a="home"]').onclick = () => { if (ZG.creator && ZG.creator.nav) ZG.creator.nav("home"); else { location.href = ZG.base; } };
+    const after = () => { if (ZG.needSignIn()) return render(id, after); ZG.go((o && o.to) || "home", o && o.arg); };
+    render(id, after);
+  });
+
+  ZG.acctUI = { panel, render, tryTrial, gateHTML };
 })();
