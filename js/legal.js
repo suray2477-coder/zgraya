@@ -151,8 +151,28 @@
       return `<p class="cs-invite">📚 ${ZG.esc(ZG.t("Тебе запросили на курс «{0}»: {1}.", ZG.t(d.name), ZG.t(d.sub)))} ${ZG.esc(ZG.t("Погодься з умовами нижче — і курс відкриється."))}</p>`;
     } catch (e) { return ""; }
   }
+  /* 20.12: мова за країною IP (Cloudflare /cdn-cgi/trace на домені нашого сервера; нічого не зберігаємо).
+     Лише для нового користувача, лише раз і лише поки він сам не обрав мову. */
+  let geoAsked = false, langTouched = false;
+  function geoLang(next) {
+    if (geoAsked || !ZG.API) return; geoAsked = true;
+    const P = new URLSearchParams(location.search);
+    if (P.get("lang") || P.get("g") || ZG.store.get("zg2:langwant", "")) return;
+    try { if (JSON.parse(localStorage.getItem("zg2:profile") || "{}").lang) return; } catch (e) { return; }
+    const ac = typeof AbortController === "function" ? new AbortController() : null;
+    const tm = setTimeout(() => { if (ac) ac.abort(); }, 2500);
+    fetch(ZG.API + "/cdn-cgi/trace", { cache: "no-store", signal: ac ? ac.signal : undefined }).then((r) => r.text()).then((txt) => {
+      clearTimeout(tm);
+      const m = /(?:^|\n)loc=([A-Z]{2})/.exec(txt || ""); if (!m) return;
+      const want = m[1] === "UA" ? "uk" : "en";
+      const c1 = ZG.$("#cs-1"), c2 = ZG.$("#cs-2");
+      if (langTouched || ZG.consent.ok() || want === ZG.lang || !ZG.$("#cs-lang") || (c1 && c1.checked) || (c2 && c2.checked)) return;
+      ZG.setLang(want); renderFoot(); gate(next);
+    }).catch(() => clearTimeout(tm));
+  }
   function gate(next) {
     ZG.setTheme(ZG.myTheme());
+    geoLang(next);
     const want = ZG.store.get("zg2:langwant", ""), gx = GATE_X[want] || null, t = gx ? Object.assign({}, T(), gx) : T();
     ZG.$("#app").innerHTML = `<div class="panel consent">
       <div class="seg" id="cs-lang" style="margin-bottom:8px">${["uk", "en"].map((l) => `<button data-l="${l}" aria-pressed="${ZG.lang === l && !gx}">${ZG.LANGS[l]}</button>`).join("")}</div>
@@ -165,9 +185,9 @@
       <label class="ck"><input type="checkbox" id="cs-1"> <span>${t.ck1a} <a href="#legal" class="cs-l">${t.ck1b}</a> ${t.ck1c} <a href="#legal" class="cs-l">${t.ck1d}</a> ${t.ck1e}</span></label>
       <label class="ck"><input type="checkbox" id="cs-2"> <span>${t.ck2}</span></label>
       <button class="btn wide" id="cs-go" disabled>${t.go}</button></div>`;
-    ZG.$$("#cs-lang [data-l]").forEach((b) => (b.onclick = () => { ZG.store.set("zg2:langwant", ""); ZG.setLang(b.dataset.l); renderFoot(); gate(next); }));
+    ZG.$$("#cs-lang [data-l]").forEach((b) => (b.onclick = () => { langTouched = true; ZG.store.set("zg2:langwant", ""); ZG.setLang(b.dataset.l); renderFoot(); gate(next); }));
     ZG.$("#cs-more").onchange = (e) => {
-      const v = e.target.value; ZG.store.set("zg2:langwant", v); if (v && ZG.lang === "ru") ZG.setLang("en"); renderFoot(); gate(next);
+      langTouched = true; const v = e.target.value; ZG.store.set("zg2:langwant", v); if (v && ZG.lang === "ru") ZG.setLang("en"); renderFoot(); gate(next);
       /* мову є в автоматичному перекладі → тихо завантажуємо словник і вмикаємо його (12.12.2026) */
       const code = v && ZG.autoLangByName ? ZG.autoLangByName(v) : "";
       if (code) ZG.i18nFetch(code).then(() => { if (ZG.store.get("zg2:langwant", "") !== v) return; ZG.setLang("custom"); renderFoot(); gate(next); }).catch(() => { if (ZG.store.get("zg2:langwant", "") !== v) return; ZG.i18nFallback(code); ZG.setLang("custom"); renderFoot(); gate(next); });
@@ -175,7 +195,7 @@
     const a = ZG.$("#cs-1"), b = ZG.$("#cs-2"), go = ZG.$("#cs-go");
     const upd = () => (go.disabled = !(a.checked && b.checked));
     a.onchange = upd; b.onchange = upd;
-    ZG.$$(".cs-l").forEach((el) => (el.onclick = (e) => { e.preventDefault(); ZG.go("legal"); const back = document.createElement("div"); back.className = "panel"; back.innerHTML = `<button class="btn wide" id="cs-back">${t.back}</button>`; ZG.$("#app").prepend(back); ZG.$("#cs-back").onclick = () => gate(next); }));
+    ZG.$$(".cs-l").forEach((el) => (el.onclick = (e) => { e.preventDefault(); ZG.go("legal"); const back = document.createElement("div"); back.className = "panel"; back.innerHTML = `<button class="btn wide" id="cs-back">${t.back}</button>`; /* 20.12: з екрана згоди — без «Назад» угорі (він вів одразу в гру), повернення до згоди — внизу, після умов */ const top = ZG.$("#app .cr-top"); if (top) top.remove(); ZG.$("#app").append(back); window.scrollTo(0, 0); ZG.$("#cs-back").onclick = () => gate(next); }));
     go.onclick = () => { ZG.consent.set(true); renderFoot(); next(); };
   }
   function renderFoot() {

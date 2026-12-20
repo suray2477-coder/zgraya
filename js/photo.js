@@ -113,15 +113,22 @@
   /* HTML блоку для екрана створення (вставляє creator.js перед кроками «свій AI-чат») */
   ZG.photoAI = {
     html: () => `<div class="cr-photo">
-        <button type="button" class="btn wide mk-main cr-phbtn" id="cr-photo"><span aria-hidden="true">📷</span> ${E(ZG.t("Сфотографувати аркуш"))}</button>
+        <div class="cr-phrow">
+          <button type="button" class="btn mk-main cr-phbtn" id="cr-photo"><span aria-hidden="true">📷</span> ${E(ZG.t("Камера"))}</button>
+          <button type="button" class="btn ghost cr-phbtn" id="cr-gal"><span aria-hidden="true">🖼️</span> ${E(ZG.t("З галереї"))}</button>
+        </div>
+        <input type="file" id="cr-phcam" accept="image/*" capture="environment" hidden>
         <input type="file" id="cr-phin" accept="image/*" multiple hidden>
         <small class="mute">${E(ZG.t("До {0} фото. Фотографуй лише аркуш — без облич і прізвищ. Безкоштовно {1} фото на день.", MAX, freeN()))}</small>
       </div>
       <p class="cr-or">${E(ZG.t("або у своєму AI-чаті — безкоштовно й без ліміту:"))}</p>`,
     bind: (ctx) => {
-      const btn = ZG.$("#cr-photo"), inp = ZG.$("#cr-phin");
+      /* 20.12: «Камера» відкриває камеру телефона одразу (capture), «З галереї» — вибір кількох готових фото */
+      const btn = ZG.$("#cr-photo"), cam = ZG.$("#cr-phcam"), gal = ZG.$("#cr-gal"), inp = ZG.$("#cr-phin");
       if (!btn || !inp) return;
-      btn.onclick = () => { inp.value = ""; inp.click(); };
+      if (cam) { btn.onclick = () => { cam.value = ""; cam.click(); }; cam.onchange = () => { if (cam.files && cam.files.length) run(cam.files, ctx); }; }
+      else btn.onclick = () => { inp.value = ""; inp.click(); };
+      if (gal) gal.onclick = () => { inp.value = ""; inp.click(); };
       inp.onchange = () => { if (inp.files && inp.files.length) run(inp.files, ctx); };
     },
   };
