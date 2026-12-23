@@ -35,28 +35,33 @@
   });
   const RUNKEY = () => "zg2:run:" + G.id;
   const pausable = (S) => !S.cfg.speed && !S.cfg.sim && !S.cfg.timer;
+  /** Картка, на яку вже відповіли, але «Далі» ще не натиснули, — пройдена: після F5 чи виходу продовжуємо з наступної (23.12). */
+  const nextI = (S) => S.i + (S.cur && S.cur.it === S.queue[S.i] && (S.cur.done || S.cur.retry) ? 1 : 0);
   function saveRun(S) {
     if (!pausable(S)) return;
-    try { ZG.store.set(RUNKEY(), { v: 1, ts: ZG.now(), cfg: S.cfg, mode: S.mode, queue: S.queue, planned: S.planned, i: S.i, right: S.right, total: S.total, streak: S.streak, best: S.best,
-      t0: S.t0, r0: S.r0, lv0: S.lv0, wrong: S.wrong, log: S.log, retries: S.retries, lives: S.lives, hp: S.hp, hpMax: S.hpMax }); } catch (e) {}
+    try { ZG.store.set(RUNKEY(), { v: 1, ts: ZG.now(), cfg: S.cfg, mode: S.mode, queue: S.queue, planned: S.planned, i: nextI(S), right: S.right, total: S.total, streak: S.streak, best: S.best,
+      t0: S.t0, r0: S.r0, lv0: S.lv0, wrong: S.wrong, log: S.log, retries: S.retries, lives: S.lives, hp: S.hp, hpMax: S.hpMax, dead: !!S.dead }); } catch (e) {}
   }
   function dropRun() { if (G) ZG.store.del(RUNKEY()); }
   function loadRun() {
     const r = G ? ZG.store.get(RUNKEY(), null) : null;
     if (!r) return null;
-    if (typeof r !== "object" || r.v !== 1 || ZG.now() - r.ts > 7 * ZG.DAY || !Array.isArray(r.queue) || r.i >= r.queue.length || r.queue.some((x) => !x || !BY[x.k])) { dropRun(); return null; }
+    if (typeof r !== "object" || r.v !== 1 || ZG.now() - r.ts > 7 * ZG.DAY || !Array.isArray(r.queue) || !r.queue.length || r.i > r.queue.length || r.queue.some((x) => !x || !BY[x.k])) { dropRun(); return null; }
     /* дані зі сховища/?imp= не довіряємо: числа — у межі, режим — лише відомий формат */
     const N = (v, lo, hi) => { v = +v; return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
     ["i", "right", "total", "streak", "best", "t0", "r0", "lv0", "lives", "hp", "hpMax", "retries"].forEach((k) => { if (r[k] != null && typeof r[k] !== "object") r[k] = N(r[k], 0, 4e12); });
     if (typeof r.mode !== "string" || !/^[a-z]{1,12}$/.test(r.mode)) { dropRun(); return null; }
     if (r.i < 0 || r.i !== Math.floor(r.i)) { dropRun(); return null; }
-    return r;
+    r.dead = r.dead === true;
+    return r; /* i === довжині черги: відповіли на все, лишився підсумок */
   }
   function resumeRun() {
     const r = loadRun(); if (!r) return hub();
     clearTick(); clearBanners();
     const S = Object.assign({ dRating: 0, penalty: 0, activeMs: 0, qStart: 0, paused: true, dead: false, flash: null, lastOk: {} }, r);
     delete S.v; delete S.ts;
+    if (!Array.isArray(S.log)) S.log = [];
+    S.log.forEach((x) => { if (x && BY[x.k]) S.lastOk[x.k] = !!x.ok; }); /* «спіймано» у «Втікачах» рахує й відповіді до паузи */
     renderQ(S);
   }
   /** Вихід із раунду: звичайний раунд — на паузу (продовжиш із меню), на час — завершити з підсумком. */
@@ -234,6 +239,14 @@
     if (bottom > top + h - 8) dy = bottom - (top + h - 8);         // кнопки під клавіатурою — піднімаємо
     if (r.top - dy < top + 8) dy = r.top - (top + 8);               // але саме поле не має сховатися зверху
     if (Math.abs(dy) > 2) window.scrollBy(0, dy);
+  }
+  /** Нове питання видно від самої картки: сторінка могла лишитися прокрученою до «Далі» чи до режимів у меню. */
+  function showQ() {
+    if (VV && baseH - VV.height > 120) return; /* клавіатура відкрита — прокручує keepVisible */
+    const card = ZG.$("#s-card"); if (!card) return;
+    window.scrollTo(0, 0);
+    const c = card.getBoundingClientRect(), dy = Math.min(c.bottom + 8 - window.innerHeight, c.top - 8);
+    if (dy > 0) window.scrollTo(0, dy);
   }
   function scheduleKeep() { kbTimers.forEach(clearTimeout); kbTimers = [0, 120, 350, 700].map((t) => setTimeout(keepVisible, t)); }
   ZG.coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
@@ -1257,6 +1270,7 @@
     }
     bilDecorate(S);
     typeQ();
+    showQ();
     S.qStart = ZG.now(); S.qReady = S.qStart + 350; S.paused = false; /* 350 мс після нового питання відповіді не приймаємо: подвійний тап по «Далі» */
     startTick(S);
     startQ(S);
@@ -1323,6 +1337,8 @@
       S.retries[k] = (S.retries[k] || 0) + 1;
       if (S.retries[k] <= S.cfg.retry) { S.queue.splice(Math.min(S.queue.length, S.i + 4), 0, { k, dir: null }); requeued = true; }
     }
+
+    saveRun(S); /* одразу, а не на наступному питанні: інакше після F5 та сама картка приносила рейтинг ще раз */
 
     if (pre() && c.choice && !S.cfg.sim) {
       if (ok) { ZG.haptic("success"); snd("answer_correct", { streak: S.streak }); if (S.streak >= 3) S.flash = null; return kidOk(S, c, btn); }
@@ -1554,7 +1570,12 @@
       if (notFirst.length) kind = "badge";
     }
 
-    P.sessions.push({ ts: ZG.now(), mode: S.mode, right: S.right, total: S.total, ms: Math.round(ms), dRating: r1 - S.r0 });
+    const firstSeen = {}; S.log.forEach((x) => { if (!(x.k in firstSeen)) firstSeen[x.k] = x.ok; });
+    const ft = Object.keys(firstSeen).length, fr = Object.values(firstSeen).filter(Boolean).length;
+    const useFirst = !S.cfg.sim && ft && ft < S.total;
+    const showR = useFirst ? fr : S.right, showT = useFirst ? ft : S.total;
+    /* у сесію (звідси — звіт репетитору й картка батькам) — те саме число, що бачить учень */
+    P.sessions.push({ ts: ZG.now(), mode: S.mode, right: showR, total: showT, ms: Math.round(ms), dRating: r1 - S.r0 });
     if (ZG.track) ZG.track("round_end", { gid: G.id, n: S.total });
     liveS = null;
     { /* курс: n — відсоток правильних у раунді; first — перший завершений раунд цього етапу/теми на пристрої;
@@ -1580,10 +1601,6 @@
       }).join("")}</div>` : "";
 
     /* повтори помилок у раунді не рахуємо як окремі питання: для рахунку, виклику й картки батькам — перша спроба на кожну картку */
-    const firstSeen = {}; S.log.forEach((x) => { if (!(x.k in firstSeen)) firstSeen[x.k] = x.ok; });
-    const ft = Object.keys(firstSeen).length, fr = Object.values(firstSeen).filter(Boolean).length;
-    const useFirst = !S.cfg.sim && ft && ft < S.total;
-    const showR = useFirst ? fr : S.right, showT = useFirst ? ft : S.total;
     renderEnd({ stageUp: !!S.stageUp, stage: S.stage,
       mode: S.mode, kicker, title, sub, right: showR, total: showT, r0: S.r0, r1, up, nb, wrongHtml, ms: Math.round(ms), nWrong: uniq(S.wrong).length, sim: !!S.cfg.sim,
       extra: extra + simHtml, snd: aborted ? "" : endSnd,
@@ -1631,6 +1648,7 @@
     onEnter = null; clearTick();
     const lg0 = ZG.league(R.r0), lg1 = ZG.league(R.r1), d = R.r1 - R.r0, L = LV();
     const leagueUp = lg1.min > lg0.min;
+    window.scrollTo(0, 0); /* підсумок — від рахунку, а не з місця, де була кнопка «Далі» */
     app().innerHTML = `<div class="s-end">
       <div class="panel s-endhead">
         <div class="s-kicker">${E(R.kicker)}</div>
