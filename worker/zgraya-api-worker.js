@@ -579,8 +579,25 @@ async function syncPut(req, env, id) {
   return json(req, { ok: true, ver: cur.ver + 1, ts: now }, 200, { "cache-control": "no-store" });
 }
 
+/* 23.12.2026: відбитки IP й лічильники минулих діб та прострочені лічильники кодів видаляємо (так обіцяє політика).
+   Не частіше ніж раз на годину на екземпляр worker і у фоні, щоб не гальмувати запит. */
+let purgedAt = 0;
+function purge(env, ctx) {
+  const now = Date.now();
+  if (!env.DB || now - purgedAt < 36e5) return;
+  purgedAt = now;
+  const day = new Date(now).toISOString().slice(0, 10);
+  const run = (sql, ...a) => env.DB.prepare(sql).bind(...a).run().catch(() => {}); /* таблиці ще може не бути */
+  const p = Promise.all([
+    run("delete from ai_quota where (length(day) = 10 and day < ?) or (length(day) = 7 and day < ?)", day, day.slice(0, 7)),
+    run("delete from redeem_tries where exp < ?", now),
+  ]);
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+}
+
 export default {
   async fetch(req, env, ctx) {
+    purge(env, ctx);
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return empty(req, 204);
     try {
