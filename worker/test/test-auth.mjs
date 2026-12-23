@@ -220,5 +220,27 @@ const req2 = new Request("https://api.test/api/auth/tg/start", { method: "POST",
 const r2 = await mod.authRoute(req2, env, new URL(req2.url), json, isOwner);
 ok(r2.status === 503 && !tgCalls.slice(before).some((c) => c.method === "setWebhook"), "бот: чужий вебхук не перезаписуємо");
 
+/* --- перебір кодів: 20 невдалих спроб з адреси за 15 хв --- */
+const red = async (code, ip, did = "bruteDevice01", e = env) => {
+  const q = new Request("https://api.test/api/pro/redeem", { method: "POST", headers: { "cf-connecting-ip": ip }, body: JSON.stringify({ code, did }) });
+  const x = await authRoute(q, e, new URL(q.url), json, isOwner); return { status: x.status, j: await x.json() };
+};
+const joinCode = (c) => env.DB.raw.prepare("insert into join_codes (code, acct, exp) values (?, ?, ?)").run(c, env.DB.raw.prepare("select id from accounts limit 1").get().id, Date.now() + 9e5);
+env.FAMILY_MAX = env.FAMILY_FREE_MAX = "99";
+let st = (await Promise.all(Array.from({ length: 60 }, (_, i) => red(String(100000 + i), "10.0.0.1", "brute" + (1000 + i))))).map((x) => x.status);
+ok(st.filter((x) => x === 404).length === 20 && st.filter((x) => x === 429).length === 40, "60 паралельних спроб з різних пристроїв однієї адреси: перевірено лише 20");
+joinCode("654321");
+r = await red("654321", "10.0.0.1");
+ok(r.status === 429 && r.j.error === "tries" && r.j.wait >= 14 && r.j.wait <= 15, "після ліміту навіть правильний код не приймається, є час очікування");
+r = await red("654321", "10.0.0.2", "kidOtherIp01");
+ok(r.status === 200, "з іншої адреси код працює");
+for (let i = 0; i < 30; i++) { joinCode(String(700000 + i)); r = await red(String(700000 + i), "10.0.0.3", "classKid" + (100 + i)); if (r.status !== 200) break; }
+ok(r.status === 200, "30 правильних кодів поспіль з однієї адреси: успішні спроби ліміт не витрачають");
+env.DB.raw.exec("update redeem_tries set exp = 1");
+r = await red("111111", "10.0.0.1");
+ok(r.status === 404, "через 15 хв спроби знову доступні");
+ok(!JSON.stringify(env.DB.raw.prepare("select * from redeem_tries").all()).includes("10.0.0"), "IP-адреси в базі немає, лише хеш");
+ok(_test.ipNet("2001:db8:1:2:aaaa::1") === _test.ipNet("2001:0db8:1:2::ffff") && _test.ipNet("2001:db8::1") === "2001:db8:0:0" && _test.ipNet("2001:db8:1:3::1") !== _test.ipNet("2001:db8:1:2::1") && _test.ipNet("10.0.0.1") === "10.0.0.1", "IPv6 рахуємо за мережею /64");
+
 console.log(fails ? `\n${fails} перевірок не пройшли` : "\nУсі перевірки пройшли");
 process.exit(fails ? 1 : 0);

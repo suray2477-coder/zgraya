@@ -10,6 +10,7 @@
      TG_BOT_TOKEN      — токен @zgraya_org_bot; без нього входу через Telegram немає
      TG_BOT_NAME       — ім'я бота без @ (за замовчуванням zgraya_org_bot)
      TRIAL_DAYS (14), FAMILY_MAX (5 пристроїв дітей з Pro), FAMILY_FREE_MAX (2 без Pro),
+     REDEEM_TRIES (20) — скільки невдалих кодів з однієї адреси за 15 хв,
      LEGACY_CODES_UNTIL (2026-12-31) — до цієї дати ще приймаються старі коди ZGFRND-/ZGPRO- (кожен один раз)
 
    Маршрути:
@@ -50,6 +51,7 @@ const SCHEMA = [
   "create table if not exists devices (id text primary key, acct text not null default '', kind text not null, label text not null default '', pro_until integer not null default 0, created integer not null, seen integer not null default 0)",
   "create index if not exists devices_acct on devices (acct)",
   "create table if not exists join_codes (code text primary key, acct text not null, exp integer not null)",
+  "create table if not exists redeem_tries (k text primary key, n integer not null, exp integer not null)",
   "create table if not exists auth_codes (code text primary key, cred text not null, exp integer not null)",
   "create table if not exists tg_logins (token text primary key, did text not null, exp integer not null, tg text not null default '')",
   "create table if not exists pro_codes (code text primary key, days integer not null, note text not null default '', created integer not null, used_by text not null default '', used_at integer not null default 0)",
@@ -86,6 +88,9 @@ export async function ticketPro(req, env) {
 export async function ticketPool(req, env) {
   const p = await readTicket(req, env);
   if (!p || !(Math.max(p.pu || 0, p.te || 0) > Date.now())) return null;
+  /* від'єднаний пристрій: квиток підписано на 7 днів, але рядка в devices уже немає (або він в іншій родині) */
+  const dev = await env.DB.prepare("select acct from devices where id = ?").bind(p.d || "").first();
+  if (!dev || (dev.acct || "") !== (p.a || "")) return null;
   return p.a ? "a:" + p.a : p.d ? "d:" + p.d : null;
 }
 const trialDays = (env) => Number(env.TRIAL_DAYS) || 14;
@@ -323,7 +328,29 @@ function legacyHash(s) { /* копія ZG.hash з js/core.js (djb2 → base36) *
   return (h >>> 0).toString(36);
 }
 
+/* ---------- перебір кодів (23.12.2026) ----------
+   6 цифр — лише мільйон варіантів, тож з однієї адреси приймаємо REDEEM_TRIES невдалих спроб за 15 хв (стільки живе код).
+   Спробу рахуємо до перевірки коду, щоб паралельні запити не проскочили; успішну повертаємо. IP не зберігаємо, лише HMAC. */
+const TRY_WINDOW = 15 * 60000;
+function ipNet(ip) { /* IPv6: одному абонентові дають цілу мережу /64, тому рахуємо її, а не окрему адресу */
+  ip = String(ip || "");
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [a, z] = ip.toLowerCase().split("::"), l = a ? a.split(":") : [], r = z ? z.split(":") : [];
+  const g = z === undefined ? l : l.concat(Array(Math.max(0, 8 - l.length - r.length)).fill("0"), r);
+  return g.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
 async function redeem(req, env, json) {
+  const k = b64u(await hmac(env.AUTH_SECRET, "redeem|" + ipNet(req.headers.get("cf-connecting-ip")))).slice(0, 24), now = Date.now();
+  await env.DB.prepare("delete from redeem_tries where exp < ?").bind(now).run();
+  const t = await env.DB.prepare("insert into redeem_tries (k, n, exp) values (?, 1, ?) on conflict(k) do update set n = n + 1 returning n, exp").bind(k, now + TRY_WINDOW).first();
+  if (t && t.n > (Number(env.REDEEM_TRIES) || 20)) return json(req, { error: "tries", wait: Math.max(1, Math.ceil((t.exp - now) / 60000)) }, 429, { "cache-control": "no-store" });
+  const res = await redeemCode(req, env, json);
+  /* код уже використано: збій лічильника не має перетворити успіх на помилку */
+  if (res.ok) try { await env.DB.prepare("update redeem_tries set n = n - 1 where k = ? and n > 0").bind(k).run(); } catch (e) {}
+  return res;
+}
+
+async function redeemCode(req, env, json) {
   const b = await body(req);
   if (!b || !DID.test(b.did || "")) return json(req, { error: "bad request" }, 400);
   const code = String(b.code || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -447,4 +474,4 @@ export async function authRoute(req, env, url, json, isOwner) {
   return json(req, { error: "not found" }, 404);
 }
 
-export const _test = { sign, readTicket, verifyTelegram, legacyHash, checkString };
+export const _test = { sign, readTicket, verifyTelegram, legacyHash, checkString, ipNet, ensure };

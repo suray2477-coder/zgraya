@@ -23,6 +23,11 @@ const other = await _test.sign(env, { a: "acct2", d: "otherDev0001", x, k: "adul
 const expired = await _test.sign(env, { a: "acct3", d: "oldDev000001", x, k: "adult", pu: Date.now() - 1000, te: 0 });
 const devOnly = await _test.sign(env, { a: "", d: "legacyDev001", x, k: "dev", pu: Date.now() + month, te: 0 });
 
+/* сервер звіряє, що пристрій досі у своїй родині */
+await _test.ensure(env);
+for (const [id, acct, kind] of [["adultDev0001", "acct1", "adult"], ["kidDev000001", "acct1", "kid"], ["kidDev000002", "acct1", "kid"], ["otherDev0001", "acct2", "adult"], ["oldDev000001", "acct3", "adult"], ["legacyDev001", "", "dev"]])
+  env.DB.raw.prepare("insert into devices (id, acct, kind, created) values (?, ?, ?, 0)").run(id, acct, kind);
+
 let r = await ai("adultDev0001", adult);
 ok(r.status === 200 && r.j.per === "month" && r.j.lim === 4 && r.j.left === 3, "Pro: перша гра з фото, лишилось 3 з 4 на місяць");
 r = await ai("kidDev000001", kid1, "2.2.2.2");
@@ -46,6 +51,12 @@ r = await ai("freeDev00001", null, "7.7.7.7"); r = await ai("freeDev00001", null
 ok(r.status === 200 && r.j.left === 0, "без Pro: 2 на добу на пристрій");
 r = await ai("freeDev00001", null, "7.7.7.7");
 ok(r.status === 429 && r.j.per === "day", "без Pro третя за добу відхилена з per=day");
+env.DB.raw.exec("delete from devices where id = 'kidDev000001'");
+r = await ai("kidDev000001", kid1, "8.8.8.8");
+ok(r.status === 200 && r.j.per === "day", "від'єднаний пристрій дитини: Pro-ліміту немає одразу, хоча квиток ще підписаний");
+env.DB.raw.exec("update devices set acct = 'acct2' where id = 'kidDev000002'");
+r = await ai("kidDev000002", kid2, "8.8.4.4");
+ok(r.status === 200 && r.j.per === "day", "пристрій перейшов в іншу родину: старий квиток не дає пулу попередньої");
 const rows = env.DB.raw.prepare("select day, k, n from ai_quota where k like 'm:%' order by k").all();
 ok(rows.length === 3 && rows[0].k === "m:a:acct1" && rows[0].n === 4 && /^\d{4}-\d{2}$/.test(rows[0].day), "лічильник родини — один рядок на місяць");
 if (fails) { console.log(fails + " перевірок не пройшли"); process.exit(1); } else console.log("Усі перевірки пройшли");
