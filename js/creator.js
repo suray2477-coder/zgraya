@@ -59,6 +59,8 @@
     el.innerHTML = `<a class="zg-prochip ${cls}" href="#pro" id="zg-prochip">${E(txt)}</a>`;
     $("#zg-prochip").onclick = (e) => { e.preventDefault(); nav("pro"); };
   }
+  /* Pro щойно ввімкнули кодом або вимкнули (від'єднали пристрій) — оновлюємо позначку без перезавантаження */
+  document.addEventListener("zg:pro", () => { if ($("#zg-prochip")) proChip(); });
   /** Перекласти підписи кнопок, які генерує ядро (ZG.shareButtons). */
   function localizeShare(id) {
     const b = document.getElementById(id); if (!b) return;

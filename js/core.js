@@ -1243,7 +1243,7 @@
       const r = await fetch(ZG.API + path, body === undefined ? { headers: h, cache: "no-store" } : { method: "POST", headers: h, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ticket) ZG.pro.save(j);
-      if (r.status === 401 && auth && t && j.error !== "denied") ZG.pro.signOut(true);
+      if (r.status === 401 && auth && t && j.error !== "denied") ZG.pro.signOut();
       return r.ok ? j : Object.assign({ error: "server" }, j, { status: r.status });
     } catch (e) { return { error: "offline" }; }
   };
@@ -1291,11 +1291,12 @@
     },
     api: proApi,
     config: () => (ZG.pro._cfg = ZG.pro._cfg || proApi("/api/auth/config").then((j) => (j && !j.error ? j : null))),
-    /** Оновити квиток (не частіше ніж раз на 6 год або коли прострочений). */
+    /** Оновити квиток (не частіше ніж раз на 6 год або коли прострочений). Пристрій дитини — щоразу, як відкрили сайт,
+        і коли повернулися на вкладку (не частіше ніж раз на хвилину): якщо батьки його від'єднали, Pro вимикається одразу, а не через 6 год (23.12). */
     async refresh(force) {
       const a = ZG.store.get("zg2:acct", null);
       if (!a || !a.t) return;
-      if (!force && ZG.now() - (a.at || 0) < 6 * 36e5 && (a.st && a.st.x) > ZG.now()) return;
+      if (!force && Math.abs(ZG.now() - (a.at || 0)) < (a.st && a.st.k === "kid" ? 6e4 : 6 * 36e5) && (a.st && a.st.x) > ZG.now()) return;
       await proApi("/api/auth/me", {}, true);
     },
     /** Вхід дорослого: prov "google" | "telegram", data — {cred} або {widget}/{init}; role — parent | tutor | student. */
@@ -1326,6 +1327,7 @@
       return ({ offline: ZG.t("Немає зв'язку з сервером. Спробуй ще раз, коли з'явиться інтернет."), used: ZG.t("Цей код уже використано."),
         code: ZG.t("Код не підходить. Перевір літери й цифри."), family_full: ZG.t("До цього дорослого вже під'єднано максимум пристроїв."),
         adult_device: ZG.t("Цей пристрій належить дорослому. Код для дитини введіть на її телефоні."), login: ZG.t("Спершу увійдіть як дорослий."),
+        tries: ZG.t("Забагато спроб. Спробуй ще раз через {0} хв.", (r && r.wait) || 15),
         denied: ZG.t("Вхід не підтверджено. Спробуйте ще раз."), "auth not configured": ZG.t("Вхід ще не налаштовано на сервері.") })[e] || ZG.t("Щось пішло не так. Спробуй ще раз.");
     },
     payLink: (cc) => (cc === "UA" ? ZG.PAY_LINKS.UA : ZG.PAY_LINKS.EU) || "",
@@ -1372,7 +1374,8 @@
       return;
     }
     const P = ZG.params;
-    ZG.pro.refresh();
+    ZG.pro.refresh(ZG.pro.who() === "kid");
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && ZG.pro.who() === "kid") ZG.pro.refresh(); });
     if (P.get("gc") || P.get("gce")) {
       /* повернення з входу Google на телефоні (ux_mode redirect, 20.12): сервер віддав одноразовий код, міняємо його на квиток */
       const gc = P.get("gc"), err = P.get("gce");

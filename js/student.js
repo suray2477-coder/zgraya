@@ -557,6 +557,10 @@
     return a[Math.floor(Math.random() * a.length)];
   }
 
+  /* Pro вимкнули чи ввімкнули, поки відкрито меню гри, — перемальовуємо замки на режимах; розпочатий раунд не чіпаємо */
+  let wasPro = null;
+  document.addEventListener("zg:pro", () => { const p = ZG.pro.isPro(); if (G && ZG.curRoute === "play" && ZG.$(".s-hub") && p !== wasPro) hub(); wasPro = p; });
+
   /* ---------- маршрут ---------- */
   ZG.route("play", function () {
     onEnter = null; clearTick();
