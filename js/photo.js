@@ -20,7 +20,9 @@
     return d;
   };
   const isPro = () => !!(ZG.pro && ZG.pro.isPro && ZG.pro.isPro());
-  const freeN = () => (isPro() ? 10 : 3);
+  const freeN = () => 3;
+  /* Pro: спільний ліміт родини на місяць (рішення власника 20.12), рахує сервер */
+  const PRO_MONTH = 30;
 
   /* стиснення: canvas прибирає EXIF і геодані */
   const shrink = (file) => new Promise((res, rej) => {
@@ -56,18 +58,20 @@
     if (how) { how.scrollIntoView({ behavior: "smooth", block: "center" }); how.classList.remove("ph-flash"); void how.offsetWidth; how.classList.add("ph-flash"); }
   };
   const MSG = {
-    limit: () => ZG.t("Сьогоднішні {0} фото використано. Зроби гру у своєму AI-чаті — безкоштовно й без ліміту, або спробуй Pro.", freeN()),
+    limit: (d) => d && d.per === "month"
+      ? ZG.t("Цього місяця {0} ігор з фото для родини вже використано. Зроби гру у своєму AI-чаті — безкоштовно й без ліміту. З 1-го числа ліміт оновиться.", d.lim || PRO_MONTH)
+      : ZG.t("Сьогоднішні {0} фото використано. Зроби гру у своєму AI-чаті — безкоштовно й без ліміту, або спробуй Pro.", (d && d.lim) || freeN()),
     budget: () => ZG.t("Зараз не вдалося — зроби гру у своєму AI-чаті. Це безкоштовно й без ліміту."),
     unavailable: () => ZG.t("Зараз не вдалося — зроби гру у своєму AI-чаті. Це безкоштовно й без ліміту."),
     offline: () => ZG.t("Немає інтернету. Зроби гру у своєму AI-чаті, коли з'явиться зв'язок, або спробуй ще раз."),
     unreadable: () => ZG.t("Не вдалося прочитати аркуш. Сфотографуй рівно, при доброму світлі, щоб текст був чіткий, — або зроби у своєму AI-чаті."),
     bot: () => ZG.t("Зараз не вдалося — зроби гру у своєму AI-чаті. Це безкоштовно й без ліміту."),
   };
-  const fail = (code) => {
-    const m = (MSG[code] || MSG.unavailable)();
+  const fail = (code, d) => {
+    const m = (MSG[code] || MSG.unavailable)(d);
     const b = show(`<div class="ph-ic" aria-hidden="true">📷</div><p class="ph-msg">${E(m)}</p>
       <button type="button" class="btn wide" id="ph-chat">${E(ZG.t("Зробити у своєму AI-чаті"))}</button>
-      ${code === "limit" && !isPro() ? `<button type="button" class="btn ghost wide" id="ph-pro">⭐ ${E(ZG.t("Pro: 10 фото на день"))}</button>` : ""}
+      ${code === "limit" && !isPro() && !(d && d.per === "month") ? `<button type="button" class="btn ghost wide" id="ph-pro">⭐ ${E(ZG.t("Pro: {0} ігор з фото на місяць для родини", PRO_MONTH))}</button>` : ""}
       ${code === "unreadable" || code === "offline" ? `<button type="button" class="btn ghost wide" id="ph-again">${E(ZG.t("Спробувати ще раз"))}</button>` : ""}
       <button type="button" class="linkbtn ph-x" id="ph-close">${E(ZG.t("Закрити"))}</button>`);
     ZG.$("#ph-chat", b).onclick = toChat;
@@ -101,13 +105,15 @@
     } catch (e) { clearTimeout(tmo); if (!cancelled) fail(navigator.onLine ? "unavailable" : "offline"); return; }
     clearTimeout(tmo);
     if (cancelled) return;
-    if (!r.ok || !data.text) { fail(data.error || "unavailable"); return; }
+    if (!r.ok || !data.text) { fail(data.error || "unavailable", data); return; }
     close();
     const ta = ctx.ta;
     ta.value = ZG.normalizeMaterial ? ZG.normalizeMaterial(data.text) : data.text;
     ctx.fireInput();
     if (ctx.wiki) setTimeout(() => ctx.wiki(), 300); /* звірка з Вікіпедією — у фоні */
-    ZG.toast(typeof data.left === "number" ? ZG.t("Готово! Перевір картки. Сьогодні ще фото: {0}", data.left) : ZG.t("Готово! Перевір картки."));
+    ZG.toast(typeof data.left !== "number" ? ZG.t("Готово! Перевір картки.")
+      : data.per === "month" ? ZG.t("Готово! Перевір картки. Цього місяця родині ще ігор з фото: {0}", data.left)
+      : ZG.t("Готово! Перевір картки. Сьогодні ще фото: {0}", data.left));
     setTimeout(() => { const p = ZG.$("#cr-preview") || ta; p.scrollIntoView({ behavior: "smooth", block: "center" }); }, 250);
   }
 
@@ -120,7 +126,7 @@
         </div>
         <input type="file" id="cr-phcam" accept="image/*" capture="environment" hidden>
         <input type="file" id="cr-phin" accept="image/*" multiple hidden>
-        <small class="mute">${E(ZG.t("До {0} фото. Фотографуй лише аркуш — без облич і прізвищ. Безкоштовно {1} фото на день.", MAX, freeN()))}</small>
+        <small class="mute">${E((isPro() ? ZG.t("До {0} фото. Фотографуй лише аркуш — без облич і прізвищ. З Pro — {1} ігор з фото на місяць на всю родину.", MAX, PRO_MONTH) : ZG.t("До {0} фото. Фотографуй лише аркуш — без облич і прізвищ. Безкоштовно {1} фото на день.", MAX, freeN())))}</small>
       </div>
       <p class="cr-or">${E(ZG.t("або у своєму AI-чаті — безкоштовно й без ліміту:"))}</p>`,
     bind: (ctx) => {
