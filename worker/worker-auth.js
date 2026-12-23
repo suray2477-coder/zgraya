@@ -345,7 +345,8 @@ async function redeem(req, env, json) {
   const t = await env.DB.prepare("insert into redeem_tries (k, n, exp) values (?, 1, ?) on conflict(k) do update set n = n + 1 returning n, exp").bind(k, now + TRY_WINDOW).first();
   if (t && t.n > (Number(env.REDEEM_TRIES) || 20)) return json(req, { error: "tries", wait: Math.max(1, Math.ceil((t.exp - now) / 60000)) }, 429, { "cache-control": "no-store" });
   const res = await redeemCode(req, env, json);
-  if (res.ok) await env.DB.prepare("update redeem_tries set n = n - 1 where k = ? and n > 0").bind(k).run();
+  /* код уже використано: збій лічильника не має перетворити успіх на помилку */
+  if (res.ok) try { await env.DB.prepare("update redeem_tries set n = n - 1 where k = ? and n > 0").bind(k).run(); } catch (e) {}
   return res;
 }
 
