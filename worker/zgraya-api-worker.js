@@ -17,12 +17,13 @@
         приєднання пристрою дитини; секрети AUTH_SECRET, GOOGLE_CLIENT_ID, TG_BOT_TOKEN — див. worker-auth.js.
    POST /api/ai/cards — «Фото аркуша → гра» (ТЗ tz-photo-ai.md, гілка photo, 05.12.2026): до 4 фото (base64 JPEG) + запит конструктора
         → Gemini (GEMINI_KEY, модель AI_MODEL) → текст карток у форматі «питання ; відповідь ; пояснення ; хибні». Фото ніде не зберігаються.
-        Ліміти: AI_FREE_DAY (3) / AI_PRO_DAY (10) запитів на пристрій і на хеш IP за добу (таблиця ai_quota), денна стеля AI_DAY_CAP (300, таблиця ai_daily),
+        Ліміти: без Pro — AI_FREE_DAY (3) запити на пристрій і ×3 на хеш IP за добу; з Pro — AI_PRO_MONTH (30) ігор з фото
+        на місяць на всю родину (акаунт дорослого + пристрої дітей, рішення власника 20.12; таблиця ai_quota), денна стеля AI_DAY_CAP (300, таблиця ai_daily),
         необов'язково Cloudflare Turnstile (TURNSTILE_SECRET). Відмова → {error: limit|budget|unavailable|unreadable|bot} → сайт показує запасний шлях. */
 
 import VOICES_PAGE from "./voices_page.js";
 import { i18nRoute } from "./worker-i18n.js"; /* 12.12.2026: переклад інтерфейсу, див. worker-i18n.js */
-import { authRoute, ticketPro } from "./worker-auth.js"; /* 20.12.2026: вхід дорослих, серверний Pro, коди, див. worker-auth.js */
+import { authRoute, ticketPool } from "./worker-auth.js"; /* 20.12.2026: вхід дорослих, серверний Pro, коди, див. worker-auth.js */
 
 const ORIGINS = new Set(["https://zgraya.org", "https://www.zgraya.org", "https://suray2477-coder.github.io"]);
 const cors = (req) => {
@@ -367,6 +368,11 @@ const aiErr = async (req, env, code, status, n, detail) => {
   } catch (e) { /* статистика не критична */ }
   return json(req, detail ? { error: code, detail } : { error: code }, status);
 };
+/* ліміт вичерпано: сайт показує, чи це денний ліміт пристрою, чи місячний ліміт родини з Pro */
+const aiErrLim = async (req, env, n, per, lim) => {
+  try { await env.DB.prepare("insert into events (type, kind, n) values ('ai_cards', 'limit', ?)").bind(n || 0).run(); } catch (e) { /* не критично */ }
+  return json(req, { error: "limit", per, lim }, 429);
+};
 async function aiCards(req, env) {
   const raw = await req.text();
   if (raw.length > 6.5e6) return json(req, { error: "too big" }, 413);
@@ -388,12 +394,16 @@ async function aiCards(req, env) {
     env.DB.prepare("create table if not exists ai_quota (day text not null, k text not null, n integer not null default 0, primary key (day, k))"),
     env.DB.prepare("create table if not exists ai_daily (day text primary key, n integer not null default 0, ok integer not null default 0, imgs integer not null default 0)"),
   ]);
-  /* 20.12.2026: Pro беремо з підписаного квитка (Authorization), а не з поля pro, яке надсилає браузер */
-  const lim = (await ticketPro(req, env)) ? Number(env.AI_PRO_DAY) || 10 : Number(env.AI_FREE_DAY) || 3;
-  /* з однієї адреси (школа, сім'я) — утричі більше, ніж з одного пристрою */
-  const usedDev = await env.DB.prepare("select n from ai_quota where day = ? and k = ?").bind(day, "d:" + dev).first();
-  const usedIp = await env.DB.prepare("select n from ai_quota where day = ? and k = ?").bind(day, "i:" + ip).first();
-  if ((usedDev && usedDev.n >= lim) || (usedIp && usedIp.n >= lim * 3)) return aiErr(req, env, "limit", 429, imgs.length);
+  /* 20.12.2026: Pro беремо з підписаного квитка (Authorization), а не з поля pro, яке надсилає браузер.
+     Pro: один лічильник на місяць для всієї родини (day = «РРРР-ММ», k = «m:a:<акаунт>»), без денного й IP-ліміту.
+     Без Pro: як було — на пристрій за добу і втричі більше з однієї адреси (школа, сім'я). */
+  const pool = await ticketPool(req, env);
+  const per = pool ? "month" : "day";
+  const lim = pool ? Number(env.AI_PRO_MONTH) || 30 : Number(env.AI_FREE_DAY) || 3;
+  const qd = pool ? day.slice(0, 7) : day, qk = pool ? "m:" + pool : "d:" + dev;
+  const used = await env.DB.prepare("select n from ai_quota where day = ? and k = ?").bind(qd, qk).first();
+  const usedIp = pool ? null : await env.DB.prepare("select n from ai_quota where day = ? and k = ?").bind(day, "i:" + ip).first();
+  if ((used && used.n >= lim) || (usedIp && usedIp.n >= lim * 3)) return aiErrLim(req, env, imgs.length, per, lim);
   const cap = Number(env.AI_DAY_CAP) || 300;
   const d = await env.DB.prepare("insert into ai_daily (day, n, imgs) values (?, 1, ?) on conflict(day) do update set n = n + 1, imgs = imgs + excluded.imgs returning n").bind(day, imgs.length).first();
   if (d && d.n > cap) return aiErr(req, env, "budget", 503, imgs.length);
@@ -432,12 +442,12 @@ async function aiCards(req, env) {
   const cards = clean.split(/\r?\n/).filter((l) => l.split(";").length >= 2).length;
   if (!clean || /^UNREADABLE\b/.test(clean) || cards < 2) return aiErr(req, env, "unreadable", 422, imgs.length, clean.slice(0, 160));
   await env.DB.batch([
-    env.DB.prepare("insert into ai_quota (day, k, n) values (?, ?, 1) on conflict(day, k) do update set n = n + 1").bind(day, "d:" + dev),
-    env.DB.prepare("insert into ai_quota (day, k, n) values (?, ?, 1) on conflict(day, k) do update set n = n + 1").bind(day, "i:" + ip),
+    env.DB.prepare("insert into ai_quota (day, k, n) values (?, ?, 1) on conflict(day, k) do update set n = n + 1").bind(qd, qk),
+    ...(pool ? [] : [env.DB.prepare("insert into ai_quota (day, k, n) values (?, ?, 1) on conflict(day, k) do update set n = n + 1").bind(day, "i:" + ip)]),
     env.DB.prepare("update ai_daily set ok = ok + 1 where day = ?").bind(day),
     env.DB.prepare("insert into events (type, kind, n) values ('ai_cards', 'ok', ?)").bind(Date.now() - t0),
   ]);
-  return json(req, { text: clean, model, think, cards, left: Math.max(0, lim - ((usedDev && usedDev.n) || 0) - 1) }, 200, { "cache-control": "no-store" });
+  return json(req, { text: clean, model, think, cards, per, lim, left: Math.max(0, lim - ((used && used.n) || 0) - 1) }, 200, { "cache-control": "no-store" });
 }
 
 /* ---------- Вікіпедія (06.12.2026, рішення власника: варіанти 2 і 3) ----------
