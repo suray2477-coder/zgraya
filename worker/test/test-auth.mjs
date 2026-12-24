@@ -92,7 +92,7 @@ ok(r.status === 401, "дитина не може видавати коди");
 for (const d of ["kidDevice0002", "kidDevice0003"]) { const c = (await call("/api/family/code", {}, T1)).j.code; r = await call("/api/pro/redeem", { code: c, did: d }); }
 ok(r.status === 409 && r.j.error === "family_full", "ліміт пристроїв дітей (FAMILY_MAX=2) працює");
 r = await call("/api/family", null, T1);
-ok(r.j.devices.length === 2 && r.j.devices[0].label === "Оля", "дорослий бачить пристрої дітей");
+ok(r.j.devices.length === 2 && r.j.devices[0].label === "" && !JSON.stringify(env.DB.raw.prepare("select * from devices").all()).includes("Оля"), "дорослий бачить пристрої дітей; нік дитини на сервері не зберігаємо");
 ok(r.j.max === 2 && r.j.free === 1 && r.j.pro === 2, "з Pro (пробним) ліміт родини — FAMILY_MAX");
 { const a = await env.DB.prepare("select id, trial_start from accounts where trial_start > 0").first();
   await env.DB.prepare("update accounts set trial_start = 1 where id = ?").bind(a.id).run();

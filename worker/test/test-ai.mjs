@@ -59,4 +59,13 @@ r = await ai("kidDev000002", kid2, "8.8.4.4");
 ok(r.status === 200 && r.j.per === "day", "пристрій перейшов в іншу родину: старий квиток не дає пулу попередньої");
 const rows = env.DB.raw.prepare("select day, k, n from ai_quota where k like 'm:%' order by k").all();
 ok(rows.length === 3 && rows[0].k === "m:a:acct1" && rows[0].n === 4 && /^\d{4}-\d{2}$/.test(rows[0].day), "лічильник родини — один рядок на місяць");
+/* --- видалення минулих діб --- */
+const w2 = (await import("../zgraya-api-worker.js?purge")).default, today = new Date().toISOString().slice(0, 10);
+env.DB.raw.exec(`insert into ai_quota (day, k, n) values ('2020-01-01', 'i:old', 1), ('2020-01', 'm:a:old', 1), ('${today}', 'i:today', 1)`);
+const jobs = []; await w2.fetch(new Request("https://a/"), env, { waitUntil: (p) => jobs.push(p) }); await Promise.all(jobs);
+const left = env.DB.raw.prepare("select k from ai_quota").all().map((x) => x.k);
+ok(jobs.length === 1 && !left.includes("i:old") && !left.includes("m:a:old") && left.includes("i:today") && left.includes("m:a:acct1"), "минулі доби й місяці видалено, поточні лічильники на місці");
+const w3 = (await import("../zgraya-api-worker.js?purge2")).default, j3 = [];
+const r3 = await w3.fetch(new Request("https://a/"), { DB: fakeD1() }, { waitUntil: (p) => j3.push(p) }); await Promise.all(j3);
+ok(r3.status === 200 && j3.length === 1, "порожня база без таблиць: запит не падає");
 if (fails) { console.log(fails + " перевірок не пройшли"); process.exit(1); } else console.log("Усі перевірки пройшли");

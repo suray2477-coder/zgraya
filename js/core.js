@@ -1307,10 +1307,10 @@
       return proApi("/api/pro/trial", {}, true);
     },
     /** Код Pro (ZG-XXXX-XXXX, до 31.12.2026 також старі ZGFRND-/ZGPRO-) або 6 цифр від батьків. → {ok, st}|{error} */
-    activate(code, label) {
+    activate(code) {
       const c = String(code || "").trim();
       if (!c) return Promise.resolve({ error: "code" });
-      return proApi("/api/pro/redeem", { code: c, did: ZG.pro.did(), label: label || ((ZG.profile && ZG.profile.get && (ZG.profile.get() || {}).nick) || "") }, true)
+      return proApi("/api/pro/redeem", { code: c, did: ZG.pro.did() }, true) /* нік лишається на пристрої, як обіцяє політика (23.12) */
         .then((r) => (r && r.status === 404 && r.error === "not found" ? legacyActivate(c) : r));
     },
     familyCode: () => proApi("/api/family/code", {}, true),
