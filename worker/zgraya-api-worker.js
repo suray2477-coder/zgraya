@@ -17,7 +17,7 @@
         приєднання пристрою дитини; секрети AUTH_SECRET, GOOGLE_CLIENT_ID, TG_BOT_TOKEN — див. worker-auth.js.
    POST /api/ai/cards — «Фото аркуша → гра» (ТЗ tz-photo-ai.md, гілка photo, 05.12.2026): до 4 фото (base64 JPEG) + запит конструктора
         → Gemini (GEMINI_KEY, модель AI_MODEL) → текст карток у форматі «питання ; відповідь ; пояснення ; хибні». Фото ніде не зберігаються.
-        Ліміти: без Pro — AI_FREE_DAY (3) запити на пристрій і ×3 на хеш IP за добу; з Pro — AI_PRO_MONTH (30) ігор з фото
+        Ліміти: без Pro — AI_FREE_WEEK (3) ігор з фото на пристрій за тиждень (пн–нд, UTC; рішення власника 24.12) і не більше 3×AI_FREE_WEEK з хешу IP за добу; з Pro — AI_PRO_MONTH (30) ігор з фото
         на місяць на всю родину (акаунт дорослого + пристрої дітей, рішення власника 20.12; таблиця ai_quota), денна стеля AI_DAY_CAP (300, таблиця ai_daily),
         необов'язково Cloudflare Turnstile (TURNSTILE_SECRET). Відмова → {error: limit|budget|unavailable|unreadable|bot} → сайт показує запасний шлях. */
 
@@ -396,11 +396,12 @@ async function aiCards(req, env) {
   ]);
   /* 20.12.2026: Pro беремо з підписаного квитка (Authorization), а не з поля pro, яке надсилає браузер.
      Pro: один лічильник на місяць для всієї родини (day = «РРРР-ММ», k = «m:a:<акаунт>»), без денного й IP-ліміту.
-     Без Pro: як було — на пристрій за добу і втричі більше з однієї адреси (школа, сім'я). */
+     Без Pro (24.12.2026, рішення власника): 3 на пристрій за тиждень (day = «W<понеділок>», k = «w:<пристрій>»)
+     і за добу не більше втричі від ліміту з однієї адреси (школа, сім'я; хеш IP живе лише добу). */
   const pool = await ticketPool(req, env);
-  const per = pool ? "month" : "day";
-  const lim = pool ? Number(env.AI_PRO_MONTH) || 30 : Number(env.AI_FREE_DAY) || 3;
-  const qd = pool ? day.slice(0, 7) : day, qk = pool ? "m:" + pool : "d:" + dev;
+  const per = pool ? "month" : "week";
+  const lim = pool ? Number(env.AI_PRO_MONTH) || 30 : Number(env.AI_FREE_WEEK) || 3;
+  const qd = pool ? day.slice(0, 7) : weekKey(), qk = pool ? "m:" + pool : "w:" + dev;
   const used = await env.DB.prepare("select n from ai_quota where day = ? and k = ?").bind(qd, qk).first();
   const usedIp = pool ? null : await env.DB.prepare("select n from ai_quota where day = ? and k = ?").bind(day, "i:" + ip).first();
   if ((used && used.n >= lim) || (usedIp && usedIp.n >= lim * 3)) return aiErrLim(req, env, imgs.length, per, lim);
@@ -579,7 +580,12 @@ async function syncPut(req, env, id) {
   return json(req, { ok: true, ver: cur.ver + 1, ts: now }, 200, { "cache-control": "no-store" });
 }
 
-/* 23.12.2026: відбитки IP й лічильники минулих діб та прострочені лічильники кодів видаляємо (так обіцяє політика).
+/** Ключ тижня для безкоштовного ліміту: «W» + дата понеділка (UTC), 11 знаків — purge() відрізняє його від доби й місяця. */
+function weekKey(now = Date.now()) {
+  const d = new Date(now); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return "W" + d.toISOString().slice(0, 10);
+}
+/* 23.12.2026: відбитки IP й лічильники минулих діб, тижнів і місяців та прострочені лічильники кодів видаляємо (так обіцяє політика).
    Не частіше ніж раз на годину на екземпляр worker і у фоні, щоб не гальмувати запит. */
 let purgedAt = 0;
 function purge(env, ctx) {
@@ -589,7 +595,7 @@ function purge(env, ctx) {
   const day = new Date(now).toISOString().slice(0, 10);
   const run = (sql, ...a) => env.DB.prepare(sql).bind(...a).run().catch(() => {}); /* таблиці ще може не бути */
   const p = Promise.all([
-    run("delete from ai_quota where (length(day) = 10 and day < ?) or (length(day) = 7 and day < ?)", day, day.slice(0, 7)),
+    run("delete from ai_quota where (length(day) = 10 and day < ?) or (length(day) = 7 and day < ?) or (length(day) = 11 and day < ?)", day, day.slice(0, 7), weekKey(now)),
     run("delete from redeem_tries where exp < ?", now),
   ]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
