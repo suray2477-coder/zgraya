@@ -384,7 +384,6 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-kq-emo{font-size:clamp(56px,16vw,88px);line-height:1.1;letter-spacing:.04em}
 .s-kq-emo .emo{font-size:1em}
 .s-kq-txt{font:500 clamp(18px,5vw,24px)/1.3 var(--body);color:var(--ink);opacity:.85;margin-top:6px}
-.s-kask{text-align:center;font-size:17px}
 .s-opts.s-kid{grid-template-columns:1fr 1fr}
 .s-opts.s-kid .s-opt.s-opt-emo{font-size:clamp(52px,15vw,72px);min-height:clamp(104px,28vw,140px);line-height:1;padding:8px}
 .s-opts.s-kid .s-opt.s-opt-emo .emo{font-size:1em}
@@ -414,10 +413,6 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-opts.s-kid .s-opt.s-ktxt.s-kw2{font-size:clamp(15px,4.4vw,20px)}
 .s-opts.s-kid .s-opt.s-ktxt.s-kw3{font-size:clamp(13px,3.8vw,17px)}
 .s-opts.s-kid .s-kopt2{padding-top:40px}
-.s-from.s-from-kid{justify-content:flex-end;min-height:0}
-.s-kq-emo.s-kq-n3{font-size:clamp(44px,12vw,64px)}
-.s-kq-emo.s-kq-n5{font-size:clamp(40px,11.5vw,56px);letter-spacing:0;line-height:1}
-.s-kq-emo.s-kq-n5 .emo.pic{width:1.15em;height:1.15em}
 .s-hubtop{justify-content:flex-start;margin-bottom:6px}
 .s-resume{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-color:var(--accent)}
 .s-resume .row{gap:8px;flex-wrap:wrap}
@@ -477,3 +472,168 @@ details.s-badges>summary{cursor:pointer;list-style:none;display:flex;align-items
 details.s-badges>summary::-webkit-details-marker{display:none}
 details.s-badges>summary::after{content:"›";margin-left:auto;font-size:22px;line-height:1;color:var(--accent);transition:transform .15s}
 details.s-badges[open]>summary{margin-bottom:6px}details.s-badges[open]>summary::after{transform:rotate(90deg)}
+
+/* ===== 25.12: гра для малечі — все на одному екрані, без прокрутки (розміри малюнків і написів рахує kidFit у student.js) ===== */
+body.zg-game{overflow:hidden;overscroll-behavior:none}
+body.zg-game .topbar,body.zg-game .legal-foot{display:none}
+.s-kidplay{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;gap:6px;max-width:860px;margin:0 auto;overflow:hidden;
+  padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+body[data-theme=dos] .s-kidplay{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.s-kidplay .s-topbar{flex:none;margin:0;gap:8px}
+.s-kidplay #s-exit{flex:none;width:48px;min-height:44px;padding:0;font-size:22px}
+.s-kidplay .s-topbar .s-prog{flex:1}
+.s-kidplay .s-count{font-size:18px;white-space:nowrap}
+.s-kidplay .s-combo{margin-left:0;flex:none}
+.s-kidplay .s-rhy{flex:none;min-width:44px;min-height:44px;padding:0;font-size:20px}
+.s-kidplay .s-card{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px;margin:0;padding:8px}
+.s-kidplay .s-qt{flex:none;height:24px;margin:0}
+.s-kidplay .s-prompt.s-kq{flex:none;margin:0;font-size:inherit}
+.s-kidplay .s-kq-emo,.s-kidplay .s-ko-emo{display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:0;letter-spacing:0;line-height:1}
+.s-kidplay .s-kq-emo{font-size:48px}
+.s-kidplay .s-kq-emo .emo,.s-kidplay .s-ko-emo .emo{flex:none;display:flex;align-items:center;justify-content:center;vertical-align:0;line-height:1}
+.s-kidplay .s-kq-emo .emo.pic,.s-kidplay .s-opts.s-kid .s-opt .s-ko-emo .emo.pic{padding:2px 3px;transform:none}
+.s-kidplay .s-kq-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px}
+.s-kidplay .s-kq-txt{font:600 24px/1.18 var(--body);opacity:1;margin:0;text-wrap:balance;overflow-wrap:normal}
+.s-kidplay .s-say{flex:none;display:inline-flex;width:48px;min-height:48px;margin:0;padding:0;font-size:24px}
+.s-kidplay .s-opts.s-kid{flex:1 1 0;min-height:0;gap:8px;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr)}
+.s-kidplay .s-opts.s-kid.n2{grid-template-columns:1fr}
+.s-kidplay .s-opts.s-kid.n3 .s-optw:last-child{grid-column:1/-1}
+.s-kidplay .s-optw{min-height:0}
+.s-kidplay .s-opts.s-kid .s-opt{min-height:0;height:100%;padding:4px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;line-height:1.1}
+.s-kidplay .s-opts.s-kid .s-opt .s-ko-emo{flex:1 1 0;min-height:0}
+.s-kidplay .s-opts.s-kid .s-opt .s-ko-txt{flex:none;opacity:1;line-height:1.12;text-align:center;overflow-wrap:normal;text-wrap:balance}
+.s-kidplay .s-opts.s-kid .s-opt.s-ktxt{padding:40px 6px 8px}
+.s-kidplay .s-kt{display:block;text-align:center;line-height:1.12}
+.s-kidplay .s-opts.s-kid .s-hear{right:2px;top:2px}
+.s-kidplay .s-actions{flex:none;margin:0}
+.s-kidplay .s-actions .btn{min-height:48px;font-size:20px;padding:8px 12px}
+.s-kidplay .s-fb{flex:none}
+.s-kidplay .s-kidok,.s-kidplay .s-kidtry{margin:0;font-size:clamp(22px,6.4vw,32px)}
+.s-kidplay .s-kidexpl{margin-top:4px;font-size:clamp(18px,5vw,24px);line-height:1.25;max-height:26vh;overflow:auto}
+/* «Спробуй ще раз» — на місці смужки часу (вона вже зупинена), щоб квадратики не стрибали */
+.s-kidplay.retry .s-qt{display:none}
+.s-kidplay.retry .s-fb{order:-1;height:24px;display:flex;align-items:center;justify-content:center}
+.s-kidplay.retry .s-kidtry{font-size:20px;line-height:1;white-space:nowrap}
+/* відповідь є — правильний малюнок на весь простір */
+.s-kidplay.done .s-qt,.s-kidplay.done .s-optw:not(.isr){display:none}
+.s-kidplay.done .s-opts.s-kid{grid-template-columns:1fr}
+.s-kidplay.done .s-optw.isr{grid-column:1/-1}
+.s-kidplay.done .s-actions .btn{min-height:56px;font-size:24px}
+@media (max-height:560px){
+  .s-kidplay .s-opts.s-kid .s-hear{width:34px;height:34px}
+  .s-kidplay .s-opts.s-kid .s-hear::before{left:7px}.s-kidplay .s-opts.s-kid .s-hear::after{left:19px}
+  .s-kidplay .s-actions .btn{min-height:44px}
+  .s-kidplay.done .s-prompt.s-kq{display:none}
+}
+/* телефон боком: картинки питання поряд із написом, чотири квадратики в ряд */
+@media (orientation:landscape) and (max-height:520px){
+  .s-kidplay{max-width:none;gap:4px}
+  .s-kidplay .s-topbar{height:40px}
+  .s-kidplay #s-exit,.s-kidplay .s-rhy{min-height:40px}
+  .s-kidplay .s-card{padding:4px 8px;gap:4px}
+  .s-kidplay .s-qt,.s-kidplay.retry .s-fb{height:18px}
+  .s-kidplay .s-prompt.s-kq{display:flex;align-items:center;justify-content:center;gap:12px}
+  .s-kidplay .s-kq-emo{flex:0 0 48%}
+  .s-kidplay .s-kq-row{flex:1;margin:0}
+  .s-kidplay .s-opts.s-kid{grid-template-columns:repeat(4,1fr)}
+  .s-kidplay .s-opts.s-kid.n2{grid-template-columns:1fr 1fr}
+  .s-kidplay .s-opts.s-kid.n3{grid-template-columns:repeat(3,1fr)}
+  .s-kidplay .s-opts.s-kid.n3 .s-optw:last-child{grid-column:auto}
+  .s-kidplay .s-actions .btn,.s-kidplay.done .s-actions .btn{min-height:40px;padding:4px 12px;font-size:18px}
+  .s-kidplay .s-kidexpl{font-size:17px}
+}
+
+/* ===== 25.12: гра 6+ — нерухомий екран: прогрес угорі, кнопка внизу, рухається лише довгий текст у середині ===== */
+.s-shell{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:5;display:flex;flex-direction:column;gap:6px;width:100%;max-width:680px;margin:0 auto;overflow:hidden;
+  padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+body.zg-kb .s-shell{padding-bottom:8px}
+body[data-theme=dos]:not(.zg-kb) .s-shell{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.s-shell>*{flex:none}
+.s-shell .s-topbar,body.zg-kb .s-shell .s-topbar{margin:0;gap:8px}
+.s-shell #s-exit{flex:none;width:48px;min-height:44px;padding:0;font-size:22px}
+.s-tmid{flex:1;min-width:0;display:grid;gap:4px}
+.s-shell .s-modename{font-size:13px;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-shell .s-modename .s-shield{display:inline-block;width:11px;height:13px;margin:0 0 0 2px;vertical-align:-2px}
+.s-shell .s-prog{height:10px}
+.s-shell .s-count{font-size:17px;white-space:nowrap}
+.s-shell .s-combo{margin-left:0;flex:none}
+.s-shell .s-rhy{flex:none;min-width:44px;min-height:44px;padding:0;font-size:18px}
+.s-shell .s-blv{margin-left:0;flex:none}
+.s-shell .s-bosshud,.s-shell .s-speedhud{margin:0}
+.s-shell .s-card{position:relative;flex:1 1 0;min-height:0;margin:0;padding:10px;display:flex;flex-direction:column;gap:8px}
+.s-shell .s-qt{flex:none;height:22px;margin:0}
+.s-shell .s-flashbox{position:absolute;left:0;right:0;top:6px;z-index:2;min-height:0;margin:0;pointer-events:none}
+.s-shell .s-scroll{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;display:flex;flex-direction:column;margin:0 -10px;padding:2px 10px 6px}
+.s-shell .s-scroll>*{flex:none}
+.s-shell .s-prompt,body.zg-kb .s-shell .s-prompt{margin:auto 0 8px;padding-top:6px}
+.s-shell .s-prompt.emo-only{font-size:clamp(64px,26vmin,150px);line-height:1.15}
+.s-shell .s-say{margin:0 auto}
+.s-shell .s-ask{margin:auto 0 8px;padding-top:8px}
+.s-shell .s-eq{margin:auto 0 12px}.s-shell .s-micro{margin:auto 0 0;padding-top:8px}
+/* підказки під час набору: рядок завжди має своє місце, тож поява слів нічого не зсуває */
+.s-shell .s-sug,.s-shell .s-sug:empty{display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain;height:46px;margin:8px 0 0;scrollbar-width:none}
+.s-shell .s-sugb{flex:none;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-shell.done .s-sug{display:none}
+.s-shell .s-actions,body.zg-kb .s-shell .s-actions{flex:none;margin:0}
+.s-shell .s-actions .btn{height:54px;min-height:0;font-size:18px;line-height:1.15;padding-top:0;padding-bottom:0}
+.s-shell .s-fb>*{margin-top:10px}
+/* відповідь є: на екрані вибраний і правильний варіанти, решта не займає місця */
+.s-shell.done .s-prompt,.s-shell.done .s-ask{margin-top:0}
+.s-shell.done .s-ask,.s-shell.done .s-say,.s-shell.done .s-optw.off{display:none}
+.s-shell.done .s-opts+.s-fb .s-okbox .s-ans{display:none}
+/* гойдається лише питання, а не кнопка */
+.s-shell .s-card.shake{animation:none}.s-shell .s-card.shake .s-scroll{animation:s-shake .4s ease}
+/* «нижче є ще»: край тане, стрілка прокручує далі */
+.s-shell.more .s-scroll{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+.s-shell.above .s-scroll{-webkit-mask-image:linear-gradient(transparent,#000 24px);mask-image:linear-gradient(transparent,#000 24px)}
+.s-shell.above.more .s-scroll{-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 44px),transparent)}
+.s-down{display:none;position:absolute;left:50%;bottom:74px;z-index:3;width:44px;height:44px;margin-left:-22px;border:1.5px solid var(--line);border-radius:50%;background:var(--panel);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.s-down::before{content:"";position:absolute;left:50%;top:43%;width:11px;height:11px;border:solid var(--ink);border-width:0 3px 3px 0;transform:translate(-50%,-50%) rotate(45deg)}
+.s-shell.more .s-down{display:block}
+/* щільність: спершу відступи, потім шрифт */
+.s-shell.f1 .s-from{display:none}
+.s-shell.f1 .s-prompt{margin-bottom:4px;padding-top:0;font-size:clamp(20px,6vw,34px)}
+.s-shell.f1 .s-prompt.L2,.s-shell.f1 .s-prompt.L3{font-size:clamp(18px,4.9vw,24px)}
+.s-shell.f1 .s-prompt.emo-only{font-size:clamp(48px,17vmin,96px)}
+.s-shell.f1 .s-opts{gap:7px}.s-shell.f1 .s-opt{min-height:50px;font-size:19px;padding:6px 12px}
+.s-shell.f1 .s-opt.L1{font-size:17px}.s-shell.f1 .s-opt.L2{font-size:16px}.s-shell.f1 .s-opt.L3{font-size:15px}
+.s-shell.f1 .s-ask{margin-bottom:5px;padding-top:4px}.s-shell.f1 .s-fb>*{margin-top:6px}.s-shell.f1 .s-wrongbox,.s-shell.f1 .s-okbox{gap:6px}
+.s-shell.f1 .s-ans{padding:6px 12px}.s-shell.f1 .s-ans b{font-size:clamp(18px,5.4vw,26px)}
+.s-shell.f1 .s-in{min-height:50px}
+.s-shell.f1.done .s-wrongbox.dup .s-ans{display:none}
+.s-shell.f2 .s-prompt{font-size:clamp(18px,5vw,24px)}.s-shell.f2 .s-prompt.L2,.s-shell.f2 .s-prompt.L3{font-size:17px;line-height:1.22}
+.s-shell.f2 .s-prompt.emo-only{font-size:32px}
+.s-shell.f2 .s-ask{font-size:13px}
+.s-shell.f2 .s-opt{min-height:46px;font-size:17px}.s-shell.f2 .s-opt.L1,.s-shell.f2 .s-opt.L2{font-size:16px}
+.s-shell.f2.done .s-opts+.s-fb .s-ans b{font-size:18px}
+.s-shell.f2.done .s-in{display:none}
+.s-shell.f3 .s-say{position:absolute;right:0;top:0;width:44px;height:44px;min-height:44px;padding:0;overflow:hidden;font-size:0}.s-shell.f3 .s-say::before{content:"🔊";font-size:20px}
+.s-shell.f3 .s-scroll{position:relative}.s-shell.f3:not(.done) .s-scroll:has(.s-say) .s-prompt{padding:0 46px}
+.s-shell.f3 .s-opts{gap:5px}.s-shell.f3 .s-opt,.s-shell.f3 .s-opt.L1,.s-shell.f3 .s-opt.L2,.s-shell.f3 .s-opt.L3{min-height:44px;font-size:15px;padding:4px 10px}
+.s-shell.f3 .s-sug{height:40px;margin-top:4px}
+/* над клавіатурою місця мало: табло боса й спідрану — одним рядком */
+body.zg-kb .s-shell .s-boss,body.zg-kb .s-shell .s-race,body.zg-kb .s-shell .s-race-no,body.zg-kb .s-shell .s-bossname{display:none}
+body.zg-kb .s-shell .s-bossinfo{display:flex;align-items:center;gap:10px}body.zg-kb .s-shell .s-hp{flex:1;margin:0}
+body.zg-kb .s-shell .s-card{padding:8px 10px 10px;gap:6px}
+body.zg-kb .s-shell .s-down{display:none}
+body.zg-kb .s-shell.more .s-scroll{-webkit-mask-image:none;mask-image:none}
+.s-shell.tiny .s-topbar,.s-shell.tiny .s-bosshud,.s-shell.tiny .s-speedhud,.s-shell.tiny .s-qt,.s-shell.tiny .s-from,.s-shell.tiny .s-ask,.s-shell.tiny .s-say,.s-shell.tiny .s-flashbox{display:none}
+.s-shell.tiny:not(.done) .s-prompt.s-prompt{font-size:17px;line-height:1.2;padding:0;margin:0 0 4px}.s-shell.tiny .s-sug.s-sug{display:none}
+.s-shell.tiny .s-in{min-height:44px}.s-shell.tiny .s-card{padding:4px 10px}.s-shell.tiny{padding-top:2px;padding-bottom:2px}
+@media (max-height:520px){
+  .s-shell .s-boss{width:46px;height:42px;transform:scale(.6);margin:-12px -10px}
+  .s-shell .s-bossname{font-size:14px}.s-shell .s-hp{margin:2px 0;height:12px}
+  .s-shell .s-speedhud{gap:2px}.s-shell .s-speedhud .s-timer{font-size:20px;margin:0}
+  .s-shell .s-actions .btn{height:46px}.s-shell .s-down{bottom:66px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .s-shell{max-width:none;gap:4px}
+  .s-shell .s-card{padding:6px 10px;gap:4px}
+  .s-shell .s-opts{grid-template-columns:1fr 1fr}
+  .s-shell .s-opts .s-optw:last-child:nth-child(odd){grid-column:1/-1}
+  .s-shell.f3 .s-ask{display:none}
+  .s-shell.done .s-opts{grid-template-columns:repeat(auto-fit,minmax(40%,1fr))}
+}
+/* підсумок: «Ще раунд» / «Потренувати помилки» теж завжди під рукою */
+.s-end .s-endbtns{position:sticky;bottom:0;z-index:4;margin:4px -8px 16px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 14px)}
+@media (prefers-reduced-motion:reduce){.s-shell .s-card.shake .s-scroll{animation:none}}
