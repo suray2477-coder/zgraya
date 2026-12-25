@@ -1176,21 +1176,21 @@
   ZG.TOP10 = ["arena", "blocks", "royale", "brawl", "racing", "pixel", "fantasy", "anime", "cyber", "field", "dos"];
   ZG.FREE_THEMES = ["arena", "blocks", "field", "dos", "space", "kids", "forest", "ocean", "dino", "candy"];
   ZG.themeAllowed = (t) => ZG.FREE_THEMES.includes(t) || (ZG.pro && ZG.pro.can("themes"));
-  /** Скін із «Про себе» — для всіх службових сторінок (конкурси, кабінет, умови тощо), 12.12. */
-  ZG.myTheme = () => { const p = ZG.profile.get(), t = p.theme; return t && ZG.THEMES[t] && ZG.themeAllowed(t) ? t : p.age === "k" || p.age === "p" ? "kids" : "arena"; };
+  /** Скін із «Про себе» — для всіх службових сторінок (конкурси, кабінет, умови тощо), 12.12. Не вибрано — «Неон-арена» для будь-якого віку (рішення власника 25.12). */
+  ZG.myTheme = () => { const t = ZG.profile.get().theme; return t && ZG.THEMES[t] && ZG.themeAllowed(t) ? t : "arena"; };
   ZG.setTheme = (t) => { document.body.dataset.theme = ZG.THEMES[t] ? t : "arena"; };
   /** Обраний гравцем стиль (профіль) > стиль гри > за віком. */
   ZG.themeFor = (game) => { const mine = ZG.profile.get().theme; if (mine && ZG.THEMES[mine] && ZG.themeAllowed(mine)) return mine; return (game && game.th) || (game && game.ag === "k" ? "forest" : game && game.ag === "p" ? "kids" : "arena"); };
-  /** Готовий вибір стилю: ZG.themePicker(el, onChange). Заблоковані Pro-стилі показують замок і викликають ZG.paywall(el,"themes"). */
-  ZG.themePicker = (el, onChange) => {
-    const cur = ZG.profile.get().theme || "";
+  /** Готовий вибір стилю: ZG.themePicker(el, onChange, def); def — стиль, позначений, поки гравець не вибрав свій. Заблоковані Pro-стилі показують замок і викликають ZG.paywall(el,"themes"). */
+  ZG.themePicker = (el, onChange, def) => {
+    const cur = ZG.profile.get().theme || def || "";
     const young = /^(k|p)$/.test(ZG.profile.get().age || ""), order = young ? ZG.TOONS.concat(["kids"], ZG.TOP10, ["space"]) : ZG.TOP10.concat(["space", "kids"], ZG.TOONS);
     el.innerHTML = `<div class="theme-pick">${order.map((k) => `<button data-t="${k}" aria-pressed="${cur === k}"><span class="sw sw-${k}"></span><b>${ZG.esc(ZG.t(ZG.THEMES[k]))}</b>${ZG.themeAllowed(k) ? "" : '<span class="lock">Pro</span>'}</button>`).join("")}</div><div class="theme-pay"></div>`;
     ZG.$$("[data-t]", el).forEach((b) => (b.onclick = () => {
       const k = b.dataset.t;
       const apply = () => { ZG.profile.set({ theme: k }); ZG.setTheme(k); if (onChange) onChange(k); };
       /* Pro-стиль: після «Спробувати 14 днів» / коду — одразу вмикаємо саме обраний стиль (баг 05.12: повертало первісний) */
-      if (!ZG.themeAllowed(k)) { const box = ZG.$(".theme-pay", el); if (ZG.paywall) ZG.paywall(box, "themes", null, () => { apply(); ZG.themePicker(el, onChange); }); return; }
+      if (!ZG.themeAllowed(k)) { const box = ZG.$(".theme-pay", el); if (ZG.paywall) ZG.paywall(box, "themes", null, () => { apply(); ZG.themePicker(el, onChange, def); }); return; }
       apply();
       ZG.$$("[data-t]", el).forEach((x) => x.setAttribute("aria-pressed", x === b));
     }));
