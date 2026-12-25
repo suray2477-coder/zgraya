@@ -223,7 +223,7 @@
 
   /* ---------- екранна клавіатура ----------
      На телефоні клавіатура закриває нижню частину екрана. Коли поле відповіді в грі у фокусі, вмикаємо компактний режим
-     (body.zg-kb) і прокручуємо так, щоб були видні поле і кнопка «Перевірити». */
+     (body.zg-kb), а екран гри (.s-shell) займає видиму частину над клавіатурою. */
   const VV = window.visualViewport;
   let baseH = window.innerHeight, kbTimers = [];
   const gameField = (el) => !!(el && el.tagName === "INPUT" && !el.readOnly && el.closest && el.closest(".s-play"));
@@ -232,21 +232,11 @@
     const open = gameField(el) && (!VV || baseH - VV.height > 120 || ZG.coarse);
     document.body.classList.toggle("zg-kb", !!open);
     if (!gameField(el)) return;
-    const card = el.closest(".s-card"), act = card && ZG.$(".s-actions", card);
-    const top = VV ? VV.offsetTop : 0, h = VV ? VV.height : window.innerHeight;
-    const r = el.getBoundingClientRect(), bottom = (act || el).getBoundingClientRect().bottom;
-    let dy = 0;
-    if (bottom > top + h - 8) dy = bottom - (top + h - 8);         // кнопки під клавіатурою — піднімаємо
-    if (r.top - dy < top + 8) dy = r.top - (top + 8);               // але саме поле не має сховатися зверху
-    if (Math.abs(dy) > 2) window.scrollBy(0, dy);
-  }
-  /** Нове питання видно від самої картки: сторінка могла лишитися прокрученою до «Далі» чи до режимів у меню. */
-  function showQ() {
-    if (VV && baseH - VV.height > 120) return; /* клавіатура відкрита — прокручує keepVisible */
-    const card = ZG.$("#s-card"); if (!card) return;
-    window.scrollTo(0, 0);
-    const c = card.getBoundingClientRect(), dy = Math.min(c.bottom + 8 - window.innerHeight, c.top - 8);
-    if (dy > 0) window.scrollTo(0, dy);
+    shellVV(); shellFit();
+    const sc = el.closest(".s-scroll"); if (!sc) return;
+    const sg = ZG.$("#s-sug", sc), c = sc.getBoundingClientRect(), r = { top: el.getBoundingClientRect().top, bottom: (sg && sg.firstChild && c.height > 130 ? sg : el).getBoundingClientRect().bottom };
+    if (r.bottom > c.bottom - 6) sc.scrollTop += r.bottom - c.bottom + 6; else if (r.top < c.top + 6) sc.scrollTop -= c.top + 6 - r.top;
+    shellMore();
   }
   function scheduleKeep() { kbTimers.forEach(clearTimeout); kbTimers = [0, 120, 350, 700].map((t) => setTimeout(keepVisible, t)); }
   ZG.coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
@@ -334,8 +324,6 @@
   const uniq = (a) => Array.from(new Set(a));
   /* звук події (js/sound.js — необов'язковий модуль) */
   const snd = (ev, meta) => { try { return !!(ZG.sound && ZG.sound.play(ev, meta)); } catch (e) { return false; } };
-  /** Кнопка «Далі» після відповіді інколи нижче екрана (малі телефони, довге пояснення) — підсуваємо її у видиму зону. */
-  function seeNext() { setTimeout(() => { const b = ZG.$("#s-next"); if (b && b.scrollIntoView) { try { b.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {} } }, 60); }
   /** Пояснення після відповіді — завжди повністю, без «ще» (рішення власника 13.12: відповіді не обрізаються).
       Структуроване пояснення від AI («Формула: … Розв'язання: … Пояснення: …») — окремими рядками, формула першою й помітно. */
   function explHtml(expl) {
@@ -1112,8 +1100,19 @@
     if (arr.length > 4) arr.length = 4;
   }
 
+  /** Верхній рядок гри: вихід, назва режиму з прогресом, лічильник, серія, ритм. У боса й спідрану прогрес — у їхньому табло. */
+  function shellTop(S) {
+    const N = S.queue.length, own = S.cfg.boss || S.cfg.speed, tier = S.streak >= 10 ? 3 : S.streak >= 5 ? 2 : S.streak >= 3 ? 1 : 0;
+    const name = modeTitle(S.mode) + (S.stageJ != null && stages().length > 1 ? " · " + ZG.t("Етап {0} з {1}", S.stageJ + 1, stages().length) : "");
+    return `<div class="s-topbar"><button class="btn ghost sm" id="s-exit" aria-label="${E(ZG.t("До меню гри"))}">←</button>
+      <div class="s-tmid"><span class="s-modename">${E(name)}${S.cfg.iron ? ` <span class="s-shield" aria-hidden="true"></span>` : ""}</span>${own ? "" : `<div class="bar s-prog"><i style="width:${Math.round((S.i / N) * 100)}%"></i></div>`}</div>
+      ${own ? "" : `<span class="s-count">${Math.min(S.i + 1, N)}/${N}</span>`}
+      ${!own && S.cfg.timer ? `<span class="s-timer sm" id="s-timer">0.0</span>` : ""}
+      ${!own && tier && !S.cfg.sim ? `<span class="s-combo t${tier}"><i class="s-flame"></i>x${S.streak}</span>` : ""}
+      ${qTimed(S) && RH() ? `<button class="s-rhy" id="s-rhy" aria-pressed="${RH().isOn()}" aria-label="${E(ZG.t("Фоновий ритм"))}" title="${E(ZG.t("Фоновий ритм"))}">${RH().isOn() ? "🎵" : "🔇"}</button>` : ""}</div>`;
+  }
+  const S_DOWN = `<button type="button" class="s-down" tabindex="-1" aria-hidden="true"></button>`;
   function hudHtml(S) {
-    const m = S.mode;
     if (S.cfg.boss) {
       const hpPct = Math.round((S.hp / S.hpMax) * 100);
       return `<div class="s-bosshud">
@@ -1132,19 +1131,7 @@
         ${S.penalty ? `<div class="bad s-pen">${E(ZG.t("Штраф +{0} с", S.penalty / 1000))}</div>` : ""}
       </div>`;
     }
-    const N = S.queue.length;
-    let label;
-    if (S.cfg.sim) label = ZG.t("Питання {0} з {1}", Math.min(S.i + 1, N), N);
-    else if (S.cfg.iron) label = ZG.t("Без помилок: {0}/{1}", S.right, N);
-    else label = ZG.t("{0}/{1}", Math.min(S.i + 1, N), N);
-    const tier = S.streak >= 10 ? 3 : S.streak >= 5 ? 2 : S.streak >= 3 ? 1 : 0;
-    return `<div class="s-hud">
-      <div class="bar s-prog"><i style="width:${Math.round((S.i / N) * 100)}%"></i></div>
-      <div class="s-hudrow"><span class="s-count">${E(label)}</span>
-        ${S.cfg.timer ? `<span class="s-timer sm" id="s-timer">0.0</span>` : ""}
-        ${tier && !S.cfg.sim ? `<span class="s-combo t${tier}"><i class="s-flame"></i>x${S.streak}</span>` : ""}
-        ${S.cfg.iron ? `<span class="s-shield" aria-hidden="true"></span>` : ""}</div>
-    </div>`;
+    return "";
   }
 
   function startTick(S) {
@@ -1162,10 +1149,58 @@
     tick = setInterval(up, 100);
   }
 
+  /* ---------- гра на нерухомому екрані (25.12, рішення власника: нічого не «пливе», кнопка не губиться) ----------
+     .s-shell: угорі рядок прогресу, внизу кнопка дії — завжди на тому самому місці; сторінка не гортається взагалі.
+     Середина (.s-scroll) спершу стискається (f1…f3: менші відступи й шрифт), і лише коли текст усе одно довший — гортається сама,
+     із затемненим краєм і стрілкою «нижче є ще». */
+  const shell = () => ZG.$("#app > .s-shell");
+  function shellMore() {
+    const sh = shell(), sc = sh && ZG.$(".s-scroll", sh); if (!sc) return;
+    sh.classList.toggle("more", sc.scrollHeight - sc.clientHeight - sc.scrollTop > 6);
+    sh.classList.toggle("above", sc.scrollTop > 6);
+  }
+  function shellFit() {
+    const sh = shell(), sc = sh && ZG.$(".s-scroll", sh); if (!sc) return;
+    const y = sc.scrollTop;
+    sh.classList.remove("f1", "f2", "f3");
+    for (const f of ["f1", "f2", "f3"]) { if (sc.scrollHeight <= sc.clientHeight + 1) break; sh.classList.add(f); }
+    sc.scrollTop = y; shellMore();
+  }
+  /** Відкрита клавіатура: екран гри займає рівно видиму частину над нею, тож кнопка «Перевірити» стоїть над клавіатурою. */
+  function shellVV() {
+    const st = document.documentElement.style, kb = VV && VV.scale < 1.05 && (baseH || window.innerHeight) - VV.height > 120; /* байдуже, де фокус: після відповіді клавіатура ще мить відкрита */
+    st.setProperty("--vvt", kb ? Math.round(VV.offsetTop) + "px" : "0px"); st.setProperty("--vvh", kb ? Math.round(VV.height) + "px" : "100%");
+    const sh = shell(); if (sh) sh.classList.toggle("tiny", !!kb && VV.height < 320); /* малий телефон або телефон боком із клавіатурою: лишаємо питання, поле й кнопки */
+  }
+  if (VV) { VV.addEventListener("resize", shellVV); VV.addEventListener("scroll", shellVV); }
+  document.addEventListener("focusout", () => setTimeout(shellVV, 80));
+  const shellRO = window.ResizeObserver ? new ResizeObserver(() => shellFit()) : null;
+  let shellMO = null;
+  if (!shellRO) window.addEventListener("resize", shellFit);
+  try { document.fonts.addEventListener("loadingdone", shellFit); } catch (e) {}
+  function shellWatch() {
+    const sh = shell(), sc = sh && ZG.$(".s-scroll", sh); if (!sc) return;
+    shellVV(); shellFit();
+    sc.addEventListener("scroll", shellMore, { passive: true });
+    ZG.$(".s-down", sh).onclick = () => sc.scrollBy({ top: sc.clientHeight * 0.8, behavior: "smooth" });
+    if (shellRO) { shellRO.disconnect(); shellRO.observe(sc); }
+    if (shellMO) shellMO.disconnect();
+    /* з'явилася відповідь і пояснення: лишаємо вибраний і правильний варіанти, решту ховаємо; якщо все одно не вміщається — показуємо початок пояснення */
+    shellMO = new MutationObserver(() => {
+      sh.classList.toggle("done", !!ZG.$("#s-next", sh)); ZG.$$(".s-optw", sh).forEach((w) => w.classList.toggle("off", !w.querySelector(".right,.bad"))); shellFit();
+      const fb = ZG.$("#s-fb", sh); if (!fb || !fb.firstChild) return;
+      const over = fb.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom, top = fb.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8;
+      if (over > 0) { sc.scrollTop += Math.min(over, Math.max(0, top)); shellMore(); }
+    });
+    ["#s-fb", "#s-act"].forEach((q) => shellMO.observe(ZG.$(q, sh), { childList: true, subtree: q === "#s-fb" }));
+  }
+  /** «Далі» стоїть там, де щойно була «Перевірити» / «Не знаю»: подвійний тап чи затиснутий Enter не гортає картку. */
+  const guard = (f) => { const t = ZG.now(); return () => { if (ZG.now() - t >= 350) f(); }; };
+
   /* ---------- малеча: уся гра на одному екрані (25.12, рішення власника) ----------
      Екран гри займає весь екран без прокрутки (css: .s-kidplay): шапка сайту схована, квадратики ділять вільне місце,
      а малюнок і напис заповнюють квадратик. Розміри рахує kidFit() — після кожної картки, відповіді й повороту екрана. */
-  try { new MutationObserver(() => document.body.classList.toggle("zg-kid", !!ZG.$("#app > .s-kidplay"))).observe(app(), { childList: true }); } catch (e) {}
+  try { new MutationObserver(() => document.body.classList.toggle("zg-game", !!ZG.$("#app > .s-kidplay, #app > .s-shell"))).observe(app(), { childList: true }); } catch (e) {}
   /** Прибрати порожні поля всередині малюнка: рамка svg — за самим малюнком, а не за полотном 100×100. */
   function kidCrop(svg) {
     if (svg.dataset.crop) return;
@@ -1271,7 +1306,7 @@
       const own = S.cfg.boss || S.cfg.speed; /* режими зі своїм табло */
       app().innerHTML = `<div class="s-play s-kidplay s-m-${S.mode}">
       <div class="s-topbar"><button class="btn ghost sm" id="s-exit" aria-label="${E(ZG.t("До меню гри"))}">←</button>${own ? "" : `<div class="bar s-prog"><i style="width:${Math.round((S.i / N) * 100)}%"></i></div><span class="s-count">${Math.min(S.i + 1, N)}/${N}</span>${S.cfg.timer ? `<span class="s-timer sm" id="s-timer">0.0</span>` : ""}${tier ? `<span class="s-combo t${tier}"><i class="s-flame"></i>x${S.streak}</span>` : ""}`}${qTimed(S) && RH() ? `<button class="s-rhy" id="s-rhy" aria-pressed="${RH().isOn()}" aria-label="${E(ZG.t("Фоновий ритм"))}" title="${E(ZG.t("Фоновий ритм"))}">${RH().isOn() ? "🎵" : "🔇"}</button>` : ""}</div>
-      ${own ? hudHtml(S) : ""}
+      ${hudHtml(S)}
       <div class="panel s-card" id="s-card">
         ${qTimed(S) ? `<div class="s-qt" id="s-qt" aria-hidden="true"><span class="s-qti">⏱</span><span class="s-qtbar"><i></i><span class="s-qte"></span></span><b></b><span class="s-qtm" aria-live="polite"></span></div>` : ""}
         <div class="s-prompt s-kq">${emo ? `<div class="s-kq-emo">${emo}</div>` : ""}
@@ -1281,13 +1316,13 @@
         <div class="s-actions" id="s-act"><button class="btn ghost" id="s-idk">${E(S.cfg.sim ? ZG.t("Пропустити") : ZG.t("Не знаю"))}</button></div>
       </div></div>`;
       kidWatch();
-    } else app().innerHTML = `<div class="s-play s-m-${S.mode}">
-      <div class="s-topbar"><button class="btn ghost sm" id="s-exit">← ${E(ZG.t("До меню гри"))}</button><span class="s-modename">${E(modeTitle(S.mode))}${S.stageJ != null && stages().length > 1 ? E(" · " + ZG.t("Етап {0} з {1}", S.stageJ + 1, stages().length)) : ""}</span>${qTimed(S) && RH() ? `<button class="s-rhy" id="s-rhy" aria-pressed="${RH().isOn()}" aria-label="${E(ZG.t("Фоновий ритм"))}" title="${E(ZG.t("Фоновий ритм"))}">${RH().isOn() ? "🎵" : "🔇"}</button>` : ""}</div>
+    } else app().innerHTML = `<div class="s-play s-shell s-m-${S.mode}">
+      ${shellTop(S)}
       ${hudHtml(S)}
-      <div class="s-flashbox" role="status" aria-live="polite">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}${fl && fl.why ? `<button type="button" class="s-whyb" id="s-why" aria-expanded="false">💡 ${E(ZG.t("Чому так?"))}</button>` : ""}</div>
-      ${fl && fl.why ? `<div class="s-whybox" id="s-whybox" hidden><div class="mute small s-whyq">${E(ZG.plain(fl.why.q))} → <b>${fmtAlts(fl.why.a)}</b></div>${explHtml(fl.why.e)}</div>` : ""}
-      <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
+      <div class="panel s-card" id="s-card">
+        <div class="s-flashbox" role="status" aria-live="polite">${fl && (S.cfg.sim || S.cfg.speed) ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}</div>
         ${qTimed(S) ? `<div class="s-qt" id="s-qt" aria-hidden="true"><span class="s-qti">⏱</span><span class="s-qtbar"><i></i><span class="s-qte"></span></span><b></b><span class="s-qtm" aria-live="polite"></span></div>` : ""}
+        <div class="s-scroll">
         <div class="s-from"><span>${E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
         <div class="s-prompt${ZG.emojiOnly(v.prompt) ? " emo-only" : lenCls(v.prompt)}">${ZG.fmt(v.prompt)}</div>
         ${ZG.canSpeak() || ZG.API ? `<button class="btn ghost sm s-say" id="s-say" aria-label="${E(ZG.t("Послухати"))}">🔊 ${E(ZG.t("Послухати"))}</button>` : ""}
@@ -1296,6 +1331,7 @@
           : `<input id="s-in" class="s-in" type="text"${numericAns(v.alts) ? ' inputmode="numeric"' : ""} autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="${E(ZG.t("Натисни тут і введи відповідь"))}" aria-label="${E(v.label)}">`}
         ${choice || S.cfg.sim || numericAns(v.alts) ? "" : `<div class="s-sug" id="s-sug" role="listbox" aria-label="${E(ZG.t("Підказки"))}"></div>`}
         <div class="s-fb" id="s-fb" aria-live="polite"></div>
+        </div>${S_DOWN}
         <div class="s-actions" id="s-act">
           ${choice ? "" : `<button class="btn" id="s-check">${E(ZG.t("Перевірити"))}</button>`}
           <button class="btn ghost" id="s-idk">${E(S.cfg.sim ? ZG.t("Пропустити") : ZG.t("Не знаю"))}</button>
@@ -1303,7 +1339,6 @@
       </div>
     </div>`;
     onSubExit = () => exitRound(S); ZG.$("#s-exit").onclick = () => onSubExit(); enterSub();
-    { const wb = ZG.$("#s-why"); if (wb) wb.onclick = () => { const bx = ZG.$("#s-whybox"), open = bx.hidden; bx.hidden = !open; wb.setAttribute("aria-expanded", String(open)); }; }
     if (pausable(S) && S.total) saveRun(S);
     if (choice) {
       ZG.$$(".s-opt").forEach((b) => (b.onclick = () => submit(S, opts[+b.dataset.i], true, b)));
@@ -1332,6 +1367,7 @@
             b.onmousedown = (e) => e.preventDefault(); /* не ховати клавіатуру до тапу */
             b.onclick = () => { inp.value = list[+b.dataset.i]; sug.innerHTML = ""; submit(S, inp.value, false); };
           });
+          if (list.length) keepVisible();
         });
       }
     }
@@ -1349,8 +1385,8 @@
       }
     }
     bilDecorate(S);
+    if (!kid) shellWatch();
     typeQ();
-    showQ();
     S.qStart = ZG.now(); S.qReady = S.qStart + 350; S.paused = false; /* 350 мс після нового питання відповіді не приймаємо: подвійний тап по «Далі» */
     startTick(S);
     startQ(S);
@@ -1463,7 +1499,7 @@
         </div>`;
         ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(ZG.t("Далі"))}</button>`;
         { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
-        const nx = () => { snd("ui_click"); S.i++; renderQ(S); };
+        const nx = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
         ZG.$("#s-next").onclick = nx; onEnter = nx;
         return;
       }
@@ -1482,10 +1518,9 @@
       const last0 = S.cfg.iron || (S.cfg.boss && S.hp <= 0);
       ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last0 ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
       { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
-      const nx0 = () => { snd("ui_click"); S.i++; renderQ(S); };
+      const nx0 = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
       ZG.$("#s-next").onclick = nx0; onEnter = nx0;
       try { ZG.$("#s-next").focus({ preventScroll: true }); } catch (e) {}
-      seeNext();
       return;
     }
     /* помилка: показати правильну відповідь і пояснення */
@@ -1505,7 +1540,8 @@
       if (inp) inp.readOnly = true;
     }
     const last = S.cfg.iron || (S.cfg.boss && S.lives <= 0);
-    ZG.$("#s-fb").innerHTML = `<div class="s-wrongbox">
+    const dup = c.choice && c.v.alts.length === 1 && !bil(); /* правильний варіант уже підсвічено серед відповідей */
+    ZG.$("#s-fb").innerHTML = `<div class="s-wrongbox${dup ? " dup" : ""}">
       <div class="s-fbt">${E(res === "case" ? ZG.t("Майже! Перевір великі й малі літери") : idk ? ZG.t("Нічого страшного — запам'ятай") : ZG.t("Не зовсім"))}</div>
       <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts.join(" ")).trim()}">${fmtAlts(c.v.alts)}</b><button type="button" class="s-sayans" id="s-sayans" aria-label="${E(ZG.t("Послухати правильну відповідь"))}">🔊</button></div>
       ${!idk && !c.choice ? `<div class="s-your">${E(ZG.gt("Ти написав", "Ти написала", "Твоя відповідь"))}: <s>${E(given)}</s></div>` : ""}
@@ -1521,11 +1557,11 @@
     { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
     { const sa = ZG.$("#s-sayans"); if (sa) sa.onclick = () => sayRight(c, false); }
     setTimeout(() => sayRight(c, true), 450); /* після звуку помилки */
-    const nx = () => { snd("ui_click"); S.i++; renderQ(S); };
+    const nx = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
     ZG.$("#s-next").onclick = nx;
     onEnter = nx;
-    if (c.choice || !ZG.$("#s-in")) { try { ZG.$("#s-next").focus({ preventScroll: true }); } catch (e) {} }
-    seeNext();
+    /* на телефоні ховаємо клавіатуру, щоб було де прочитати пояснення; на наступному питанні вона повернеться */
+    if (c.choice || !ZG.$("#s-in") || ZG.coarse) { try { ZG.$("#s-next").focus({ preventScroll: true }); } catch (e) {} }
   }
 
   /** Малеча відповіла правильно: картинка світиться, гра хвалить і читає пояснення, далі — сама. */
@@ -1549,8 +1585,7 @@
     ZG.$("#s-fb").innerHTML = `<div class="s-kidtry">👆 ${E(ZG.t("Ось правильна картинка"))}</div>${c.v.expl ? `<div class="s-kidexpl">${E(ZG.plain(c.v.expl))}</div>` : ""}`;
     ZG.$("#s-act").innerHTML = `<button class="btn wide s-big" id="s-next">▶ ${E(ZG.t("Далі"))}</button>`;
     kidDone();
-    const t0 = ZG.now();
-    const nx = () => { if (ZG.now() - t0 < 400) return; /* «Далі» з'являється на місці «Не знаю»: подвійний тап не гортає картку */ snd("ui_click"); S.i++; renderQ(S); };
+    const nx = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
     ZG.$("#s-next").onclick = nx; onEnter = nx;
     { const a = ZG.splitEmo(String(c.v.alts[0] || "")).text; let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {} if (q && !/[.!?…:]$/.test(q)) q += ".";
       ZG.speak((q ? q + " " : "") + ZG.t("Ось правильна картинка.") + (a ? " " + a + "." : "") + " " + (c.v.expl || ""), { cc: G.cc, sb: gsb() }); }
@@ -1811,19 +1846,21 @@
     Q.peeked = false; Q.solved = false; Q.tries = 0;
     const field = (f, i) => `<span class="s-sp"><input class="s-co" data-i="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="1" autocomplete="off" aria-label="${E(ZG.t("Коефіцієнт для {0}", f))}"><b>${ZG.fmt(f)}</b></span>`;
     const side = (arr, off) => arr.map((f, j) => field(f, off + j)).join('<span class="s-plus">+</span>');
-    app().innerHTML = `<div class="s-play s-m-eq">
-      <div class="s-topbar"><button class="btn ghost sm" id="s-exit">← ${E(ZG.t("До меню гри"))}</button><span class="s-modename">${E(ZG.t("Рівняння"))}</span></div>
-      <div class="s-hud"><div class="bar s-prog"><i style="width:${Math.round((Q.i / Q.order.length) * 100)}%"></i></div>
-        <div class="s-hudrow"><span class="s-count">${E(ZG.t("{0}/{1}", Q.i + 1, Q.order.length))}</span></div></div>
+    app().innerHTML = `<div class="s-play s-shell s-m-eq">
+      <div class="s-topbar"><button class="btn ghost sm" id="s-exit" aria-label="${E(ZG.t("До меню гри"))}">←</button>
+        <div class="s-tmid"><span class="s-modename">${E(ZG.t("Рівняння"))}</span><div class="bar s-prog"><i style="width:${Math.round((Q.i / Q.order.length) * 100)}%"></i></div></div><span class="s-count">${Q.i + 1}/${Q.order.length}</span></div>
       <div class="panel s-card s-eqcard" id="s-card">
+        <div class="s-scroll">
         <div class="s-from"><span>${E(ZG.t("Розстав коефіцієнти"))}</span></div>
         <div class="s-eq">${side(Lh, 0)}<span class="s-to" aria-label="→"></span>${side(Rh, Lh.length)}</div>
         <div class="s-atoms" id="s-atoms"></div>
         <div class="s-fb" id="s-fb" aria-live="polite"></div>
+        <p class="s-micro">${E(ZG.t("Порожнє поле = 1. Атомів кожного елемента зліва і справа має бути порівну."))}</p>
+        </div>${S_DOWN}
         <div class="s-actions" id="s-act"><button class="btn" id="s-check">${E(ZG.t("Перевірити"))}</button><button class="btn ghost" id="s-peek">${E(ZG.t("Відповідь"))}</button></div>
       </div>
-      <p class="s-micro">${E(ZG.t("Порожнє поле = 1. Атомів кожного елемента зліва і справа має бути порівну."))}</p>
     </div>`;
+    shellWatch();
     const ins = ZG.$$(".s-co");
     const coef = () => ins.map((x) => { const v = x.value.trim(); return v === "" ? 1 : parseInt(v, 10); });
     const count = () => {
@@ -1846,7 +1883,7 @@
       ZG.$("#s-fb").innerHTML = `<div class="s-fbt ${cls}">${E(msg)}</div>`;
       ins.forEach((x) => (x.readOnly = true));
       ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(Q.i + 1 >= Q.order.length ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
-      ZG.$("#s-next").onclick = () => { snd("ui_click"); next(); }; onEnter = next;
+      { const nx = guard(() => { snd("ui_click"); next(); }); ZG.$("#s-next").onclick = nx; onEnter = nx; }
     };
     const check = () => {
       if (Q.solved) return;
