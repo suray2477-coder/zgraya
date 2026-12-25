@@ -637,3 +637,19 @@ body.zg-kb .s-shell.more .s-scroll{-webkit-mask-image:none;mask-image:none}
 /* підсумок: «Ще раунд» / «Потренувати помилки» теж завжди під рукою */
 .s-end .s-endbtns{position:sticky;bottom:0;z-index:4;margin:4px -8px 16px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 14px)}
 @media (prefers-reduced-motion:reduce){.s-shell .s-card.shake .s-scroll{animation:none}}
+
+/* налаштування просто в грі: ⚙ у верхньому рядку, вікно знизу (25.12) */
+.s-gear{flex:none;min-width:44px;min-height:44px;padding:0;font-size:20px;line-height:1}
+.s-gs .s-blvp-box{gap:14px;padding-bottom:0;overscroll-behavior:contain}
+.s-gs-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.s-gs-top .btn{min-width:44px;min-height:44px;padding:0}
+.s-gs h4{margin:0 0 8px;font:600 15px var(--body)}
+.s-gs p{margin:8px 0 0}.s-gs section>p:first-child{margin-top:0}
+.s-gs .s-gs-dif{display:flex;flex-wrap:nowrap}.s-gs .s-gs-dif button{flex:1;min-height:46px;padding:6px 4px}
+.s-gs .theme-pick{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.s-gs .theme-pick button{min-height:76px}.s-gs .theme-pick .sw{height:36px}.s-gs .theme-pick b{padding:5px 6px;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.s-gs .s-blvp-box>*{min-width:0}
+.s-gs .theme-pick button{display:flex;flex-direction:column}.s-gs .theme-pick .sw{flex:none;width:100%}
+.s-gs-ok{position:sticky;bottom:0;z-index:1;margin:0 -14px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:var(--panel)}
+.s-gs .s-blvp-box{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.s-hubtop .s-gear{margin-left:auto}
+@media (max-height:480px){.s-gs-ok{position:static}.s-gs .s-blvp-box{scroll-padding-bottom:0}}
