@@ -299,3 +299,21 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 
 /* 23.12.2026: обмеження спроб сімейного коду */
 (function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var en={"Забагато спроб. Спробуй ще раз через {0} хв.": "Too many attempts. Try again in {0} min."},ru={"Забагато спроб. Спробуй ще раз через {0} хв.": "Слишком много попыток. Попробуй ещё раз через {0} мин."};for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
+
+/* 25.12.2026: налаштування, складність і «Поділитися» просто в грі */
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
+"Налаштування гри":["Game settings","Настройки игры"],
+"Поділитися грою":["Share this game","Поделиться игрой"],
+"Спробуй гру «{0}» у Зграї. Без реєстрації.":["Try the game “{0}” on Zgraya. No sign-up.","Попробуй игру «{0}» в Зграе. Без регистрации."],
+"Легкий":["Easy","Лёгкий"],
+"Складний":["Hard","Сложный"],
+"2 картинки":["2 pictures","2 картинки"],
+"4 картинки":["4 pictures","4 картинки"],
+"Легше: обираєш одну з двох картинок.":["Easier: pick one of two pictures.","Легче: выбираешь одну из двух картинок."],
+"Звичайно: обираєш одну з чотирьох картинок.":["Standard: pick one of four pictures.","Обычно: выбираешь одну из четырёх картинок."],
+"Завжди з варіантами відповіді. До «Знаю» картка дійде, коли введеш відповідь без варіантів.":["Always with answer choices. A card reaches “I know” once you type the answer without choices.","Всегда с вариантами ответа. До «Знаю» карточка дойдёт, когда введёшь ответ без вариантов."],
+"Нові картки з варіантами, далі вводиш відповідь.":["New cards have answer choices, then you type the answer.","Новые карточки с вариантами, дальше вводишь ответ."],
+"Одразу вводиш відповідь, без варіантів.":["You type the answer right away, no choices.","Сразу вводишь ответ, без вариантов."],
+"У режимі «{0}» правила однакові для всіх. Складність можна змінити в «Тренуванні».":["In “{0}” the rules are the same for everyone. You can change the difficulty in Practice.","В режиме «{0}» правила одинаковы для всех. Сложность можно изменить в «Тренировке»."],
+"Ця гра відкривається за кодом репетитора, тому поділитися нею може лише репетитор.":["This game opens with the tutor’s code, so only the tutor can share it.","Эта игра открывается по коду репетитора, поэтому поделиться ею может только репетитор."]
+};for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
