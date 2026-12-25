@@ -67,7 +67,7 @@
     const c = b.querySelector("[data-sh=copy]"); if (c) c.textContent = ZG.t("Копіювати");
   }
   /** Тема гравця (якщо дозволена), інакше за віком: до 12 — kids, далі arena. */
-  const myTheme = () => { const p = ZG.profile.get(), t = p.theme; return t && ZG.THEMES[t] && ZG.themeAllowed(t) ? t : p.age === "k" || p.age === "p" ? "kids" : "arena"; };
+  const myTheme = () => ZG.myTheme();
   const rerenderFoot = () => { if (ZG.renderFoot) { try { ZG.renderFoot(); } catch (e) {} } };
 
   ZG.creator = { nav, proChip, ago, plural, fmtDate, localizeShare, locale, sampleIds: () => allSampleIds() };
