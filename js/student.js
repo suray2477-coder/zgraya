@@ -383,8 +383,23 @@
        «Картина «Цар-Колос». Хто автор? Правильна відповідь — Катерина Білокур.» */
     let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {}
     if (bil() && sayRightBil(c, q)) return;
-    ZG.speak((q ? endDot(q) + " " : "") + ZG.t("Правильна відповідь —") + " " + txt + ".", { cc: G.cc, sb: gsb() });
+    sayParts([q, ZG.t("Правильна відповідь —") + " " + txt + "."]);
   };
+  /* Фрази гри читаємо частинами: кожна готується заздалегідь (sayAhead), тож голос звучить одразу після події,
+     а не чекає на сервер; питання й пояснення не озвучуються на сервері двічі (25.12, рішення власника). */
+  const sayParts = (parts, onend) => ZG.speakSeq(parts.map((text) => ({ text })), { cc: G.cc, sb: gsb(), onend });
+  const sayAhead = (parts) => { if (ZG.speakPrefetch) parts.forEach((x) => { if (x) ZG.speakPrefetch(x.text || x, G.cc, { sb: gsb(), lang: x.lang }); }); };
+  /** Підготувати все, що може прозвучати після відповіді на цю картку. */
+  function aheadCard(S, c) {
+    if (S.cfg.sim) return;
+    if (pre()) { sayAhead([sayText(c.v), ZG.t("Ні, спробуй ще раз."), kidShow(c), c.v.expl].concat(kidPraise())); return; }
+    if (ZG.sound && ZG.sound.isEnabled && !ZG.sound.isEnabled()) return; /* без звуку сама не озвучує */
+    const a = (c.v.alts || [])[0]; if (!a) return;
+    const q = String(sayText(c.v) || "").trim();
+    sayAhead((bil() && rightBilParts(c, q)) || [q, ZG.t("Правильна відповідь —") + " " + (ZG.splitEmo(String(a)).text || String(a)) + "."]);
+  }
+  const kidPraise = () => [ZG.gt("Молодець!", "Молодчинка!", "Чудово!"), ZG.t("Так, правильно!"), ZG.t("Чудово!"), ZG.t("Ура, правильно!")];
+  const kidShow = (c) => { const a = ZG.splitEmo(String(c.v.alts[0] || "")).text; return ZG.t("Ось правильна картинка.") + (a ? " " + a + "." : ""); };
   const endDot = (t) => (/[.!?…:]$/.test(t) ? t : t + ".");
   const GENERIC = /^(питання|відповідь|question|answer|вопрос|ответ)$/i;
   /** Підпис стовпця → живе питання: «Автор» → «Хто автор?», «Столиця» → «Яка столиця?», «Значення» → «Яке значення?» */
@@ -451,15 +466,19 @@
   }
   /** Голос «Правильна відповідь — X» за рівнем. */
   function sayRightBil(c, q) {
-    const a = (c.v.alts || [])[0]; if (!a) return false;
-    const tv = trView(c.v), lv = blv(), o = { cc: G.cc, sb: gsb() };
-    if (!tv || !tv.prompt || !tv.alts[0]) return false;
+    const parts = rightBilParts(c, q); if (!parts) return false;
+    ZG.speakSeq(parts, { cc: G.cc, sb: gsb() });
+    return true;
+  }
+  function rightBilParts(c, q) {
+    const a = (c.v.alts || [])[0]; if (!a) return null;
+    const tv = trView(c.v), lv = blv();
+    if (!tv || !tv.prompt || !tv.alts[0]) return null;
     const oc = ZG.bil.voice(G.l), tc = ZG.bil.voice(ZG.bil.trLang(G));
     const origTxt = endDot(plainTxt(c.v.prompt)) + " " + ZG.bil.tIn(G.l, "Правильна відповідь —") + " " + plainTxt(a) + ".";
     const mq = sayText(Object.assign({}, c.v, { prompt: tv.prompt }));
     const mainTxt = (mq ? endDot(mq) + " " : "") + ZG.t("Правильна відповідь —") + " " + plainTxt(tv.alts[0]) + ".";
-    ZG.speakSeq(lv === "e" ? [{ text: origTxt, lang: oc }] : lv === "m" ? [{ text: mainTxt, lang: tc }] : [{ text: mainTxt, lang: tc }, { text: origTxt, lang: oc }], o);
-    return true;
+    return lv === "e" ? [{ text: origTxt, lang: oc }] : lv === "m" ? [{ text: mainTxt, lang: tc }] : [{ text: mainTxt, lang: tc }, { text: origTxt, lang: oc }];
   }
   /** Стиль «Командир (DOS)»: питання виводиться по літері, як у терміналі. Текст у DOM з'являється поступово. */
   let _typeT = 0;
@@ -1109,9 +1128,9 @@
     onSubExit = hub; ZG.$("#s-exit").onclick = () => onSubExit(); enterSub();
     const go = () => { snd("ui_click"); S.t0 = ZG.now(); renderQ(S); };
     ZG.$("#s-igo").onclick = go; onEnter = go;
-    if (ZG.touched) setTimeout(say, 250);
+    if (ZG.touched) setTimeout(say, 0);
     /* перше питання — озвучити заздалегідь */
-    if (S.queue[0] && ZG.speakPrefetch) ZG.speakPrefetch(sayText(itemView(S.queue[0])), G.cc);
+    if (S.queue[0] && ZG.speakPrefetch) ZG.speakPrefetch(sayText(itemView(S.queue[0])), G.cc, { sb: gsb() });
   }
 
   function itemView(it) {
@@ -1471,11 +1490,12 @@
       const sb = ZG.$("#s-say"); if (sb) sb.onclick = say;
       if (kid) {
         ZG.$$(".s-hear").forEach((h) => (h.onclick = () => ZG.speak(ZG.splitEmo(opts[+h.dataset.h]).text || opts[+h.dataset.h], { cc: G.cc, sb: gsb() })));
-        if (ZG.touched) setTimeout(say, 250);
+        if (ZG.touched) setTimeout(say, 0);
         /* наступне питання — озвучити заздалегідь */
         const nx = S.queue && S.queue[S.i + 1];
         if (nx && ZG.speakPrefetch) { const nv = itemView(nx); ZG.speakPrefetch(sayText(nv), G.cc, { sb: gsb() }); }
       }
+      aheadCard(S, S.cur);
     }
     bilDecorate(S);
     if (!kid) shellWatch();
@@ -1558,7 +1578,7 @@
         c.retry = true; c.done = false;
         { const kp = ZG.$(".s-kidplay"); if (kp) kp.classList.add("retry"); }
         ZG.$("#s-fb").innerHTML = `<div class="s-kidtry">${E(ZG.t("Ні, спробуй ще раз"))}</div>`;
-        ZG.speak(ZG.t("Ні, спробуй ще раз.") + " " + sayText(c.v), { cc: G.cc, sb: gsb() });
+        sayParts([ZG.t("Ні, спробуй ще раз."), sayText(c.v)]);
         return;
       }
       return kidReveal(S, c, null);
@@ -1643,7 +1663,7 @@
       if (an && tv.alts[0]) an.insertAdjacentHTML("afterend", trLine(tv.alts.join(" / "), "s-tra")); if (ex && tv.expl) ex.insertAdjacentHTML("afterend", trLine(tv.expl, "s-tre")); } }
     ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
     { const sa = ZG.$("#s-sayans"); if (sa) sa.onclick = () => sayRight(c, false); }
-    setTimeout(() => sayRight(c, true), 450); /* після звуку помилки */
+    sayRight(c, true); /* одразу, без паузи після звуку помилки (25.12) */
     const nx = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
     ZG.$("#s-next").onclick = nx;
     onEnter = nx;
@@ -1654,7 +1674,7 @@
   /** Малеча відповіла правильно: картинка світиться, гра хвалить і читає пояснення, далі — сама. */
   function kidOk(S, c, btn) {
     ZG.$$(".s-opt").forEach((b) => { b.disabled = true; if (judge(c.opts[+b.dataset.i], c.v.alts) === "ok") b.classList.add("right"); });
-    const p = [ZG.gt("Молодець!", "Молодчинка!", "Чудово!"), ZG.t("Так, правильно!"), ZG.t("Чудово!"), ZG.t("Ура, правильно!")];
+    const p = kidPraise();
     const w = p[Math.floor(Math.random() * p.length)];
     ZG.$("#s-fb").innerHTML = `<div class="s-kidok">⭐ ${E(w)}</div>${c.v.expl ? `<div class="s-kidexpl">${E(ZG.plain(c.v.expl))}</div>` : ""}`;
     ZG.$("#s-act").innerHTML = `<button class="btn wide s-big" id="s-next">▶ ${E(ZG.t("Далі"))}</button>`;
@@ -1663,7 +1683,7 @@
     const nx = () => { if (gone) return; if (GS) { GS.after = nx; return; } gone = true; clearTimeout(tm); snd("ui_click"); S.i++; renderQ(S); };
     ZG.$("#s-next").onclick = nx; onEnter = nx;
     const tm = setTimeout(nx, 9000);
-    ZG.speak(w + " " + (c.v.expl || ""), { cc: G.cc, sb: gsb(), onend: () => setTimeout(nx, 700) });
+    sayParts([w, c.v.expl], () => setTimeout(nx, 350));
   }
   /** Малеча не вгадала (або «Не знаю»): показуємо правильну картинку і читаємо пояснення; «Далі» — дитина сама. */
   function kidReveal(S, c, btn) {
@@ -1674,8 +1694,7 @@
     kidDone();
     const nx = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
     ZG.$("#s-next").onclick = nx; onEnter = nx;
-    { const a = ZG.splitEmo(String(c.v.alts[0] || "")).text; let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {} if (q && !/[.!?…:]$/.test(q)) q += ".";
-      ZG.speak((q ? q + " " : "") + ZG.t("Ось правильна картинка.") + (a ? " " + a + "." : "") + " " + (c.v.expl || ""), { cc: G.cc, sb: gsb() }); }
+    sayParts([sayText(c.v), kidShow(c), c.v.expl]);
   }
 
   /* ---------- ПІДСУМОК ---------- */
@@ -1897,7 +1916,7 @@
     if (R.snd) snd(R.snd);
     /* на екрані результату великі банери закривали вердикт і рахунок: бейджі вже є в блоці «Нові бейджі»,
        тож лише звук і короткий тост унизу */
-    bannerT = queue.slice(0, 3).map((b, i) => setTimeout(() => { if (i === 0) ZG.toast(b[0] + " " + b[1]); if (b[2]) snd(b[2]); }, 1800 + i * 1500));
+    bannerT = queue.slice(0, 3).map((b, i) => setTimeout(() => { if (i === 0) ZG.toast(b[0] + " " + b[1]); if (b[2]) snd(b[2]); }, 900 + i * 1200));
     if (R.total && R.right / R.total >= 0.6) ZG.haptic("success");
     /* блок «поділитися» */
     const el = ZG.$("#s-cards");

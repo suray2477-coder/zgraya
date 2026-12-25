@@ -169,8 +169,53 @@
     if (!v || v[0] === "Kore") v = ZG.KID_VOICE;
     return v;
   };
-  const ttsMem = new Map();
+  const ttsMem = new Map(), TTS_KEEP = 40; /* готові фрази в пам'яті; найдавніші звільняємо */
+  /* один програвач на всі фрази: iPhone дозволяє звук без дотику лише тому елементу, який уже грав після дотику */
   let ttsAudio = null, ttsSeq = 0;
+  const ttsStop = () => { if (ttsAudio) { try { ttsAudio.onended = null; ttsAudio.pause(); } catch (e) {} } };
+  /* 25.12 (рішення власника): паузи в озвучці коротші. Голос сервера віддає запис із тишею 0,3–0,8 с на початку
+     й до 1,1 с між реченнями — обрізаємо краї, а паузи всередині скорочуємо до 0,3 с (на тире пауза лишається чутною). */
+  const PAUSE = { max: 0.3, after: 0.18, lead: 0.04, tail: 0.08 };
+  /** Семпли голосу → ті самі семпли без зайвої тиші (null — немає що різати). */
+  ZG.ttsTighten = (x, rate) => {
+    const F = Math.max(1, Math.round(rate * 0.01)), n = Math.ceil(x.length / F), lv = new Float32Array(n);
+    let top = 0;
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * F, e = Math.min(x.length, j + F); j < e; j++) { const a = Math.abs(x[j]); if (a > m) m = a; } lv[i] = m; if (m > top) top = m; }
+    if (top < 0.01) return null;
+    const thr = Math.max(0.005, top * 0.02), fr = (s) => Math.round(s * 100), keep = [];
+    let first = 0, last = n - 1;
+    while (lv[first] < thr) first++;
+    while (lv[last] < thr) last--;
+    let from = Math.max(0, first - fr(PAUSE.lead)), quiet = 0;
+    const end = Math.min(n, last + 1 + fr(PAUSE.tail));
+    for (let i = first; i <= last; i++) {
+      if (lv[i] < thr) { quiet++; continue; }
+      if (quiet > fr(PAUSE.max)) { keep.push([from, i - quiet + fr(PAUSE.after)]); from = i - fr(PAUSE.max - PAUSE.after); }
+      quiet = 0;
+    }
+    keep.push([from, end]);
+    const len = keep.reduce((a, k) => a + Math.min(x.length, k[1] * F) - k[0] * F, 0), out = new Float32Array(len);
+    let at = 0;
+    keep.forEach((k) => { const part = x.subarray(k[0] * F, Math.min(x.length, k[1] * F)); out.set(part, at); at += part.length; });
+    return out;
+  };
+  const wavBlob = (x, rate) => {
+    const v = new DataView(new ArrayBuffer(44 + x.length * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, x.length * 2, true);
+    for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+    return new Blob([v.buffer], { type: "audio/wav" });
+  };
+  /* не вдалося розібрати запис (старий браузер) — граємо його як є */
+  const ttsTrim = (blob) => {
+    const C = window.OfflineAudioContext;
+    if (!C || !blob.arrayBuffer) return Promise.resolve(blob);
+    const work = blob.arrayBuffer().then((ab) => new C(1, 1, 24000).decodeAudioData(ab)).then((buf) => {
+      const y = ZG.ttsTighten(buf.getChannelData(0), buf.sampleRate);
+      return y ? wavBlob(y, buf.sampleRate) : blob;
+    }).catch(() => blob);
+    return Promise.race([work, new Promise((r) => setTimeout(() => r(blob), 1500))]);
+  };
   ZG.ttsServer = true;
   /* &ph=1 — наголоси (U+0301) сервер передає голосу через фонетичний запис (перевірено власником на слух 06.12) */
   const ttsUrl = (lang, clean, voice) => ZG.API + "/api/tts?l=" + encodeURIComponent(lang) + "&v=" + encodeURIComponent(voice) + (/\u0301/.test(clean) ? "&ph=1" : "") + "&t=" + encodeURIComponent(clean);
@@ -180,12 +225,14 @@
     const one = (voice) => {
       const url = ttsUrl(lang, clean, voice);
       const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 5000) : 0; /* голос не відповів 5 с — не висимо, лишається браузерний */
-      if (!ttsMem.has(url)) ttsMem.set(url, fetch(url, ac ? { signal: ac.signal } : undefined).then((r) => {
+      if (ttsMem.has(url)) { clearTimeout(tm); const p = ttsMem.get(url); ttsMem.delete(url); ttsMem.set(url, p); return p; }
+      ttsMem.set(url, fetch(url, ac ? { signal: ac.signal } : undefined).then((r) => {
         clearTimeout(tm);
         if (r.status === 503 || r.status === 404) ZG.ttsServer = false; /* сервер без голосу — більше не питаємо в цій сесії */
         if (!r.ok) throw new Error("tts " + r.status);
         return r.blob();
-      }).then((b) => URL.createObjectURL(b)).catch((e) => { clearTimeout(tm); ttsMem.delete(url); throw e; }));
+      }).then(ttsTrim).then((b) => URL.createObjectURL(b)).catch((e) => { clearTimeout(tm); ttsMem.delete(url); throw e; }));
+      if (ttsMem.size > TTS_KEEP) { const old = ttsMem.keys().next().value, p = ttsMem.get(old); ttsMem.delete(old); p.then((u) => URL.revokeObjectURL(u), () => {}); }
       return ttsMem.get(url);
     };
     return one(v1).catch((e) => (v2 && v2 !== v1 && ZG.ttsServer ? one(v2) : Promise.reject(e)));
@@ -206,26 +253,28 @@
   /** Зупинити будь-яку озвучку: голос сервера, браузера і двомовний ланцюжок (перехід на іншу картку чи екран). */
   ZG.hush = () => {
     ZG._seqTok = null; ttsSeq++;
-    if (ttsAudio) { try { ttsAudio.onended = null; ttsAudio.pause(); } catch (e) {} ttsAudio = null; }
+    ttsStop();
     try { if (ZG.canSpeak()) speechSynthesis.cancel(); } catch (e) {}
   };
+  const sayClean = (text) => ZG.plain(text || "").replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
   ZG.speak = (text, opts) => {
     try {
       if (!text) return;
       const o = opts || {};
       if (!o._seq) ZG._seqTok = null; /* інший голос перебиває двомовний ланцюжок */
-      let clean = ZG.plain(text).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      let clean = sayClean(text);
       if (!clean) return;
       const lang = o.lang || ZG.ttsLang(clean, o.cc), my = ++ttsSeq;
       if (ZG.sayNorm) clean = ZG.sayNorm(clean, lang, o); /* як читати вголос: формули, дроби, одиниці (js/saynorm.js) */
-      if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} ttsAudio = null; }
+      ttsStop();
       try { if (ZG.canSpeak()) speechSynthesis.cancel(); } catch (e) {}
       if (!ZG.API || !ZG.ttsServer || clean.length > 240 || !navigator.onLine) return browserSpeak(clean, o);
       ttsGet(lang, clean).then((src) => {
         if (my !== ttsSeq) return;
-        const a = new Audio(src); ttsAudio = a;
-        if (o.onend) a.onended = () => o.onend();
-        a.play().catch(() => browserSpeak(clean, o));
+        const a = ttsAudio || (ttsAudio = new Audio());
+        a.src = src;
+        a.onended = o.onend ? () => { if (my === ttsSeq) o.onend(); } : null;
+        a.play().catch(() => { if (my === ttsSeq) browserSpeak(clean, o); });
       }).catch(() => { if (my === ttsSeq) browserSpeak(clean, o); });
     } catch (e) {}
   };
@@ -233,9 +282,9 @@
   ZG.speakPrefetch = (text, cc, opts) => {
     try {
       if (!ZG.API || !ZG.ttsServer || !navigator.onLine) return;
-      let clean = ZG.plain(text || "").replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
+      let clean = sayClean(text);
       if (!clean) return;
-      const lang = ZG.ttsLang(clean, cc);
+      const lang = (opts && opts.lang) || ZG.ttsLang(clean, cc);
       if (ZG.sayNorm) clean = ZG.sayNorm(clean, lang, opts || {});
       if (!clean || clean.length > 240) return;
       ttsGet(lang, clean).catch(() => {});
@@ -690,15 +739,16 @@
       root.querySelectorAll(".bl-tile").forEach((b) => { b.onclick = () => { ZG.bil.set(gid, b.dataset.lv, "game"); root.querySelectorAll(".bl-tile").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); }); if (onPick) onPick(b.dataset.lv); }; });
     },
   };
-  /** Послідовна озвучка: [{text, lang}] з паузою між частинами; якщо після першої частини почався інший звук — решта скасовується. */
+  /** Послідовна озвучка: [{text, lang}] з короткою паузою між частинами; якщо почався інший звук — решта скасовується. opts.onend — після останньої. */
   ZG.speakSeq = (items, opts) => {
-    const list = (items || []).filter((x) => x && x.text);
+    const list = (items || []).filter((x) => x && x.text && sayClean(x.text));
     if (!list.length) return;
     const o = opts || {};
     const tok = {}; 
     const run = (i) => {
-      if (i >= list.length || ZG._seqTok !== tok) return;
-      ZG.speak(list[i].text, Object.assign({}, o, { lang: list[i].lang, _seq: 1, onend: () => setTimeout(() => run(i + 1), 400) }));
+      if (ZG._seqTok !== tok) return;
+      if (i >= list.length) { if (o.onend) o.onend(); return; }
+      ZG.speak(list[i].text, Object.assign({}, o, { lang: list[i].lang, _seq: 1, onend: () => (i + 1 < list.length ? setTimeout(() => run(i + 1), 120) : run(i + 1)) }));
       ZG._seqTok = tok; /* ZG.speak сам скидає ланцюжок для сторонніх викликів */
     };
     ZG._seqTok = tok;
