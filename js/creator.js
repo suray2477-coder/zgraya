@@ -435,14 +435,13 @@
   const ui = { profOpen: null, themeOpen: false, linkOpen: false, custom: false, advOpen: false };
   const langLabel = (l) => (l === "custom" ? ZG.customPack().name || ZG.t("Інша мова") : ZG.LANGS[l]);
 
-  /* Обов'язкові для «Готово» (рішення власника 20.12): мова, країна навчання, вік, «Я», стиль. Мова є завжди. */
-  const styleChosen = (pr) => !!(pr.theme || pr.setup);
+  /* Обов'язкові для «Готово» (рішення власника 20.12): мова, країна навчання, вік, «Я». Мова є завжди;
+     стиль теж: одразу вибрано початковий стиль Зграї (рішення власника 25.12), «Готово» його зберігає. */
   function profMissing() {
     const pr = ZG.profile.get(), m = [];
     if (!(pr.cc && ZG.COUNTRIES[pr.cc])) m.push(["cc", ZG.t("Країна навчання")]);
     if (!ZG.AGES[pr.age]) m.push(["age", ZG.t("Вік")]);
     if (ROLE_KEYS.indexOf(pr.role === "teacher" ? "tutor" : pr.role) < 0) m.push(["role", ZG.t("Я")]);
-    if (!styleChosen(pr)) m.push(["style", ZG.t("Стиль")]);
     return m;
   }
 
@@ -451,7 +450,7 @@
     const role = pr.role ? validRole(pr.role) : "";
     /* після «Готово» блок лишається на місці, але зафіксований; «Змінити» розблоковує (20.12) */
     const locked = !!pr.setup && !ui.profEdit;
-    const theme = myTheme(), hasStyle = styleChosen(pr);
+    const theme = myTheme();
     const seg = (name, items, cur) => `<div class="seg pf-seg pf-${name}" role="group" data-pf="${name}">${items.map(([k, label]) => `<button type="button" data-v="${E(k)}" aria-pressed="${k === cur}">${E(label)}</button>`).join("")}</div>`;
     const langs = ["uk", "en", "custom"].map((l) => [l, langLabel(l)]);
     const ages = Object.keys(ZG.AGES).map((k) => [k, k === "a" ? "18+" : ZG.AGES[k].replace(/[^0-9–]/g, "")]);
@@ -461,13 +460,16 @@
     const ccSet = !!(pr.cc && ZG.COUNTRIES[pr.cc]), ccCur = ccSet ? pr.cc : "";
     const miss = ui.profMiss || [];
     const M = (k) => (miss.indexOf(k) >= 0 ? " pf-miss" : "");
-    /* перший вхід: мова, країна, вік, роль, звертання, ім'я, стиль; нік і звук — за кнопкою «Ще» (нік згенерується сам) */
+    /* перший вхід: мова, стиль, країна, вік, роль, звертання, ім'я; нік і звук — за кнопкою «Ще» (нік згенерується сам) */
     const X = !pr.setup && !ui.more ? " hidden" : "";
     return `<section class="panel prof${locked ? " pf-locked" : ""}" id="h-prof">
       <div class="pf-h"><h2>${E(pr.setup ? ZG.t("Про себе") : ZG.t("Привіт! Розкажи про себе"))}</h2>${pr.setup ? "" : `<p class="mute small">${E(ZG.t("Це займе 10 секунд. Можна змінити будь-коли."))}</p>`}</div>
       <fieldset class="pf-fs"${locked ? " disabled" : ""}>
       <div class="pf-row"><span class="pf-l">${E(ZG.t("Мова"))}</span>${seg("lang", langs, ui.custom ? "custom" : ZG.lang)}</div>
       <div id="h-langc"></div>
+      <div class="pf-row"><span class="pf-l">${E(ZG.t("Стиль"))}</span>
+        <button type="button" class="pf-style" id="pf-style" aria-expanded="${ui.themeOpen}"><span class="sw sw-${E(theme)}"></span><b>${E(ZG.t(ZG.THEMES[theme]))}</b><i>${E(ui.themeOpen ? ZG.t("Сховати") : ZG.t("Змінити"))}</i></button></div>
+      <div id="pf-themes" class="pf-themes"${ui.themeOpen && !locked ? "" : " hidden"}></div>
       <div class="pf-row pf-cc${M("cc")}"><label class="pf-l" for="pf-cc">${E(ZG.t("Країна навчання"))}</label>
         <select id="pf-cc">${ccSet ? "" : `<option value="" selected disabled>${E(ZG.t("— обери країну —"))}</option>`}${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ccCur ? " selected" : ""}>${E(ZG.t(k === "XX" ? "Інша країна" : ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
       <label class="ck pf-ua"${!ccSet || ccCur === "UA" ? ' style="display:none"' : ""}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
@@ -482,9 +484,6 @@
           <input id="pf-nick" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" value="${E(pr.nick || "")}" placeholder="${E(ZG.t("Напр.: ЗорянийЛис-27"))}">
           <small class="pf-note">${E(ZG.t("Його бачать друзі. Без справжнього імені й телефону."))}</small></div>
       </div>
-      <div class="pf-row${M("style")}"><span class="pf-l">${E(ZG.t("Стиль"))}</span>
-        <button type="button" class="pf-style" id="pf-style" aria-expanded="${ui.themeOpen}">${hasStyle ? `<span class="sw sw-${E(theme)}"></span><b>${E(ZG.t(ZG.THEMES[theme]))}</b>` : `<span class="sw pf-sw0"></span><b class="mute">${E(ZG.t("Обери стиль"))}</b>`}<i>${E(ui.themeOpen ? ZG.t("Сховати") : hasStyle ? ZG.t("Змінити") : ZG.t("Обрати"))}</i></button></div>
-      <div id="pf-themes" class="pf-themes"${ui.themeOpen && !locked ? "" : " hidden"}></div>
       ${X ? `<button type="button" class="pf-more" id="pf-more" aria-expanded="false">${E(ZG.t("Ще: нік, звук"))} ›</button>` : ""}
       ${hasSound ? `<div class="pf-row pf-sound"${X}><span class="pf-l">${E(ZG.t("Звук"))}</span><div id="pf-sound"></div></div>` : ""}
       </fieldset>
@@ -506,6 +505,7 @@
       }
       const p = ZG.profile.get();
       if (!p.nick) ZG.profile.set({ nick: ZG.randomNick() });
+      if (!p.theme) ZG.profile.set({ theme: myTheme() });
       ZG.profile.set({ setup: 1 });
       ui.profEdit = false; ui.themeOpen = false; ui.custom = false; ui.profMiss = null; ui.profMissL = null;
       renderProfile();
@@ -556,7 +556,7 @@
     if ($("#pf-more")) $("#pf-more").onclick = () => { ui.more = true; renderProfile(); const f = $("#pf-nick"); if (f) f.focus(); };
     $("#pf-rnd").onclick = () => { const n = ZG.randomNick(); nk.value = n; ZG.profile.set({ nick: n }); };
     $("#pf-style").onclick = () => { ui.themeOpen = !ui.themeOpen; renderProfile(); };
-    if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; if (!ZG.profile.get().theme) ZG.profile.set({ theme: myTheme() }); clearMiss("style"); renderProfile(); });
+    if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; renderProfile(); }, myTheme());
     if ($("#pf-sound")) { try { ZG.sound.settingsUI($("#pf-sound"), { noCustom: true }); } catch (e) { const r = $(".pf-sound"); if (r) r.remove(); } }
   }
   function renderProfile() {

@@ -43,10 +43,9 @@
 .pf-fs[disabled] .seg button:not([aria-pressed=true]),.pf-fs[disabled] .pf-link{opacity:.55}
 .pf-fs[disabled] input,.pf-fs[disabled] select,.pf-fs[disabled] .pf-style{opacity:.8}
 .pf-fs[disabled] .pf-style i{display:none}
-.pf-miss .seg,.pf-miss select,.pf-miss .pf-style{outline:2px solid #ff5a6e;outline-offset:2px}
+.pf-miss .seg,.pf-miss select{outline:2px solid #ff5a6e;outline-offset:2px}
 .pf-miss .pf-l{color:#ff5a6e}
 .pf-err{margin:10px 0 0;color:#ff5a6e;font:600 15px var(--body)}
-.pf-style .pf-sw0{border-style:dashed;background:none}
 .prof.mini{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .pf-ava{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--deep);font:400 20px var(--display)}
