@@ -1162,8 +1162,69 @@
     tick = setInterval(up, 100);
   }
 
-  /** Багато картинок у питанні малечі (ряд «що далі?», герої казки) — менший розмір, щоб ряд уміщався. */
-  const kqMany = (emo) => { const n = (String(emo).match(/\{[^}]+\}|\p{Extended_Pictographic}/gu) || []).length; return n >= 5 ? " s-kq-n5" : n >= 3 ? " s-kq-n3" : ""; };
+  /* ---------- малеча: уся гра на одному екрані (25.12, рішення власника) ----------
+     Екран гри займає весь екран без прокрутки (css: .s-kidplay): шапка сайту схована, квадратики ділять вільне місце,
+     а малюнок і напис заповнюють квадратик. Розміри рахує kidFit() — після кожної картки, відповіді й повороту екрана. */
+  try { new MutationObserver(() => document.body.classList.toggle("zg-kid", !!ZG.$("#app > .s-kidplay"))).observe(app(), { childList: true }); } catch (e) {}
+  /** Прибрати порожні поля всередині малюнка: рамка svg — за самим малюнком, а не за полотном 100×100. */
+  function kidCrop(svg) {
+    if (svg.dataset.crop) return;
+    svg.querySelectorAll('ellipse[opacity=".13"]').forEach((e) => e.remove()); /* тінь на підлозі забирала місце */
+    try {
+      const b = svg.getBBox(), m = 3; /* m — половина товщини контуру */
+      if (!(b.width > 5 && b.height > 5)) return;
+      const x = Math.max(0, b.x - m), y = Math.max(0, b.y - m), x2 = Math.min(100, b.x + b.width + m), y2 = Math.min(100, b.y + b.height + m);
+      svg.setAttribute("viewBox", [x, y, x2 - x, y2 - y].map((n) => n.toFixed(1)).join(" ")); svg.dataset.crop = "1";
+    } catch (e) {}
+  }
+  /** Розкласти картинки в коробці w×h якнайбільшими; oneRow — ряд «що далі?» не ламаємо на два. Повертає висоту. */
+  function kidPack(box, w, h, oneRow) {
+    const it = Array.from(box.children), n = it.length; if (!n) return 0;
+    w -= 1; h -= 1; /* clientWidth округлює вгору — без запасу останній малюнок падав у новий ряд */
+    let best = null;
+    for (let c = oneRow ? n : 1; c <= n; c++) { const rows = Math.ceil(n / c), a = w / c, b = h / rows, z = Math.min(a, b); if (!best || z > best.z + 0.5) best = { z, a, b, rows }; }
+    const ih = oneRow ? Math.min(best.b, best.a * 1.15) : best.b;
+    it.forEach((e) => {
+      const pic = e.classList.contains("pic"), z = Math.min(best.a, ih);
+      e.style.width = Math.floor(pic ? best.a : z) + "px"; e.style.height = Math.floor(ih) + "px";
+      e.style.fontSize = pic ? "" : Math.floor(z * 0.78) + "px";
+      const v = pic && e.querySelector("svg"); if (v) kidCrop(v);
+    });
+    return Math.floor(ih) * best.rows;
+  }
+  /** Найбільший шрифт (однаковий для всіх els), з яким жоден напис не вилазить за висоту h(e) і не рве слово. */
+  function kidText(els, max, min, h) {
+    els = els.filter(Boolean); if (!els.length) return;
+    const fits = (z) => { els.forEach((e) => (e.style.fontSize = z + "px")); return els.every((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= h(e) + 1); };
+    let z = Math.floor(max); while (z > min && !fits(z)) z--;
+    els.forEach((e) => (e.style.fontSize = z + "px"));
+  }
+  function kidFit() {
+    const root = ZG.$(".s-kidplay"), card = root && ZG.$("#s-card"); if (!card) return;
+    const H = root.clientHeight, W = card.clientWidth;
+    const qe = card.querySelector(".s-kq-emo"), qt = card.querySelector(".s-kq-txt");
+    if (qe) { const n = qe.children.length; qe.style.height = kidPack(qe, qe.clientWidth, H * (H < 560 ? 0.15 : n > 6 ? 0.26 : 0.2), n <= 6) + "px"; }
+    if (qt) kidText([qt], Math.min(38, W * 0.085), 16, () => H * (qe ? 0.13 : 0.24));
+    const sh = (q) => Array.from(card.querySelectorAll(q)).filter((e) => e.offsetParent);
+    const cell = (e) => { const b = e.closest(".s-opt"), c = getComputedStyle(b); return b.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom); };
+    kidText(sh(".s-ko-txt"), Math.min(34, W * 0.075), 13, (e) => Math.max(18, cell(e) * 0.34));
+    sh(".s-kt").forEach((e) => kidText([e], Math.min(46, W * 0.11), 12, cell));
+    sh(".s-ko-emo").forEach((e) => kidPack(e, e.clientWidth, e.clientHeight));
+  }
+  const kidRO = window.ResizeObserver ? new ResizeObserver(() => kidFit()) : null;
+  function kidWatch() {
+    kidFit();
+    if (kidRO) { kidRO.disconnect(); ZG.$$(".s-kidplay, .s-kidplay .s-opts").forEach((e) => kidRO.observe(e)); }
+  }
+  if (!kidRO) window.addEventListener("resize", kidFit);
+  try { document.fonts.addEventListener("loadingdone", kidFit); } catch (e) {}
+  /** Відповідь є: лишаємо тільки правильний малюнок — на весь простір. */
+  function kidDone() {
+    const p = ZG.$(".s-kidplay"); if (!p) return;
+    p.classList.remove("retry"); p.classList.add("done");
+    ZG.$$(".s-optw").forEach((w) => w.classList.toggle("isr", !!w.querySelector(".s-opt.right")));
+    kidFit();
+  }
   /** Варіант для малечі: картинка велика, слово (якщо є) — дрібно під нею. */
   function kidOpt(o, i) {
     /* картинка Зграї без слів → підпис її назвою (рішення власника 05.12: «у грі теж підписи картинок») */
@@ -1171,12 +1232,12 @@
       const name = ZG.plain(o).replace(/\p{Extended_Pictographic}/gu, "").replace(/[\u200d\ufe0f]/g, "").replace(/\s+/g, " ").trim();
       if (name) return `<button class="s-opt s-kopt s-kopt2" data-i="${i}"><span class="s-ko-emo">${ZG.fmt(o)}</span><span class="s-ko-txt">${E(name)}</span></button>`;
     }
-    if (ZG.emojiOnly(o)) return `<button class="s-opt s-opt-emo s-kopt" data-i="${i}">${ZG.fmt(o)}</button>`;
+    if (ZG.emojiOnly(o)) return `<button class="s-opt s-opt-emo s-kopt" data-i="${i}"><span class="s-ko-emo">${ZG.fmt(o)}</span></button>`;
     const x = ZG.splitEmo(o);
     if (!x.emo) {
       /* слова: переносимо лише між словами; довге слово — дрібніший шрифт (не рвемо «Рукави|чка») */
       const lw = Math.max(...ZG.plain(o).split(/[\s-]+/).map((w) => w.length), 0);
-      return `<button class="s-opt s-kopt s-ktxt${lw > 13 ? " s-kw3" : lw > 10 ? " s-kw2" : ""}" data-i="${i}">${ZG.fmt(o)}</button>`;
+      return `<button class="s-opt s-kopt s-ktxt${lw > 13 ? " s-kw3" : lw > 10 ? " s-kw2" : ""}" data-i="${i}"><span class="s-kt">${ZG.fmt(o)}</span></button>`;
     }
     return `<button class="s-opt s-kopt s-kopt2" data-i="${i}"><span class="s-ko-emo">${ZG.fmt(x.emo)}</span><span class="s-ko-txt">${E(x.text)}</span></button>`;
   }
@@ -1204,19 +1265,34 @@
     const kid = G.ag === "k";
     const l = lvl(it.k), L = LV();
     const fl = S.flash; S.flash = null;
-    app().innerHTML = `<div class="s-play s-m-${S.mode}">
+    if (kid) {
+      const sp = ZG.splitEmo(v.prompt), only = ZG.emojiOnly(v.prompt), N = S.queue.length, tier = S.streak >= 10 ? 3 : S.streak >= 5 ? 2 : S.streak >= 3 ? 1 : 0;
+      const emo = sp.emo ? ZG.fmt(sp.emo) + (only && /\?/.test(sp.text) ? `<span class="emo">?</span>` : "") : "";
+      const own = S.cfg.boss || S.cfg.speed; /* режими зі своїм табло */
+      app().innerHTML = `<div class="s-play s-kidplay s-m-${S.mode}">
+      <div class="s-topbar"><button class="btn ghost sm" id="s-exit" aria-label="${E(ZG.t("До меню гри"))}">←</button>${own ? "" : `<div class="bar s-prog"><i style="width:${Math.round((S.i / N) * 100)}%"></i></div><span class="s-count">${Math.min(S.i + 1, N)}/${N}</span>${S.cfg.timer ? `<span class="s-timer sm" id="s-timer">0.0</span>` : ""}${tier ? `<span class="s-combo t${tier}"><i class="s-flame"></i>x${S.streak}</span>` : ""}`}${qTimed(S) && RH() ? `<button class="s-rhy" id="s-rhy" aria-pressed="${RH().isOn()}" aria-label="${E(ZG.t("Фоновий ритм"))}" title="${E(ZG.t("Фоновий ритм"))}">${RH().isOn() ? "🎵" : "🔇"}</button>` : ""}</div>
+      ${own ? hudHtml(S) : ""}
+      <div class="panel s-card" id="s-card">
+        ${qTimed(S) ? `<div class="s-qt" id="s-qt" aria-hidden="true"><span class="s-qti">⏱</span><span class="s-qtbar"><i></i><span class="s-qte"></span></span><b></b><span class="s-qtm" aria-live="polite"></span></div>` : ""}
+        <div class="s-prompt s-kq">${emo ? `<div class="s-kq-emo">${emo}</div>` : ""}
+          <div class="s-kq-row"><div class="s-kq-txt">${only ? E(kidTask()) : sp.emo ? E(sp.text) : ZG.fmt(v.prompt)}</div>${ZG.canSpeak() || ZG.API ? `<button class="btn ghost s-say" id="s-say" aria-label="${E(ZG.t("Послухати"))}">🔊</button>` : ""}</div></div>
+        <div class="s-opts s-kid n${opts.length}">${opts.map((o, i) => `<div class="s-optw">${kidOpt(o, i)}${(ZG.canSpeak() || ZG.API) && (!ZG.emojiOnly(o) || ZG.hasPic(o)) ? `<button class="s-hear" data-h="${i}" aria-label="${E(ZG.t("Послухати"))}"></button>` : ""}</div>`).join("")}</div>
+        <div class="s-fb" id="s-fb" aria-live="polite"></div>
+        <div class="s-actions" id="s-act"><button class="btn ghost" id="s-idk">${E(S.cfg.sim ? ZG.t("Пропустити") : ZG.t("Не знаю"))}</button></div>
+      </div></div>`;
+      kidWatch();
+    } else app().innerHTML = `<div class="s-play s-m-${S.mode}">
       <div class="s-topbar"><button class="btn ghost sm" id="s-exit">← ${E(ZG.t("До меню гри"))}</button><span class="s-modename">${E(modeTitle(S.mode))}${S.stageJ != null && stages().length > 1 ? E(" · " + ZG.t("Етап {0} з {1}", S.stageJ + 1, stages().length)) : ""}</span>${qTimed(S) && RH() ? `<button class="s-rhy" id="s-rhy" aria-pressed="${RH().isOn()}" aria-label="${E(ZG.t("Фоновий ритм"))}" title="${E(ZG.t("Фоновий ритм"))}">${RH().isOn() ? "🎵" : "🔇"}</button>` : ""}</div>
       ${hudHtml(S)}
       <div class="s-flashbox" role="status" aria-live="polite">${fl ? `<div class="s-flash ${fl.cls}">${E(fl.text)}${fl.plus ? ` <b>${E(fl.plus)}</b>` : ""}</div>` : ""}${fl && fl.why ? `<button type="button" class="s-whyb" id="s-why" aria-expanded="false">💡 ${E(ZG.t("Чому так?"))}</button>` : ""}</div>
       ${fl && fl.why ? `<div class="s-whybox" id="s-whybox" hidden><div class="mute small s-whyq">${E(ZG.plain(fl.why.q))} → <b>${fmtAlts(fl.why.a)}</b></div>${explHtml(fl.why.e)}</div>` : ""}
       <div class="panel s-card${fl && fl.cls === "ok" ? " pop" : ""}" id="s-card">
         ${qTimed(S) ? `<div class="s-qt" id="s-qt" aria-hidden="true"><span class="s-qti">⏱</span><span class="s-qtbar"><i></i><span class="s-qte"></span></span><b></b><span class="s-qtm" aria-live="polite"></span></div>` : ""}
-        <div class="s-from${kid ? " s-from-kid" : ""}"><span>${kid ? "" : E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
-        ${kid && !ZG.emojiOnly(v.prompt) && ZG.splitEmo(v.prompt).emo ? `<div class="s-prompt s-kq"><div class="s-kq-emo${kqMany(ZG.splitEmo(v.prompt).emo)}">${ZG.fmt(ZG.splitEmo(v.prompt).emo)}</div><div class="s-kq-txt">${E(ZG.splitEmo(v.prompt).text)}</div></div>`
-          : `<div class="s-prompt${ZG.emojiOnly(v.prompt) ? " emo-only" : lenCls(v.prompt)}">${ZG.fmt(v.prompt)}</div>`}
+        <div class="s-from"><span>${E(v.from)}</span>${S.cfg.sim ? "" : `<span class="s-lvl l${l}">${E(L[l])}</span>`}</div>
+        <div class="s-prompt${ZG.emojiOnly(v.prompt) ? " emo-only" : lenCls(v.prompt)}">${ZG.fmt(v.prompt)}</div>
         ${ZG.canSpeak() || ZG.API ? `<button class="btn ghost sm s-say" id="s-say" aria-label="${E(ZG.t("Послухати"))}">🔊 ${E(ZG.t("Послухати"))}</button>` : ""}
-        ${choice && kid ? (ZG.emojiOnly(v.prompt) ? `<div class="s-ask s-kask">${E(kidTask())}</div>` : "") : choice ? `<div class="s-ask">${E(ZG.t("Обери: {0}", v.label))}</div>` : `<label class="s-ask" for="s-in">${E(ZG.t("Напиши: {0}", v.label))}</label>`}
-        ${choice ? `<div class="s-opts${kid ? " s-kid" : ""}">${opts.map((o, i) => `<div class="s-optw">${kid ? kidOpt(o, i) : `<button class="s-opt${ZG.emojiOnly(o) ? " s-opt-emo" : lenCls(o)}" data-i="${i}">${ZG.fmt(o)}</button>`}${kid && (ZG.canSpeak() || ZG.API) && (!ZG.emojiOnly(o) || ZG.hasPic(o)) ? `<button class="s-hear" data-h="${i}" aria-label="${E(ZG.t("Послухати"))}"></button>` : ""}</div>`).join("")}</div>`
+        ${choice ? `<div class="s-ask">${E(ZG.t("Обери: {0}", v.label))}</div>` : `<label class="s-ask" for="s-in">${E(ZG.t("Напиши: {0}", v.label))}</label>`}
+        ${choice ? `<div class="s-opts">${opts.map((o, i) => `<div class="s-optw"><button class="s-opt${ZG.emojiOnly(o) ? " s-opt-emo" : lenCls(o)}" data-i="${i}">${ZG.fmt(o)}</button></div>`).join("")}</div>`
           : `<input id="s-in" class="s-in" type="text"${numericAns(v.alts) ? ' inputmode="numeric"' : ""} autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="${E(ZG.t("Натисни тут і введи відповідь"))}" aria-label="${E(v.label)}">`}
         ${choice || S.cfg.sim || numericAns(v.alts) ? "" : `<div class="s-sug" id="s-sug" role="listbox" aria-label="${E(ZG.t("Підказки"))}"></div>`}
         <div class="s-fb" id="s-fb" aria-live="polite"></div>
@@ -1351,6 +1427,7 @@
         ZG.haptic("error"); snd("answer_wrong", {});
         if (btn) { btn.disabled = true; btn.classList.add("bad", "gone"); }
         c.retry = true; c.done = false;
+        { const kp = ZG.$(".s-kidplay"); if (kp) kp.classList.add("retry"); }
         ZG.$("#s-fb").innerHTML = `<div class="s-kidtry">${E(ZG.t("Ні, спробуй ще раз"))}</div>`;
         ZG.speak(ZG.t("Ні, спробуй ще раз.") + " " + sayText(c.v), { cc: G.cc, sb: gsb() });
         return;
@@ -1458,6 +1535,7 @@
     const w = p[Math.floor(Math.random() * p.length)];
     ZG.$("#s-fb").innerHTML = `<div class="s-kidok">⭐ ${E(w)}</div>${c.v.expl ? `<div class="s-kidexpl">${E(ZG.plain(c.v.expl))}</div>` : ""}`;
     ZG.$("#s-act").innerHTML = `<button class="btn wide s-big" id="s-next">▶ ${E(ZG.t("Далі"))}</button>`;
+    kidDone();
     let gone = false;
     const nx = () => { if (gone) return; gone = true; clearTimeout(tm); snd("ui_click"); S.i++; renderQ(S); };
     ZG.$("#s-next").onclick = nx; onEnter = nx;
@@ -1468,9 +1546,11 @@
   function kidReveal(S, c, btn) {
     c.done = true;
     ZG.$$(".s-opt").forEach((b) => { b.disabled = true; if (judge(c.opts[+b.dataset.i], c.v.alts) === "ok") b.classList.add("right"); else if (b === btn) b.classList.add("bad"); });
-    ZG.$("#s-fb").innerHTML = `<div class="s-kidtry">${E(ZG.t("Ось правильна картинка"))} 👉 ${ZG.fmt(c.v.alts[0])}</div>${c.v.expl ? `<div class="s-kidexpl">${E(ZG.plain(c.v.expl))}</div>` : ""}`;
+    ZG.$("#s-fb").innerHTML = `<div class="s-kidtry">👆 ${E(ZG.t("Ось правильна картинка"))}</div>${c.v.expl ? `<div class="s-kidexpl">${E(ZG.plain(c.v.expl))}</div>` : ""}`;
     ZG.$("#s-act").innerHTML = `<button class="btn wide s-big" id="s-next">▶ ${E(ZG.t("Далі"))}</button>`;
-    const nx = () => { snd("ui_click"); S.i++; renderQ(S); };
+    kidDone();
+    const t0 = ZG.now();
+    const nx = () => { if (ZG.now() - t0 < 400) return; /* «Далі» з'являється на місці «Не знаю»: подвійний тап не гортає картку */ snd("ui_click"); S.i++; renderQ(S); };
     ZG.$("#s-next").onclick = nx; onEnter = nx;
     { const a = ZG.splitEmo(String(c.v.alts[0] || "")).text; let q = ""; try { q = String(sayText(c.v) || "").trim(); } catch (e) {} if (q && !/[.!?…:]$/.test(q)) q += ".";
       ZG.speak((q ? q + " " : "") + ZG.t("Ось правильна картинка.") + (a ? " " + a + "." : "") + " " + (c.v.expl || ""), { cc: G.cc, sb: gsb() }); }
