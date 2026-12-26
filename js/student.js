@@ -856,7 +856,7 @@
     courseStrip("#s-crs", false);
     { const lb = ZG.$("#s-lvl"); if (lb) ZG.bil.bindTiles(lb, G.id); }
     if (run) { ZG.$("#s-resume").onclick = () => { snd("ui_click"); resumeRun(); }; ZG.$("#s-resx").onclick = () => { dropRun(); hub(); }; }
-    ZG.$("#s-style").onclick = () => { ui.themeOpen = !ui.themeOpen; hub(); };
+    ZG.$("#s-style").onclick = () => { ui.themeOpen = !ui.themeOpen; hub(); if (ui.themeOpen) { const h = ZG.$(".s-head"); if (h && h.getBoundingClientRect().top < 0) h.scrollIntoView({ block: "start" }); } }; /* на широкому екрані кнопка збоку, а стилі — у картці вгорі */
     if (ui.themeOpen) {
       ZG.themePicker(ZG.$("#s-themes"), () => hub());
       if (ZG.sound && ZG.$("#s-sound")) { try { ZG.sound.settingsUI(ZG.$("#s-sound"), { noCustom: true }); } catch (e) {} }
@@ -1311,7 +1311,13 @@
   /* ---------- малеча: уся гра на одному екрані (25.12, рішення власника) ----------
      Екран гри займає весь екран без прокрутки (css: .s-kidplay): шапка сайту схована, квадратики ділять вільне місце,
      а малюнок і напис заповнюють квадратик. Розміри рахує kidFit() — після кожної картки, відповіді й повороту екрана. */
-  try { new MutationObserver(() => document.body.classList.toggle("zg-game", !!ZG.$("#app > .s-kidplay, #app > .s-shell"))).observe(app(), { childList: true }); } catch (e) {}
+  /* zg-side — на широкому екрані лого, «Меню» й налаштування стоять по боках гри (css, 26.12); zg-lock — раунд, який не можна поставити на паузу: випадковий дотик до «Меню» чи лого його б стер */
+  const LOCK_MODES = ["speed", "sim", "challenge"];
+  try { new MutationObserver(() => {
+    const c = document.body.classList, round = !!ZG.$("#app > .s-kidplay, #app > .s-shell");
+    c.toggle("zg-game", round); c.toggle("zg-side", !!ZG.$("#app > .s-hub, #app > .s-play, #app > .s-end, #app > .s-simset"));
+    c.toggle("zg-lock", round && LOCK_MODES.some((m) => ZG.$("#app > .s-m-" + m)));
+  }).observe(app(), { childList: true }); } catch (e) {}
   /** Прибрати порожні поля всередині малюнка: рамка svg — за самим малюнком, а не за полотном 100×100. */
   function kidCrop(svg) {
     if (svg.dataset.crop) return;
