@@ -317,3 +317,14 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 "У режимі «{0}» правила однакові для всіх. Складність можна змінити в «Тренуванні».":["In “{0}” the rules are the same for everyone. You can change the difficulty in Practice.","В режиме «{0}» правила одинаковы для всех. Сложность можно изменить в «Тренировке»."],
 "Ця гра відкривається за кодом репетитора, тому поділитися нею може лише репетитор.":["This game opens with the tutor’s code, so only the tutor can share it.","Эта игра открывается по коду репетитора, поэтому поделиться ею может только репетитор."]
 };for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
+
+/* 26.12.2026: створення гри по кроках */
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
+"Стиль і складність":["Style and difficulty","Стиль и сложность"],
+"Діє на картки, які AI ще зробить. Під час гри складність теж можна змінити — кнопка ⚙️.":["Applies to cards the AI hasn’t made yet. You can also change the difficulty while playing: tap ⚙️.","Действует на карточки, которые AI ещё сделает. Во время игры сложность тоже можно изменить — кнопка ⚙️."],
+"Кроки створення гри":["Steps to make a game","Шаги создания игры"],
+"Назва":["Name","Название"],"Фото":["Photo","Фото"],"Файл":["File","Файл"],"Матеріал":["Material","Материал"],"Гра":["Game","Игра"],
+"Скопіюй відповідь AI, повернись сюди й натисни:":["Copy the AI’s answer, come back here and tap:","Скопируй ответ AI, вернись сюда и нажми:"],
+"Вставити відповідь AI":["Paste the AI’s answer","Вставить ответ AI"],
+"У буфері ще запит, а не відповідь. Скопіюй відповідь в AI-чаті.":["Your clipboard still has the request, not the answer. Copy the answer in the AI chat.","В буфере ещё запрос, а не ответ. Скопируй ответ в AI-чате."]
+};for(var k in d){if(!Z.I18N.en[k])Z.I18N.en[k]=d[k][0];if(!Z.I18N.ru[k])Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
