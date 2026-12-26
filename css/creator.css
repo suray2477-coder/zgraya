@@ -167,9 +167,7 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .cr-adv-l{margin:0 0 6px}
 @media(max-width:520px){.sw-row{grid-template-columns:1fr;gap:4px}}
 
-.cr-help{margin:10px 0;font-size:14px}.cr-help summary{cursor:pointer;color:var(--accent2);font-weight:600;min-height:32px}
-.cr-help ul{padding-left:18px;margin:6px 0}.cr-help li{margin:4px 0}
-.cr-help code,.zg-create code{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:14px;color:var(--ink)}
+.zg-create code{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:14px;color:var(--ink)}
 .cr-stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .st{display:inline-block;padding:4px 10px;border-radius:999px;font-size:14px;border:1px solid var(--line);background:var(--deep);color:var(--ink)}
 .st.ok{border-color:var(--ok)}.st.bad{border-color:var(--bad);color:var(--bad)}.st.warn{border-color:var(--warn)}
@@ -354,7 +352,6 @@ a.role-btn{text-decoration:none;color:var(--ink)}
   .prof .pf-sound{grid-template-columns:1fr}
   /* липка «Готово» — як нижня панель: смуга кольору панелі ховає поля, що прокручуються під нею */
   .pf-done{position:sticky;bottom:8px;z-index:3;margin-top:8px;box-shadow:0 4px 0 rgba(0,0,0,.25),0 0 0 8px var(--panel),0 -10px 12px 4px var(--panel)}
-  .pf-locked .pf-done{position:static;box-shadow:none}
 }
 .cr-filebtn{display:inline-flex;margin:6px 0;cursor:pointer}
 .cr-src{margin:8px 0;font-size:15px}.cr-src summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.cr-src .src-list,.ct-page .src-list{margin:6px 0 0;padding-left:20px;display:grid;gap:8px}.cr-src a,.ct-page .src-list a{color:inherit;text-decoration:underline;display:inline-block;padding:8px 0;min-height:36px}
@@ -414,3 +411,22 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 /* вхід обов'язковий для дорослих (20.12.2026) */
 .zc-gate h2{margin:0 0 .4rem}
 .zc-gatepage{max-width:560px;margin:0 auto}
+/* 26.12: на екрані лише активний блок. Головна: поки відкрите «Про себе», решти блоків не видно */
+.zg-home.pf-open>:not(#h-prof,.ny-wrap,.zg-slogan){display:none}
+.pf-chev{font-size:22px;line-height:1}.pf-style i{font-style:normal}
+.mk .cr-tune{display:flex;width:auto;margin:-4px auto 14px}
+/* створення гри: кроки */
+.zg-create [hidden]{display:none!important}
+.zg-create .cr-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cr-top .btn,.cr-tune{width:auto;min-height:44px}
+.cr-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.cr-nav button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;min-height:52px;padding:6px 2px;background:none;border:0;border-top:4px solid var(--line);color:var(--mute);font:600 14px/1.2 var(--body);cursor:pointer}
+.cr-nav button i{font-style:normal;font-size:13px;min-width:22px;border-radius:999px;line-height:22px;text-align:center}
+.cr-nav button span{max-width:100%;overflow-wrap:anywhere}
+.cr-nav .past{border-color:var(--accent2)}
+.cr-nav [aria-current]{border-color:var(--accent);color:var(--ink)}.cr-nav [aria-current] i{background:var(--ink);color:var(--bg)}
+.cr-nav button:disabled{opacity:.5;cursor:default}
+.cr-nav button:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.cr-step:focus{outline:none}
+.cr-ok{margin-top:14px}
+.cr-how .cr-toans{margin-top:8px}
