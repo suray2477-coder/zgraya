@@ -1,10 +1,10 @@
 /* Тест лімітів «фото → гра»: node test/test-ai.mjs (Gemini підроблено, мережі не треба).
-   Рішення власника 20.12: з Pro — спільно 30 ігор з фото на місяць на всю родину; без Pro — 3 на пристрій за добу. */
+   Рішення власника 20.12: з Pro — спільно 30 ігор з фото на місяць на всю родину; без Pro — 3 на пристрій за тиждень (рішення 24.12). */
 import { fakeD1 } from "./fake-d1.mjs";
 import { _test } from "../worker-auth.js";
 const w = (await import("../zgraya-api-worker.js")).default;
 let fails = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fails++; };
-const env = { DB: fakeD1(), AUTH_SECRET: "s".repeat(40), GEMINI_KEY: "test", AI_PRO_MONTH: "4", AI_FREE_DAY: "2" };
+const env = { DB: fakeD1(), AUTH_SECRET: "s".repeat(40), GEMINI_KEY: "test", AI_PRO_MONTH: "4", AI_FREE_WEEK: "2" };
 env.DB.raw.exec("create table events (id integer primary key, ts integer default (strftime('%s','now')), type text, kind text, n integer)");
 const real = globalThis.fetch;
 globalThis.fetch = async (u, o) => String(u).includes("generativelanguage")
@@ -44,27 +44,30 @@ r = await ai("legacyDev001", devOnly);
 ok(r.status === 200 && r.j.per === "month", "Pro лише на пристрої (без входу) — окремий місячний пул пристрою");
 const fake = adult.split(".")[0] + "." + "A".repeat(43);
 r = await ai("fakeDev00001", fake, "5.5.5.5");
-ok(r.status === 200 && r.j.per === "day" && r.j.lim === 2, "підроблений квиток — звичайний безкоштовний ліміт");
+ok(r.status === 200 && r.j.per === "week" && r.j.lim === 2, "підроблений квиток — звичайний безкоштовний ліміт");
 r = await ai("oldDev000001", expired, "6.6.6.6");
-ok(r.status === 200 && r.j.per === "day", "прострочений Pro — безкоштовний ліміт");
+ok(r.status === 200 && r.j.per === "week", "прострочений Pro — безкоштовний ліміт");
 r = await ai("freeDev00001", null, "7.7.7.7"); r = await ai("freeDev00001", null, "7.7.7.7");
-ok(r.status === 200 && r.j.left === 0, "без Pro: 2 на добу на пристрій");
+ok(r.status === 200 && r.j.left === 0, "без Pro: 2 на тиждень на пристрій");
 r = await ai("freeDev00001", null, "7.7.7.7");
-ok(r.status === 429 && r.j.per === "day", "без Pro третя за добу відхилена з per=day");
+ok(r.status === 429 && r.j.per === "week", "без Pro третя за тиждень відхилена з per=week");
+const wrow = env.DB.raw.prepare("select day from ai_quota where k = 'w:freeDev00001'").get();
+const mon = new Date(); mon.setUTCHours(0, 0, 0, 0); mon.setUTCDate(mon.getUTCDate() - ((mon.getUTCDay() + 6) % 7));
+ok(wrow && wrow.day === "W" + mon.toISOString().slice(0, 10), "тижневий лічильник пристрою — один рядок «W<понеділок>»");
 env.DB.raw.exec("delete from devices where id = 'kidDev000001'");
 r = await ai("kidDev000001", kid1, "8.8.8.8");
-ok(r.status === 200 && r.j.per === "day", "від'єднаний пристрій дитини: Pro-ліміту немає одразу, хоча квиток ще підписаний");
+ok(r.status === 200 && r.j.per === "week", "від'єднаний пристрій дитини: Pro-ліміту немає одразу, хоча квиток ще підписаний");
 env.DB.raw.exec("update devices set acct = 'acct2' where id = 'kidDev000002'");
 r = await ai("kidDev000002", kid2, "8.8.4.4");
-ok(r.status === 200 && r.j.per === "day", "пристрій перейшов в іншу родину: старий квиток не дає пулу попередньої");
+ok(r.status === 200 && r.j.per === "week", "пристрій перейшов в іншу родину: старий квиток не дає пулу попередньої");
 const rows = env.DB.raw.prepare("select day, k, n from ai_quota where k like 'm:%' order by k").all();
 ok(rows.length === 3 && rows[0].k === "m:a:acct1" && rows[0].n === 4 && /^\d{4}-\d{2}$/.test(rows[0].day), "лічильник родини — один рядок на місяць");
 /* --- видалення минулих діб --- */
 const w2 = (await import("../zgraya-api-worker.js?purge")).default, today = new Date().toISOString().slice(0, 10);
-env.DB.raw.exec(`insert into ai_quota (day, k, n) values ('2020-01-01', 'i:old', 1), ('2020-01', 'm:a:old', 1), ('${today}', 'i:today', 1)`);
+env.DB.raw.exec(`insert into ai_quota (day, k, n) values ('2020-01-01', 'i:old', 1), ('2020-01', 'm:a:old', 1), ('W2020-01-06', 'w:old', 1), ('${today}', 'i:today', 1)`);
 const jobs = []; await w2.fetch(new Request("https://a/"), env, { waitUntil: (p) => jobs.push(p) }); await Promise.all(jobs);
 const left = env.DB.raw.prepare("select k from ai_quota").all().map((x) => x.k);
-ok(jobs.length === 1 && !left.includes("i:old") && !left.includes("m:a:old") && left.includes("i:today") && left.includes("m:a:acct1"), "минулі доби й місяці видалено, поточні лічильники на місці");
+ok(jobs.length === 1 && !left.includes("i:old") && !left.includes("m:a:old") && !left.includes("w:old") && left.includes("i:today") && left.includes("m:a:acct1") && left.includes("w:freeDev00001"), "минулі доби, тижні й місяці видалено, поточні лічильники на місці");
 const w3 = (await import("../zgraya-api-worker.js?purge2")).default, j3 = [];
 const r3 = await w3.fetch(new Request("https://a/"), { DB: fakeD1() }, { waitUntil: (p) => j3.push(p) }); await Promise.all(j3);
 ok(r3.status === 200 && j3.length === 1, "порожня база без таблиць: запит не падає");
