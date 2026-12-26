@@ -1614,10 +1614,8 @@
           <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts[0]).trim()}">${ZG.fmt(c.v.alts[0])}</b></div>
           <div class="s-your">${E(ZG.gt("Ти написав", "Ти написала", "Твоя відповідь"))}: <s>${E(given)}</s></div>
           ${explHtml(c.v.expl)}
-          ${G.ag !== "k" && ZG.feedback ? `<button type="button" class="s-fbq" id="s-fbq">⚑ ${E(ZG.t("Тут помилка? Повідом нам"))}</button>` : ""}
         </div>`;
         ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(ZG.t("Далі"))}</button>`;
-        { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
         const nx = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
         ZG.$("#s-next").onclick = nx; onEnter = nx;
         return;
@@ -1630,13 +1628,11 @@
         <div class="s-fbt ok">${E(S.flash ? S.flash.text : ZG.t("Правильно"))}${S.flash && S.flash.plus ? ` <b>${E(S.flash.plus)}</b>` : ""}</div>
         <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts.join(" ")).trim()}">${fmtAlts(c.v.alts)}</b></div>
         ${explHtml(c.v.expl)}
-        ${G.ag !== "k" && ZG.feedback ? `<button type="button" class="s-fbq" id="s-fbq">⚑ ${E(ZG.t("Тут помилка? Повідом нам"))}</button>` : ""}
       </div>`;
       if (bil() && blv() !== "e") { const tv = trView(c.v), box = ZG.$("#s-fb .s-okbox"); if (tv && box) { const an = box.querySelector(".s-ans"), ex = box.querySelector(".s-expl");
         if (an && tv.alts[0]) an.insertAdjacentHTML("afterend", trLine(tv.alts.join(" / "), "s-tra")); if (ex && tv.expl) ex.insertAdjacentHTML("afterend", trLine(tv.expl, "s-tre")); } }
       const last0 = S.cfg.iron || (S.cfg.boss && S.hp <= 0);
       ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last0 ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
-      { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
       const nx0 = guard(() => { snd("ui_click"); S.i++; renderQ(S); });
       ZG.$("#s-next").onclick = nx0; onEnter = nx0;
       try { ZG.$("#s-next").focus({ preventScroll: true }); } catch (e) {}
@@ -1665,7 +1661,6 @@
       <div class="s-ans"><small>${E(ZG.t("Правильно:"))}</small> <b class="${lenCls(c.v.alts.join(" ")).trim()}">${fmtAlts(c.v.alts)}</b><button type="button" class="s-sayans" id="s-sayans" aria-label="${E(ZG.t("Послухати правильну відповідь"))}">🔊</button></div>
       ${!idk && !c.choice ? `<div class="s-your">${E(ZG.gt("Ти написав", "Ти написала", "Твоя відповідь"))}: <s>${E(given)}</s></div>` : ""}
       ${explHtml(c.v.expl)}
-      ${G.ag !== "k" && ZG.feedback ? `<button type="button" class="s-fbq" id="s-fbq">⚑ ${E(ZG.t("Тут помилка? Повідом нам"))}</button>` : ""}
       ${S.cfg.speed ? `<div class="bad s-pen">${E(ZG.t("Штраф +5 с"))}</div>` : ""}
       ${S.cfg.boss ? `<div class="bad">${E(S.lives > 0 ? ZG.t("Бос влучив. Життів: {0}", S.lives) : ZG.t("Життя скінчились"))}</div>` : ""}
       ${requeued && !S.cfg.boss ? `<div class="mute s-back">${E(ZG.t("Ця картка повернеться пізніше"))}</div>` : ""}
@@ -1673,7 +1668,6 @@
     if (bil() && blv() !== "e") { const tv = trView(c.v), box = ZG.$("#s-fb .s-wrongbox"); if (tv && box) { const an = box.querySelector(".s-ans"), ex = box.querySelector(".s-expl");
       if (an && tv.alts[0]) an.insertAdjacentHTML("afterend", trLine(tv.alts.join(" / "), "s-tra")); if (ex && tv.expl) ex.insertAdjacentHTML("afterend", trLine(tv.expl, "s-tre")); } }
     ZG.$("#s-act").innerHTML = `<button class="btn wide" id="s-next">${E(last ? ZG.t("Підсумок") : ZG.t("Далі"))}</button>`;
-    { const fq = ZG.$("#s-fbq"); if (fq) fq.onclick = () => ZG.feedback.open({ cat: "check" }); }
     { const sa = ZG.$("#s-sayans"); if (sa) sa.onclick = () => sayRight(c, false); }
     sayRight(c, true); /* одразу, без паузи після звуку помилки (25.12) */
     const nx = guard(() => { snd("ui_click"); S.i++; renderQ(S); });

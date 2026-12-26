@@ -178,7 +178,6 @@ body[data-theme=forest] .seg button[aria-pressed=true],body[data-theme=ocean] .s
 .fb-ck{margin:8px 0 0;font-size:.9rem}
 .fb-note{font-size:.8rem;margin:8px 0}
 .fb-act{display:flex;gap:8px;justify-content:flex-end}
-.s-fbq{display:block;margin:10px 0 0;padding:4px 0;background:none;border:0;color:var(--mute);font:inherit;font-size:.88rem;text-decoration:underline;cursor:pointer}
 
 /* Контраст (ревізія 12.12): текст поза панелями в стилях із темним фоном і світлою панеллю */
 body[data-theme=brawl],body[data-theme=fantasy]{color:#f4f8ff}
