@@ -59,6 +59,10 @@
       };
       loadKids();
       q("add").onclick = async () => {
+        if (q("add").disabled) return; q("add").disabled = true; /* подвійний тап не створює два коди (26.12) */
+        try { await addKid(); } finally { const ab = q("add"); if (ab) ab.disabled = false; }
+      };
+      const addKid = async () => {
         const jb = box.querySelector(".zc-acct-join"); jb.hidden = false; jb.innerHTML = `<p class="mute">${E(T("Завантажую…"))}</p>`;
         const r = await ZG.pro.familyCode();
         if (!r || !r.code) { jb.innerHTML = `<p class="bad">${E(ZG.pro.errText(r))}</p>`; return; }
@@ -79,7 +83,13 @@
 
     const cfg = await ZG.pro.config();
     if (!document.getElementById(id)) return;
-    if (!cfg || !cfg.ready || (!cfg.google && !cfg.tg)) {
+    if (!cfg) {
+      /* сервер не відповів — це не «скоро запрацює», а тимчасова несправність: пропонуємо повторити (26.12) */
+      box.innerHTML = kidNote + `<p class="bad">${E(T("Немає зв'язку з сервером, тому вхід зараз не відкривається."))}</p><button type="button" class="btn ghost sm" data-a="again">${E(T("Спробувати ще раз"))}</button>`;
+      box.querySelector('[data-a="again"]').onclick = () => { box.innerHTML = `<p class="mute">${E(T("Завантажую…"))}</p>`; render(id, onChange); };
+      return;
+    }
+    if (!cfg.ready || (!cfg.google && !cfg.tg)) {
       box.innerHTML = kidNote + `<p class="mute">${E(T("Вхід для дорослих скоро запрацює. Поки що Pro можна відкрити кодом."))}</p>`;
       return;
     }
@@ -108,6 +118,8 @@
     const adult = box.querySelector('[data-a="adult"]'), area = box.querySelector(".zc-signin");
     const sync = () => { area.setAttribute("aria-disabled", adult.checked ? "false" : "true"); savePend(); };
     adult.onchange = sync; sync();
+    /* кнопки ще закриті: дотик до них пояснює, що спершу треба позначити 18+ (26.12) */
+    area.addEventListener("click", (e) => { if (adult.checked || e.target !== area) return; ZG.toast(T("Вхід лише для дорослих: позначте, що вам виповнилося 18."), true); adult.focus(); const l = adult.closest("label"); if (l) { l.classList.remove("shake"); void l.offsetWidth; l.classList.add("shake"); } });
     const finish = async (prov, data) => {
       if (!adult.checked) { ZG.toast(T("Вхід лише для дорослих: позначте, що вам виповнилося 18."), true); return; }
       const r = await ZG.pro.signIn(prov, data, role);
@@ -130,7 +142,7 @@
        Віджет Telegram (з номером телефону) лишається запасним, лише якщо бот недоступний. */
     const tg = box.querySelector('[data-a="tg"]'), tb = box.querySelector('[data-a="tgbot"]'), hint = box.querySelector(".zc-tghint");
     const widget = () => {
-      if (!tg || tg.dataset.on) return; tg.dataset.on = "1"; tg.hidden = false; if (tb) tb.hidden = true;
+      if (!tg || tg.dataset.on) return; tg.dataset.on = "1"; tg.hidden = false; if (tb) tb.hidden = true; if (hint) hint.hidden = true;
       window.__zgTgAuth = (user) => finish("telegram", { widget: user });
       loadScript("https://telegram.org/js/telegram-widget.js?22", { "data-telegram-login": cfg.tg, "data-size": "large", "data-radius": "20", "data-onauth": "__zgTgAuth(user)", "data-request-access": "", __into: tg })
         .catch(() => { tg.innerHTML = `<p class="mute small">${E(T("Кнопка Telegram не завантажилася."))}</p>`; });

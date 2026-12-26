@@ -11,7 +11,8 @@
   font:10pt/1.3 Inter,system-ui,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.35);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sh-page .emo{font-family:inherit}
 .sh-hd{display:flex;justify-content:space-between;gap:4mm;align-items:flex-start;border-bottom:.6mm solid #c2186d;padding-bottom:2mm;margin-bottom:3mm}
-.sh-hd h1{font:600 15pt/1.15 Inter,system-ui,sans-serif;color:#c2186d;margin:0 0 1mm}
+.sh-hd h1{font:600 15pt/1.15 Inter,system-ui,sans-serif;color:#c2186d;margin:0 0 1mm;overflow-wrap:anywhere}
+.sh-hd>div{min-width:0;max-width:100%}
 .sh-hd p{margin:0;font-size:9pt;color:#4b4560}
 .sh-who{font-size:9pt;color:#4b4560;white-space:nowrap;border:.3mm solid #e3dcee;border-radius:2mm;padding:1mm 2.5mm}
 .sh-topic{margin:0 0 3mm}
@@ -42,7 +43,8 @@
 .sh-kid{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}
 .sh-kc{border:.4mm solid #e3dcee;border-radius:3mm;padding:3mm;text-align:center;break-inside:avoid}
 .sh-kc.hl{background:#fff3d1}
-.sh-kc .kq{font-size:24pt;line-height:1.15;margin-bottom:1.5mm}
+.sh-kc{min-width:0;overflow-wrap:anywhere}
+.sh-kc .kq{font-size:24pt;line-height:1.15;margin-bottom:1.5mm}.sh-kc .kq.w{font-size:14pt}
 .sh-kc .ka{font:600 13pt Inter,system-ui,sans-serif}
 @page{size:A4;margin:10mm}
 @media print{
