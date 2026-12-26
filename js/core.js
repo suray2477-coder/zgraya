@@ -1316,6 +1316,22 @@
       return r.ok ? j : Object.assign({ error: "server" }, j, { status: r.status });
     } catch (e) { return { error: "offline" }; }
   };
+  /** Пристрій уже під'єднано до іншого дорослого — питаємо згоду тут, на самому пристрої (рішення власника 26.12). → Promise<boolean> */
+  const askMove = () => new Promise((done) => {
+    const back = document.activeElement, ov = document.createElement("div"); ov.className = "fb-ov"; ov.id = "zg-move";
+    ov.innerHTML = `<div class="panel fb-box crs-box" role="dialog" aria-modal="true" aria-labelledby="mv-h" aria-describedby="mv-d">
+      <h2 id="mv-h">${ZG.esc(ZG.t("Під'єднати до іншого дорослого?"))}</h2>
+      <p id="mv-d">${ZG.esc(ZG.t("Цей пристрій уже під'єднано до дорослого. Якщо погодитися, він від'єднається від попереднього дорослого, і Pro працюватиме лише від нового. Ігри й прогрес лишаться."))}</p>
+      <p class="mute">${ZG.esc(ZG.t("Не знаєш, чий це код? Залиш як є і спитай у батьків."))}</p>
+      <div class="fb-act"><button type="button" class="btn ghost" data-mv="1">${ZG.esc(ZG.t("Так, під'єднати"))}</button><button type="button" class="btn" data-mv="0">${ZG.esc(ZG.t("Залишити як є"))}</button></div></div>`;
+    document.body.appendChild(ov);
+    const bs = [...ov.querySelectorAll("[data-mv]")];
+    const end = (v) => { document.removeEventListener("keydown", key, true); ov.remove(); try { back && back.focus(); } catch (e) {} done(v); };
+    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); end(false); } else if (e.key === "Tab") { e.preventDefault(); bs[(bs.indexOf(document.activeElement) + 1) % 2].focus(); } };
+    bs.forEach((x) => (x.onclick = () => end(x.dataset.mv === "1")));
+    document.addEventListener("keydown", key, true);
+    setTimeout(() => bs[1].focus(), 30);
+  });
   /* Тимчасово, поки на сервері старий worker без /api/pro/redeem (відповідь 404 «not found»): старі коди ZGFRND-/ZGPRO-
      перевіряються локально, як до 20.12. Щойно власник розгорне новий worker, ця гілка більше не викликається; прибрати разом із LEGACY_END. */
   const legacyActivate = (code) => {
@@ -1376,11 +1392,14 @@
       return proApi("/api/pro/trial", {}, true);
     },
     /** Код Pro (ZG-XXXX-XXXX, до 31.12.2026 також старі ZGFRND-/ZGPRO-) або 6 цифр від батьків. → {ok, st}|{error} */
-    activate(code) {
+    async activate(code) {
       const c = String(code || "").trim();
-      if (!c) return Promise.resolve({ error: "code" });
-      return proApi("/api/pro/redeem", { code: c, did: ZG.pro.did() }, true) /* нік лишається на пристрої, як обіцяє політика (23.12) */
-        .then((r) => (r && r.status === 404 && r.error === "not found" ? legacyActivate(c) : r));
+      if (!c) return { error: "code" };
+      const send = (o) => proApi("/api/pro/redeem", Object.assign({ code: c, did: ZG.pro.did() }, o), true); /* нік лишається на пристрої, як обіцяє політика (23.12) */
+      const r = await send();
+      if (r && r.status === 404 && r.error === "not found") return legacyActivate(c);
+      if (r && r.error === "linked") return (await askMove()) ? send({ move: true }) : { error: "kept" };
+      return r;
     },
     familyCode: () => proApi("/api/family/code", {}, true),
     family: () => proApi("/api/family", undefined, true),
@@ -1407,6 +1426,7 @@
       return ({ offline: ZG.t("Немає зв'язку з сервером. Спробуй ще раз, коли з'явиться інтернет."), used: ZG.t("Цей код уже використано."),
         code: ZG.t("Код не підходить. Перевір літери й цифри."), family_full: ZG.t("До цього дорослого вже під'єднано максимум пристроїв."),
         adult_device: ZG.t("Цей пристрій належить дорослому. Код для дитини введіть на її телефоні."), login: ZG.t("Спершу увійдіть як дорослий."),
+        kept: ZG.t("Нічого не змінилося: пристрій лишився під'єднаним до попереднього дорослого."),
         tries: ZG.t("Забагато спроб. Спробуй ще раз через {0} хв.", (r && r.wait) || 15),
         denied: ZG.t("Вхід не підтверджено. Спробуйте ще раз."), "auth not configured": ZG.t("Вхід ще не налаштовано на сервері.") })[e] || ZG.t("Щось пішло не так. Спробуй ще раз.");
     },
@@ -1484,7 +1504,7 @@
       ZG.pro.activate(code).then((r) => {
         const st = ZG.pro.state();
         const msg = r && r.ok ? ZG.pro.okText(kid, st)
-          : [ZG.t("Код не підійшов"), ZG.pro.errText(r)];
+          : [r && r.error === "kept" ? ZG.t("Усе як було") : ZG.t("Код не підійшов"), ZG.pro.errText(r)];
         setTimeout(() => ZG.banner(msg[0], msg[1]), 400);
       });
     }

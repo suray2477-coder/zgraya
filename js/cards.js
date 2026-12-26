@@ -482,6 +482,7 @@
         const r = await ZG.pro.activate(i.value);
         b.disabled = false;
         if (r && r.ok) { ZG.toast(/^\s*\d{3}\s?\d{3}\s*$/.test(i.value) ? ZG.pro.okText(true, ZG.pro.state()).filter((x, n) => !n || !ZG.pro.isPro()).join(". ") : T("Pro активовано. Дякуємо!")); ZG.haptic("success"); if (onOk) onOk(); }
+        else if (r && r.error === "kept") ZG.toast(ZG.pro.errText(r));
         else { ZG.toast(ZG.pro.errText(r), true); ZG.haptic("error"); }
       };
       b.onclick = go; i.onkeydown = (e) => { if (e.key === "Enter") go(); };

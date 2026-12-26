@@ -22,7 +22,7 @@
      POST /api/auth/telegram {widget|init, did, role, adult:true}
      POST /api/auth/me      (Bearer)       → свіжий квиток і стан
      POST /api/pro/trial    (Bearer, дорослий) → пробний період, один раз на обліковий запис
-     POST /api/pro/redeem   {code, did} (Bearer необов'язково) → код Pro або код приєднання дитини
+     POST /api/pro/redeem   {code, did, move?} (Bearer необов'язково) → код Pro або код приєднання дитини
      POST /api/family/code  (Bearer, дорослий) → {code, exp}: код на 15 хв для пристрою дитини
      GET  /api/family       (Bearer, дорослий) → пристрої дітей
      POST /api/family/remove {id} (Bearer, дорослий)
@@ -366,6 +366,9 @@ async function redeemCode(req, env, json) {
     const max = familyMax(env, fam);
     const n = await env.DB.prepare("select count(*) as c from devices where acct = ? and kind = 'kid' and id <> ?").bind(j.acct, b.did).first();
     if (n && n.c >= max) return json(req, { error: "family_full", max }, 409);
+    /* пристрій уже в іншого дорослого: змінюємо лише після згоди на самому пристрої (move), код лишається дійсним (26.12) */
+    const cur = await env.DB.prepare("select acct, kind from devices where id = ?").bind(b.did).first();
+    if (cur && cur.kind === "kid" && cur.acct && cur.acct !== j.acct && b.move !== true) return json(req, { error: "linked" }, 409);
     const label = ""; /* нік дитини не приймаємо, навіть якщо його надішле стара збірка сайту (23.12) */
     await env.DB.batch([
       env.DB.prepare("insert into devices (id, acct, kind, label, created) values (?, ?, 'kid', ?, ?) on conflict(id) do update set acct = excluded.acct, kind = 'kid', label = excluded.label").bind(b.did, j.acct, label, now),
