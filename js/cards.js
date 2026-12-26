@@ -686,7 +686,7 @@
         <div class="zc-status">${st.text && ZG.pro.who() !== "adult" ? `<p class="${st.on ? "ok" : "mute"}">${E(st.text)}</p>` : ""}</div>
         ${child ? "" : ZG.acctUI.panel("zc-acct")}
       </div>
-      ${child ? (st.on ? "" : `<div class="panel">${parentsBox()}</div>`) : `<div class="panel zc-plan zc-plan-main">
+      ${child ? (st.on ? "" : `<div class="panel">${ZG.pro.who() === "kid" ? `<p class="ok"><b>${E(T("Цей пристрій під'єднано до батьків"))}</b></p><p class="mute">${E(T("Pro запрацює тут, щойно його ввімкнуть батьки."))}</p>` : parentsBox()}</div>`) : `<div class="panel zc-plan zc-plan-main">
         <p class="pill">${E(T("Для батьків"))}</p>
         <h2>${E(T("Родина Pro"))}</h2>
         <p class="zc-price"><b>${E(reg === "UA" ? F.priceUA : F.priceEU)}</b></p>
@@ -702,7 +702,7 @@
         <tbody>${rows.map(([n, a, b]) => `<tr><td>${E(n)}</td><td>${typeof a === "string" ? E(a) : a ? yes : no}</td><td>${typeof b === "string" ? E(b) : b ? yes : no}</td></tr>`).join("")}</tbody></table></div>
       </div>
       <div class="panel"><h2>${E(T("Вже маю код"))}</h2>${cf.html}</div>
-      <div class="panel zc-faq"><h2>${E(T("Питання"))}</h2>
+      <div class="panel zc-faq"><h2>${E(T("Питання й відповіді"))}</h2>
         ${(child ? [faq[2], faq[4]] : faq).map(([q, a]) => `<details><summary>${E(q)}</summary><p>${E(a)}</p></details>`).join("")}
         <p class="mute zc-legal"><a href="#legal">${E(T("Умови користування й політика конфіденційності"))}</a></p>
       </div>
@@ -710,6 +710,7 @@
     { const bk = ZG.$("#pr-back"); if (bk) bk.onclick = () => ZG.leaveSection(); }
     { const tu = ZG.$("#zc-tutor"); if (tu) tu.onclick = (e) => { e.preventDefault(); if (ZG.creator && ZG.creator.nav) ZG.creator.nav("teacher"); else ZG.go("teacher"); }; }
     cf.bind(); bindPay(app);
+    sig = proSig();
     ZG.$$("#zc-reg [data-g]").forEach((b) => (b.onclick = () => { ZG.store.set("zg2:region", b.dataset.g); proPage(); }));
     if (!child) ZG.acctUI.render("zc-acct", () => proPage());
     if (sessionStorage.getItem("zg:acct-focus")) { sessionStorage.removeItem("zg:acct-focus"); const ac = ZG.$("#zc-acct"); if (ac) setTimeout(() => ac.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }
@@ -737,7 +738,7 @@
       <p>${E(adult ? (st.used ? T("Це в Pro. Пробний період уже використано.") : T("Це в Pro. Можна спробувати 14 днів безкоштовно — без оплати.")) : T("Це в Pro."))}</p>
       <div class="zc-pw-btns">
         ${adult && !st.used ? `<button class="btn" data-p="trial">${E(T("Спробувати 14 днів безкоштовно"))}</button>` : ""}
-        <button class="btn ${adult ? "ghost sm" : ""}" data-p="par">${E(T("Pro відкривають батьки"))}</button>
+        ${adult ? `<a class="btn ghost sm" href="${E(ZG.base)}#pro">${E(T("Тарифи"))}</a>` : `<button class="btn" data-p="par">${E(T("Pro відкривають батьки"))}</button>`}
         <button class="btn ghost sm" data-p="code">${E(T("Вже маю код"))}</button>
       </div>
       <div class="zc-pw-par" hidden>${parentsBox()}</div>
@@ -746,7 +747,7 @@
     const root = document.getElementById(id), q = (k) => ZG.$('[data-p="' + k + '"]', root);
     const tb = q("trial");
     if (tb) tb.onclick = () => ZG.acctUI.tryTrial(back);
-    q("par").onclick = () => { ZG.$(".zc-pw-par", root).hidden = false; q("par").hidden = true; };
+    if (q("par")) q("par").onclick = () => { ZG.$(".zc-pw-par", root).hidden = false; q("par").hidden = true; };
     q("code").onclick = () => { ZG.$(".zc-pw-code", root).hidden = false; cf.bind(); q("code").hidden = true; };
   }
 
@@ -765,6 +766,10 @@
     </div>`;
   }
   ZG.parentsBox = parentsBox;
+  /* батьки ввімкнули Pro, поки в дитини відкрито «Що дає Pro», — показуємо одразу (26.12) */
+  const proSig = () => ZG.pro.who() + ZG.pro.isPro();
+  let sig = "";
+  document.addEventListener("zg:pro", () => { if (ZG.curRoute === "pro" && ZG.pro.isChild() && proSig() !== sig) proPage(); });
 
   ZG.cards = { mount, buildCard, render, reportText, reportLink, dareLink: dareLinkOf };
   ZG.paywall = paywall;

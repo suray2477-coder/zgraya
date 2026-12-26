@@ -420,7 +420,7 @@
     PL: { name: "Польща", lang: "pl", scale: "1–6", exams: ["Kartkówka", "Sprawdzian", "Egzamin ósmoklasisty", "Matura"] },
     CZ: { name: "Чехія", lang: "cs", scale: "1–5 (1 найкраща)", exams: ["Test", "Písemka", "Přijímačky", "Maturita"] },
     /* 14.12.2026: Канада — освіта провінційна (Онтаріо — англійською, Квебек — французькою); оцінки у відсотках, рівні 1–4 */
-    CA: { name: "Канада", lang: "en", scale: "0–100% (рівні 1–4)", exams: ["Quiz", "Test", "Unit test / Examen", "Final exam / Épreuve ministérielle", "EQAO"] },
+    CA: { name: "Канада", lang: "en", scale: "0–100%", exams: ["Quiz", "Test", "Unit test / Examen", "Final exam / Épreuve ministérielle", "EQAO"] },
     XX: { name: "Інша / відсотки", lang: "", scale: "0–100%", exams: ["Тест", "Контрольна", "Іспит"] },
   };
   /** Типові шкали «відсоток → оцінка» (орієнтир; у школах пороги можуть відрізнятися).
@@ -936,6 +936,7 @@
       out.badges = {}; if (p.badges && typeof p.badges === "object") Object.keys(p.badges).slice(0, 60).forEach((k) => { if (/^[a-z0-9_]{1,30}$/i.test(k)) out.badges[k] = N(p.badges[k], 0, 4e12, 0); });
       out.nick = ZG.cleanNick(p.nick || "");
       if (p.lvfix) out.lvfix = 1;
+      if (p.t0) out.t0 = N(p.t0, 0, 4e12, 0);
       if (p.toldParents != null) out.toldParents = N(p.toldParents, 0, 4e12, 0);
       if (p.conf && typeof p.conf === "object") { out.conf = {}; Object.keys(p.conf).filter(K).slice(0, 2000).forEach((k) => { if (Array.isArray(p.conf[k])) out.conf[k] = p.conf[k].slice(0, 20).map((x) => S(x, 200)); }); }
       if (p.revenge && typeof p.revenge === "object") out.revenge = { keys: (Array.isArray(p.revenge.keys) ? p.revenge.keys : []).filter(K).slice(0, 500), from: N(p.revenge.from, 0, 4e12, 0), done: N(p.revenge.done, 0, 4e12, 0) };
@@ -946,9 +947,10 @@
       const p = ZG.progress.sanitize(ZG.store.get(ZG.progress.key(gid), null)) || {};
       /* до 06.12 перша правильна відповідь давала лише «Вчу»: картки без помилок піднімаємо до «Майже знаю» */
       if (p.cards && !p.lvfix) { Object.keys(p.cards).forEach((k) => { const c = p.cards[k]; if (c && c.lvl === 1 && !c.lapses && c.right > 0) c.lvl = 2; }); p.lvfix = 1; }
-      return Object.assign({ theta: 0, answers: 0, items: {}, cards: {}, best: {}, sessions: [], sims: [], badges: {}, nick: ZG.profile.get().nick || "" }, p);
+      return Object.assign({ theta: 0, answers: 0, items: {}, cards: {}, best: {}, sessions: [], sims: [], badges: {}, nick: ZG.profile.get().nick || "", lvfix: 1 }, p);
     },
-    save(gid, p) { ZG.store.set(ZG.progress.key(gid), p); ZG.library.touch(gid); },
+    /* t0 — коли на цьому пристрої почали гру: за ним кабінет репетитора відрізняє двох учнів з однаковим ніком (26.12) */
+    save(gid, p) { if (!p.t0) p.t0 = (p.sessions && p.sessions[0] && p.sessions[0].ts) || ZG.now(); ZG.store.set(ZG.progress.key(gid), p); ZG.library.touch(gid); },
     card(p, key) { return p.cards[key] || (p.cards[key] = ZG.mastery.blank()); },
     summary(game, p) {
       const keys = game.p.map(ZG.cardKey), lv = [0, 0, 0, 0, 0];
@@ -1000,6 +1002,7 @@
       if ((local.eq && local.eq.solved) || (inc.eq && inc.eq.solved)) out.eq = { solved: Array.from(new Set(((local.eq || {}).solved || []).concat((inc.eq || {}).solved || []))) };
       out.answers = Math.max(local.answers || 0, inc.answers || 0);
       if (local.lvfix || inc.lvfix) out.lvfix = 1;
+      if (local.t0 || inc.t0) out.t0 = Math.min(local.t0 || Infinity, inc.t0 || Infinity);
       return out;
     },
   };
@@ -1143,7 +1146,7 @@
       return Object.assign({ v: 1, gid: game.id, t: game.t, n: p.nick || "Гравець", ag: game.ag, cc: game.cc, ts: ZG.now(),
         rating: s.rating, league: s.league.name, master: s.master, kn: s.known, total: s.total, runaways: s.runaways, mp: Math.round(s.masteryPct * 100),
         s: { right: last.right || 0, total: last.total || 0 }, sim: sim ? { pred: sim.pred, real: sim.real, ex: sim.ex } : null,
-        badges: Object.keys(p.badges) }, extra || {});
+        badges: Object.keys(p.badges) }, p.t0 ? { t0: p.t0 } : {}, extra || {});
     },
     code: (rep) => "ZG1:" + ZG.enc(rep),
     /** Посилання на звіт (06.12): учитель відкриває — звіт сам додається в кабінет. Замість довгого коду в повідомленні. */
@@ -1174,7 +1177,11 @@
     if (!el) { el = document.createElement("div"); el.id = "zg-toast"; el.setAttribute("aria-live", "polite"); document.body.appendChild(el); }
     el.textContent = text; el.style.animationDuration = Math.min(7, Math.max(2.2, String(text).length * 0.055)).toFixed(1) + "s"; /* довге повідомлення треба встигнути прочитати */
     el.className = bad ? "bad" : ""; void el.offsetWidth; el.className = (bad ? "bad " : "") + "go";
+    /* коли рух вимкнено в системі, анімації немає — прибираємо самі (26.12) */
+    clearTimeout(toastT); toastT = setTimeout(ZG.toastOff, parseFloat(el.style.animationDuration) * 1000);
   };
+  let toastT = 0;
+  ZG.toastOff = () => { const el = ZG.$("#zg-toast"); if (el) el.className = ""; };
   ZG.copy = (text) => {
     const done = () => ZG.toast(ZG.t("Скопійовано — встав у чат"));
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();

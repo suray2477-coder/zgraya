@@ -531,14 +531,15 @@
       if (kind === "age") {
         ZG.profile.set({ age: v });
         /* вік гравців нової гри = вік з анкети лише для учня: батьки й репетитори роблять гру дітям, а не «Дорослим» (26.12) */
-        { const s = ZG.store.get("zg2:creator", {}); if (validRole(ZG.profile.get().role) === "student") s.ag = v; else if (!s.agx) delete s.ag; ZG.store.set("zg2:creator", s); }
+        { const s = ZG.store.get("zg2:creator", {}); syncAg(s, validRole(ZG.profile.get().role), v); ZG.store.set("zg2:creator", s); }
         ZG.setTheme(myTheme());
         clearMiss("age");
       }
       if (kind === "gender") { ZG.profile.set({ gender: v === "m" || v === "f" ? v : "" }); const gn = $("#pf-gnone"); if (gn) gn.setAttribute("aria-pressed", "false"); renderLib(); }
       if (kind === "role") {
+        const was = validRole(ZG.profile.get().role);
         ZG.profile.set({ role: v });
-        { const s = Object.assign(ZG.store.get("zg2:creator", {}), { role: v }), a = ZG.profile.get().age; if (v === "student") { if (a) s.ag = a; } else if (!s.agx) delete s.ag; ZG.store.set("zg2:creator", s); }
+        { const s = Object.assign(ZG.store.get("zg2:creator", {}), { role: v }); if (was !== v) syncAg(s, v, ZG.profile.get().age, was); ZG.store.set("zg2:creator", s); }
         clearMiss("role");
         renderExtra();
       }
@@ -548,6 +549,8 @@
       if (kind === "age" || kind === "role") renderProfile();
     }));
     if (ui.custom) renderLangPanel($("#h-langc"));
+    /* примітка під полем, раз показана, не ховається: інакше кнопки нижче тікають з-під пальця (26.12) */
+    ZG.$$(".pf-names input").forEach((i) => i.addEventListener("focus", () => i.parentNode.classList.add("seen")));
     const nm = $("#pf-name");
     nm.oninput = () => ZG.store.set(NAME_KEY, nm.value.replace(/[<>]/g, "").slice(0, 30));
     const nk = $("#pf-nick");
@@ -689,7 +692,7 @@
     if ($("#mk-advedit")) $("#mk-advedit").onclick = () => { ui.advOpen = true; renderMake(); const a = $("#mk-adv"); if (a) { const f = a.querySelector("button"); if (f) f.focus(); } };
     if ($("#mk-advok")) $("#mk-advok").onclick = () => { ui.advOpen = false; renderMake(); ZG.haptic("success"); const m = $("#h-make"); if (m) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
     if ($("#mk-voice")) { try { ZG.sound.settingsUI($("#mk-voice"), { customOnly: true }); } catch (e) { $("#mk-voice").remove(); } }
-    $("#mk-sheet").onclick = () => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.src) { delete s0.src; delete s0.srcName; ZG.store.set("zg2:creator", s0); } ui.crStep = 2; nav("create"); };
+    $("#mk-sheet").onclick = () => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.src) { delete s0.src; delete s0.srcName; } if (s0.tF) { if (s0.t === s0.tF) s0.t = ""; delete s0.tF; } /* назва з файлу — лише для гри з файлу (26.12) */ ZG.store.set("zg2:creator", s0); ui.crStep = 2; nav("create"); };
     $("#mk-file-way").onclick = () => { ui.way = "file"; ui.crStep = 2; nav("create"); };
     $("#mk-link").onclick = () => nav("openlink");
   }
@@ -703,18 +706,20 @@
       const m = await readMaterialFile(f);
       const r = ZG.parseMaterial(m.text);
       const name = String(f.name).replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 60);
+      /* назва з файлу не стирає власну; tF — щоб прибрати її, якщо гру з файлу так і не створили (26.12) */
+      const fileTitle = (n) => { const s = ZG.store.get("zg2:creator", {}), t = (s.t || "").trim(); return t && !s.tAuto && t !== s.tF && (!s.made || s.tFresh) ? { tF: "" } : { t: n, tF: n }; };
       const docTask = (t) => { const ls = t.split("\n").map(x => x.trim()).filter(Boolean); const isRow = (x) => /\t| ; /.test(x); const tl = ls.filter(isRow).length; const prose = ls.filter(x => !isRow(x) && x.length > 40).length; return tl === 0 || prose >= 3 || tl < ls.length * 0.6; };
       const isTask = m.doc ? docTask(m.text) : r.pairs.length + r.eqs.length < 2; /* Word: завдання/конспект (навіть із таблицями) → через AI-чат; лише чиста таблиця → картки */
       if (m.text && isTask && m.text.length > 30) {
         /* документ із завданням/конспектом, а не готові картки → текст іде в запит для AI */
-        const st0 = Object.assign(ZG.store.get("zg2:creator", {}), { text: "", t: name, cs: null, src: m.text.slice(0, 15000), srcName: f.name, made: 0 });
+        const st0 = Object.assign(ZG.store.get("zg2:creator", {}), { text: "" }, fileTitle(name), { cs: null, src: m.text.slice(0, 15000), srcName: f.name, made: 0 });
         ZG.store.set("zg2:creator", st0); ZG.store.set("zg2:creator:v3", 1); /* інакше конструктор очистить поля як «після створеної гри» */
         busy.textContent = ""; ui.way = "file"; ui.crStep = 2; ZG.go("create");
         setTimeout(() => ZG.toast(ZG.t("Текст із файлу додано в запит для AI — скопіюй його й встав у AI-чат")), 150);
         fi.value = ""; return;
       }
       if (!m.text || (!r.pairs.length && !r.eqs.length)) throw new Error(ZG.t("У файлі не знайшлося рядків «питання ; відповідь». Потрібні хоча б дві колонки."));
-      const st = Object.assign(ZG.store.get("zg2:creator", {}), { text: m.text, t: name, cs: null, made: 0 });
+      const st = Object.assign(ZG.store.get("zg2:creator", {}), { text: m.text }, fileTitle(name), { cs: null, made: 0 });
       ZG.store.set("zg2:creator:v3", 1);
       if (m.q) st.q = m.q.slice(0, 24); if (m.a) st.a = m.a.slice(0, 24);
       ZG.store.set("zg2:creator", st);
@@ -939,6 +944,16 @@
   Object.assign(ZG.creator, { parseLinkInput, readMaterialFile, buildMaterialPrompt: (o) => buildMaterialPrompt(o) });
 
   /* ================= КОНСТРУКТОР ================= */
+  /** Вік гравців нової гри після зміни анкети. Учень грає сам — його вік; дорослий робить гру дітям, тож «Дорослі» не підставляємо.
+      Вік, який дорослий вибрав сам (agx), на час ролі «Учень» відкладаємо в agk і потім повертаємо (26.12). */
+  function syncAg(s, role, age, was) {
+    if (role === "student") {
+      if (!age) return;
+      if (s.agx && s.agk == null) { if (was && was !== "student") s.agk = s.ag; else delete s.agx; }
+      s.ag = age;
+    } else if (s.agx && s.agk != null) { s.ag = s.agk; delete s.agk; }
+    else if (!s.agx) delete s.ag;
+  }
   const roleInfo = (k) => ({
     student: { name: ZG.t("Учень"), hint: ZG.t("Зроби гру зі свого конспекту і кинь виклик друзям."), au: ZG.t("твій нік") },
     parent: { name: ZG.t("Батьки"), hint: ZG.t("Зробіть гру з матеріалу дитини — вона відкриє її за посиланням, без реєстрації."), au: ZG.t("Тато, Мама") },
@@ -1276,7 +1291,8 @@
     /* після створення гри поле «Матеріал» і назва наступного разу порожні — не треба виділяти й стирати старе */
     /* після створення гри (і один раз після оновлення) поле «Матеріал», назва, підписи колонок і тип роботи
        знову порожні — щоб у нову гру не потрапили тексти з попередньої чи з прикладу */
-    if (st.made || !ZG.store.get("zg2:creator:v3", 0)) { st.text = ""; if (!st.tFresh) st.t = ""; st.q = ""; st.a = ""; st.ex = ""; delete st.made; ZG.store.set("zg2:creator:v3", 1); }
+    /* F5 на готовій грі: матеріал лишається, щоб гру можна було виправити (26.12) */
+    if ((st.made && !(hs.crs === 4 && !ui.crStep && st.last)) || !ZG.store.get("zg2:creator:v3", 0)) { st.text = ""; if (!st.tFresh) st.t = ""; st.q = ""; st.a = ""; st.ex = ""; delete st.made; ZG.store.set("zg2:creator:v3", 1); }
     delete st.tFresh; /* назву щойно вписали на головній — її не стираємо (20.12) */
     if (["uk", "en"].indexOf(st.ul) < 0) st.ul = ["uk", "en"].indexOf(ZG.lang) >= 0 ? ZG.lang : "uk";
     const save = () => ZG.store.set("zg2:creator", st);
@@ -1579,7 +1595,7 @@
     const agSync = () => ZG.$$("[data-agv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agv === st.ag)));
     agSync();
     ZG.$$("[data-agv]").forEach((b) => (b.onclick = () => { const sel = $("#cr-ag"); sel.value = b.dataset.agv; sel.dispatchEvent(new Event("change")); agSync(); }));
-    $("#cr-ag").addEventListener("change", () => { st.agx = 1; save(); }); /* вік вибрали самі — більше не підказуємо */
+    $("#cr-ag").addEventListener("change", () => { st.agx = 1; delete st.agk; save(); }); /* вік вибрали самі — більше не підказуємо */
     bindField("#cr-ag", "ag", () => { agSync(); ZG.$$('[data-sw="pi"] button').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === piOf(st)))); refreshPrompt(); });
     bindField("#cr-cc", "cc", () => { fillEx(); fillTL(); refreshPrompt(); });
     bindField("#cr-tlang", "tl", refreshPrompt);
@@ -1632,7 +1648,17 @@
   window.addEventListener("popstate", (e) => {
     /* «Назад» при відкритому вікні «Стиль і складність» закриває лише його, крок лишається */
     const ov = tuneClose || (() => { const b = ZG.$(".rv-wrap [data-act=cancel], .ph-ov .ph-x, .qr-full .btn"); return b && (() => b.click()); })(); /* також «Перевірка карток», вікно фото й QR (26.12) */
-    if (ov) { ov(); if (location.hash === "#create" && ZG.curRoute === "create") { history.go(1); return; } }
+    if (ov) {
+      ov();
+      if (ZG.curRoute === "create") {
+        /* вікно відкрили на першому кроці: «Назад» уже змінило адресу на головну — повертаємось, не перемальовуючи сторінку (26.12) */
+        if (location.hash !== "#create") {
+          let n = 2; const stop = (ev) => { ev.stopImmediatePropagation(); if (--n <= 0) off(); }, off = () => window.removeEventListener("hashchange", stop, true);
+          window.addEventListener("hashchange", stop, true); setTimeout(off, 1000);
+        }
+        history.go(1); return;
+      }
+    }
     if (ZG.curRoute === "create" && location.hash === "#create" && $("[data-route=create]") && ui.crPop) ui.crPop((e.state || {}).crs);
   });
 

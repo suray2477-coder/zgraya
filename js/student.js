@@ -669,8 +669,10 @@
     P.eq = P.eq && Array.isArray(P.eq.solved) ? P.eq : { solved: [] };
     P.best = P.best || {};
   }
+  /* оцінку чи позначки після контрольної вже вводять — меню не перемальовуємо, щоб їх не стерти (26.12) */
+  const typing = () => { const i = ZG.$("#s-real"); return !!(i && (i.value.trim() || i === document.activeElement)) || !!ZG.$(".s-ck input:checked"); };
   /* та сама гра у двох вкладках: прогрес з іншої вкладки підхоплюємо одразу, щоб наступне збереження його не стерло (26.12) */
-  const syncP = () => { if (!G || ZG.curRoute !== "play" || !P || !P.nick) return; loadP(); if (ZG.$(".s-hub") && !GS) { const y = window.scrollY; hub(); window.scrollTo(0, y); } };
+  const syncP = () => { if (!G || ZG.curRoute !== "play" || !P || !P.nick) return; loadP(); if (ZG.$(".s-hub") && !GS && !typing()) { const y = window.scrollY; hub(); window.scrollTo(0, y); } };
   window.addEventListener("storage", (e) => { if (G && e.key === ZG.progress.key(G.id) && e.newValue) syncP(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) syncP(); });
 
@@ -729,7 +731,7 @@
     const go = () => {
       const raw = inp.value.trim(), n = ZG.cleanNick(raw) || (raw ? "" : ZG.randomNick());
       if (!n) { ZG.toast(ZG.t("Цей нік не підходить. Обери інший: без лайки, телефонів, посилань і @"), true); inp.focus(); return; }
-      P.nick = n; ZG.profile.set({ nick: n }); save(); hub(); window.scrollTo(0, 0);
+      ZG.toastOff(); P.nick = n; ZG.profile.set({ nick: n }); save(); hub(); window.scrollTo(0, 0);
     };
     ZG.$("#s-start").onclick = go;
     inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
@@ -952,13 +954,16 @@
   function bindAfterSim() {
     const sm = pendingSim();
     if (!sm || !ZG.$("#s-realok")) return;
-    ZG.$("#s-realskip").onclick = () => { sm.skip = 1; save(); hub(); };
+    /* прогрес могла оновити інша вкладка — беремо той самий запис із нього */
+    const cur = () => P.sims.find((x) => x.ts === sm.ts) || sm;
+    ZG.$("#s-realskip").onclick = () => { cur().skip = 1; save(); hub(); };
     ZG.$("#s-realok").onclick = () => {
       const raw = ZG.$("#s-real").value.trim();
       const pct = ZG.gradeOk(raw, G.cc) ? ZG.gradeToPct(raw, G.cc) : null;
       if (pct == null) { ZG.toast(ZG.t("Введи оцінку числом за шкалою {0}", country().scale), true); ZG.$("#s-real").focus(); return; }
-      sm.real = parseFloat(raw.replace(",", "."));
-      sm.realPct = pct;
+      const rec = cur();
+      rec.real = parseFloat(raw.replace(",", "."));
+      rec.realPct = pct;
       const checked = ZG.$$(".s-ck input:checked").map((x) => x.value);
       const keys = uniq(checked.length ? checked : (sm.wrong || [])).filter((k) => BY[k]);
       if (keys.length) {
@@ -971,7 +976,7 @@
       save();
       hub();
       if (oracle) ZG.banner(ZG.t("Точний прогноз"), ZG.t("Симулятор вгадав твою оцінку"));
-      else ZG.toast(ZG.t("Прогноз {0} → Реальність {1}", gl(sm.pred), gl(sm.real)));
+      else ZG.toast(ZG.t("Прогноз {0} → Реальність {1}", gl(rec.pred), gl(rec.real)));
     };
   }
   function revengeInfoHtml() {
@@ -1011,7 +1016,7 @@
   }
   function badgesHtml() {
     /* бейджі режимів, яких у грі цього віку немає, не обіцяємо — лише якщо вже здобуті (26.12) */
-    const no = (ZG.isTeen(G.ag) ? [] : ["speed"]).concat(kidAge() ? ["revenge", "oracle"] : [], G.ag === "k" ? ["boss", "iron"] : []);
+    const no = (ZG.isTeen(G.ag) ? [] : ["speed"]).concat(kidAge() ? ["revenge", "oracle"] : [], G.ag === "k" ? ["boss", "iron", "streak10"] : [], KEYS.length < 10 ? ["master10"] : []);
     const ids = Object.keys(ZG.BADGES).filter((id) => P.badges[id] || no.indexOf(id) < 0);
     const got = ids.filter((id) => P.badges[id]).length;
     /* поки немає жодного бейджа — список згорнутий, щоб не тиснув на першому вході */
@@ -1776,7 +1781,7 @@
     } else if (S.mode === "challenge" && S.cfg.chal) {
       const c = S.cfg.chal, mine = S.total ? S.right / S.total : 0, theirs = c.total ? c.right / c.total : 0;
       const win = mine > theirs || (mine === theirs && ms < c.ms);
-      title = win ? ZG.gt("Ти виграв виклик!", "Ти виграла виклик!", "Виклик виграно!") : ZG.t("Цього разу перемога за {0}", c.n);
+      title = win ? ZG.gt("Ти виграв виклик!", "Ти виграла виклик!", "Виклик виграно!") : ZG.t("Цього разу виграє {0}", c.n);
       if (win) endSnd = "challenge_won";
       sub = ZG.t("Ти: {0}/{1} за {2} · {3}: {4}/{5} за {6}", S.right, S.total, fmtMs(ms), c.n, c.right, c.total, fmtMs(c.ms));
       bestMs = ms;
@@ -1793,7 +1798,7 @@
     let revDone = false;
     if (P.revenge && !P.revenge.done && P.revenge.keys && P.revenge.keys.length) {
       const ks = P.revenge.keys.filter((k) => BY[k]);
-      if (ks.length && ks.every((k) => lvl(k) >= 3)) { P.revenge.done = ZG.now(); award("revenge"); revDone = true; kind = "revenge"; }
+      if (ks.length && ks.every((k) => lvl(k) >= 3)) { P.revenge.done = ZG.now(); award("revenge"); revDone = true; kind = "revenge"; title = ZG.t("Реванш закрито"); sub = ZG.t("Повтори через день-два — тоді знання закріпиться надовго."); }
     }
 
     let simCtx = null, simHtml = "", simPass = true;
@@ -1859,7 +1864,7 @@
       mode: S.mode, kicker, title, sub, right: showR, total: showT, r0: S.r0, r1, up, nb, wrongHtml, ms: Math.round(ms), nWrong: uniq(S.wrong).length, sim: !!S.cfg.sim,
       extra: extra + simHtml, snd: aborted ? "" : endSnd,
       fixN: fixKeys.length, fix: fixKeys.length ? () => session({ mode: "train", keys: ZG.shuf(fixKeys), retry: 2 }) : null,
-      again: () => (S.mode === "sim" ? simSetup() : startMode(S.mode)),
+      again: () => (S.mode === "sim" ? simSetup() : startMode(S.mode === "revenge" && P.revenge && P.revenge.done ? "train" : S.mode)),
       ctx: { kind, weak: S.total > 0 && (!S.right || acc < 0.6 || (S.cfg.sim && !simPass)), right: showR, total: showT, dRating: r1 - S.r0, sim: simCtx, badge: kind === "badge" || kind === "boss" || kind === "revenge" ? nb.filter((x) => x !== "first")[0] : undefined, bestMs },
       revDone,
     });
@@ -1915,7 +1920,7 @@
           <span class="s-r0">${R.r0}</span><i class="s-arrow" aria-hidden="true"></i><span class="s-r1">${R.r1}</span>
           <span class="s-dd ${d >= 0 ? "ok" : "neg"}">${d >= 0 ? "+" : ""}${d}</span>
           ${leagueChip(lg1)}
-        </div>${d < 0 ? `<p class="s-micro">${E(ZG.t("Рейтинг повернеться, коли потренуєш помилки."))}</p>` : ""}`}
+        </div>${leagueUp ? `<p class="s-micro ok">${E(ZG.t("Нова ліга!") + " " + leagueName(lg1.name))}</p>` : ""}${d < 0 ? `<p class="s-micro">${E(ZG.t("Рейтинг повернеться, коли потренуєш помилки."))}</p>` : ""}`}
         ${R.mode !== "sim" && R.mode !== "eq" ? "" : ""}
       </div>
       ${G.ag === "k" ? "" : `<div class="panel s-nextp"><div class="s-kicker">${E(ZG.t("Що далі"))}</div>
@@ -1940,13 +1945,13 @@
     courseStrip("#s-crsend", true, R);
     /* банери: ліга, потім бейдж — після того, як дитина прочитала вердикт */
     const queue = [];
-    if (leagueUp) queue.push([ZG.t("Нова ліга!"), leagueName(lg1.name), "league_up"]);
+    if (leagueUp && G.ag !== "k") queue.push([ZG.t("Нова ліга!"), leagueName(lg1.name), "league_up"]);
     R.nb.forEach((id) => queue.push([ZG.t("Новий бейдж"), badgeInfo(id).name, "level_up"]));
     bannerT.forEach(clearTimeout);
     if (R.snd) snd(R.snd);
     /* на екрані результату великі банери закривали вердикт і рахунок: бейджі вже є в блоці «Нові бейджі»,
-       тож лише звук і короткий тост унизу */
-    bannerT = queue.slice(0, 3).map((b, i) => setTimeout(() => { if (i === 0) ZG.toast(b[0] + " " + b[1]); if (b[2]) snd(b[2]); }, 900 + i * 1200));
+       а «Нова ліга!» — під рейтингом, тож лише звук: тост накривав «Ще раз» і «До меню гри» (26.12) */
+    bannerT = queue.slice(0, 3).map((b, i) => setTimeout(() => { if (b[2]) snd(b[2]); }, 900 + i * 1200));
     if (R.total && R.right / R.total >= 0.6) ZG.haptic("success");
     /* блок «поділитися» */
     const el = ZG.$("#s-cards");

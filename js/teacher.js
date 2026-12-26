@@ -9,7 +9,7 @@
   const ACK_RE = /(?:ZGP1:|[?&]ack=)([A-Za-z0-9+\-$_]+)/g;
 
   const nk = (n) => String(n || "").trim().toLowerCase();
-  const uid = (x) => x.gid + "|" + nk(x.n) + "|" + x.ts;
+  const uid = (x) => x.gid + "|" + nk(x.n) + "|" + (x.t1 || x.ts);
   const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
   const short = (v, n) => ZG.noTags(v).slice(0, n);
   const gradeVal = (v) => (typeof v === "number" && isFinite(v) ? v : v == null ? v : short(v, 8));
@@ -27,6 +27,8 @@
     if (typeof x.mp === "number" && isFinite(x.mp)) o.mp = Math.max(0, Math.min(100, x.mp));
     if (typeof x.kn === "number" && isFinite(x.kn)) o.kn = Math.max(0, Math.round(x.kn)); /* «Знаю» — те саме число, що й у тексті звіту (26.12) */
     if (!o.ts) return null;
+    if (num(x.t0, 0) > 0) o.t0 = x.t0;
+    if (num(x.t1, 0) > 0) o.t1 = x.t1;
     /* справжня гра таких чисел не дає: вивчено більше, ніж карток, чи рейтинг за межами шкали — посилання змінили вручну (26.12) */
     if (o.total < 0 || o.master < 0 || o.master > o.total || o.kn > o.total || o.runaways > o.total || o.s.right > o.s.total || o.rating < 0 || o.rating > 3000) return null;
     o.league = ZG.league(o.rating).name;
@@ -70,7 +72,7 @@
   /** Розбирає вставлений текст. Повертає {r:[звіти], a:[підтвердження]} (уже очищені). */
   function parse(text) {
     const r = ZG.report.parseAll(text).map(cleanR).filter(Boolean);
-    r.forEach((x) => { if (x.ts > ZG.now() + ZG.DAY) x.ts = ZG.now(); }); /* дата з майбутнього: рахуємо за днем отримання */
+    r.forEach((x) => { if (x.ts > ZG.now() + ZG.DAY) { x.t1 = x.ts; x.ts = ZG.now(); } }); /* t1 — справжня мітка, щоб той самий звіт не додавався двічі */ /* дата з майбутнього: рахуємо за днем отримання */
     const a = [];
     for (const m of String(text).matchAll(ACK_RE)) {
       const o = cleanA(ZG.dec(m[1]));
@@ -122,11 +124,12 @@
     return p == null || r == null ? null : Math.abs(p - r);
   };
 
-  /** Схоже, що під одним ніком двоє учнів: нік написано по-різному або в новішому звіті з тієї ж гри зник бейдж, який уже був (бейджі не зникають). */
+  /** Схоже, що під одним ніком двоє учнів: нік написано по-різному, ту саму гру почали в різний час (t0) або в новішому звіті з тієї ж гри зник бейдж, який уже був (бейджі не зникають). */
   function twins(list) {
     if (list.length < 2) return false;
     if (new Set(list.map((x) => x.n)).size > 1) return true;
-    const by = {};
+    const by = {}, t0 = {};
+    for (const x of list) if (x.t0) { if (t0[x.gid] && t0[x.gid] !== x.t0) return true; t0[x.gid] = x.t0; }
     for (const x of list.slice().sort((a, b) => a.ts - b.ts)) { const p = by[x.gid]; if (p && p.badges.some((b) => x.badges.indexOf(b) < 0)) return true; by[x.gid] = x; }
     return false;
   }
