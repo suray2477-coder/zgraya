@@ -331,3 +331,34 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 "Вставити відповідь AI":["Paste the AI’s answer","Вставить ответ AI"],
 "У буфері ще запит, а не відповідь. Скопіюй відповідь в AI-чаті.":["Your clipboard still has the request, not the answer. Copy the answer in the AI chat.","В буфере ещё запрос, а не ответ. Скопируй ответ в AI-чате."]
 };for(var k in d){if(!Z.I18N.en[k])Z.I18N.en[k]=d[k][0];if(!Z.I18N.ru[k])Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
+
+/* 26.12.2026: повний прогін за ролями — нові й виправлені рядки */
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
+"Немає зв'язку з сервером, тому вхід зараз не відкривається.":["Can’t reach the server, so sign-in isn’t available right now.","Нет связи с сервером, поэтому вход сейчас не открывается."],
+"Даних забагато для посилання: месенджери й браузери його обрізають. Скористайся QR або кодом.":["Too much data for a link: messengers and browsers cut it off. Use the QR or the code.","Данных слишком много для ссылки: мессенджеры и браузеры её обрезают. Воспользуйся QR или кодом."],
+"Тему вивчено на {0}% (карток на рівні «Майстер»: {1} з {2}).":["Topic learned: {0}% (cards at Master level: {1} of {2}).","Тема изучена на {0}% (карточек на уровне «Мастер»: {1} из {2})."],
+"Код Pro або 6 цифр від батьків":["Pro code or the 6 digits from your parents","Код Pro или 6 цифр от родителей"],
+"Ігри з фото аркуша":["Games from a photo of a worksheet","Игры из фото листа"],
+"3 на тиждень":["3 a week","3 в неделю"],"30 на місяць":["30 a month","30 в месяц"],
+"Пристрої в родині":["Family devices","Устройства в семье"],
+"Пристрій під'єднано до батьків":["Device linked to your parents","Устройство подключено к родителям"],
+"Pro запрацює тут, щойно його ввімкнуть батьки.":["Pro will work here as soon as your parents turn it on.","Pro заработает здесь, как только его включат родители."],
+"Немає зв'язку":["No connection","Нет связи"],
+"Посилання не завантажилося. Перевір інтернет і спробуй ще раз.":["The link didn’t load. Check your internet and try again.","Ссылка не загрузилась. Проверь интернет и попробуй ещё раз."],
+"Можливо, це старе посилання: їх перенесено в архів. Попроси надіслати нове посилання.":["This may be an old link: those have been archived. Ask for a new one.","Возможно, это старая ссылка: их перенесли в архив. Попроси прислать новую ссылку."],
+"код {0}":["code {0}","код {0}"],
+"Цей нік не підходить. Обери інший: без лайки, телефонів, посилань і @":["This nickname won’t work. Pick another one: no swear words, phone numbers, links or @","Этот ник не подходит. Выбери другой: без ругательств, телефонов, ссылок и @"],
+"Тренування: «{0}».":["Practice: “{0}”.","Тренировка: «{0}»."],
+"Готова таблиця «питання ; відповідь» (txt, csv, xlsx) стане картками одразу. Текст або завдання (docx, odt) піде в запит для AI.":["A ready “question ; answer” table (txt, csv, xlsx) becomes cards right away. Text or tasks (docx, odt) go into the AI request.","Готовая таблица «вопрос ; ответ» (txt, csv, xlsx) сразу станет карточками. Текст или задания (docx, odt) пойдут в запрос для AI."],
+"Симулятор контрольної з прогнозом оцінки — у Pro":["The test simulator with a grade forecast is in Pro","Симулятор контрольной с прогнозом оценки — в Pro"],
+"Введи оцінку числом за шкалою {0}":["Enter the grade as a number on the {0} scale","Введи оценку числом по шкале {0}"],
+"Ще раунд без помилок — і картка вийде зі списку втікачів. У списку: {0}.":["One more round without mistakes and a card leaves the runaways list. On the list: {0}.","Ещё раунд без ошибок — и карточка выйдет из списка беглецов. В списке: {0}."],
+"Вибір із варіантів піднімає до «Майже знаю»; щоб вище — введи відповідь без варіантів.":["Picking from options takes a card up to “Almost know”; to go higher, type the answer without options.","Выбор из вариантов поднимает до «Почти знаю»; чтобы выше — введи ответ без вариантов."],
+"Під цим ніком, схоже, двоє учнів. Попросіть одного з них змінити нік.":["It looks like two students share this nickname. Ask one of them to change it.","Под этим ником, похоже, два ученика. Попросите одного из них сменить ник."],
+"строк минув":["overdue","срок прошёл"],
+"Цю гру видалено з «Моїх ігор», тому посилання на неї немає. Приберіть її або призначте іншу.":["This game was deleted from “My games”, so there is no link to it. Remove it or assign another one.","Эта игра удалена из «Моих игр», поэтому ссылки на неё нет. Уберите её или назначьте другую."],
+"Цей нік не підходить: у ніку не може бути лайки, телефонів, посилань і @":["This nickname won’t work: no swear words, phone numbers, links or @","Этот ник не подходит: в нике не может быть ругательств, телефонов, ссылок и @"],
+"Цей строк уже минув. Оберіть сьогодні або пізніший день.":["That due date has passed. Choose today or a later day.","Этот срок уже прошёл. Выберите сегодня или более поздний день."],
+"Гру «{0}» видалено з «Моїх ігор», посилання на неї немає. Приберіть її з ДЗ.":["The game “{0}” was deleted from “My games”, so there is no link to it. Remove it from the homework.","Игра «{0}» удалена из «Моих игр», ссылки на неё нет. Уберите её из ДЗ."],
+"Схоже, під одним ніком двоє учнів: {0}. Їхні звіти стоять в одному рядку — попросіть одного з них змінити нік.":["It looks like two students share one nickname: {0}. Their reports are in one row — ask one of them to change the nickname.","Похоже, под одним ником два ученика: {0}. Их отчёты стоят в одной строке — попросите одного из них сменить ник."]
+};for(var k in d){if(!Z.I18N.en[k])Z.I18N.en[k]=d[k][0];if(!Z.I18N.ru[k])Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();

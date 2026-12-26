@@ -183,9 +183,9 @@
     return `<div class="lib-item" data-id="${E(x.id)}">${starBtn("g", x.id, g.t || x.t || "")}<a class="lib-row" href="${E(href)}">
       <span class="lib-main">${tt.top ? `<span class="lib-top">${sb ? sb.emo + " " : ""}${E(tt.top)}</span>` : ""}<b>${g.pv ? "🔒 " : ""}${E(tt.name)}</b>
         ${isSample ? `<span class="lib-chips"><i class="lib-chip">${E(ZG.t("приклад"))}</i>${dir && ZG.SAMPLE_DIRS ? `<i class="lib-chip">${E(ZG.t(ZG.SAMPLE_DIRS[dir]))}</i>` : ""}</span>` : ""}
-        <small class="mute">${E(nCards(n))}${g.au ? " · " + E(g.au) : ""} · ${E(ago(x.ts))}</small></span>
+        <small class="mute">${E(nCards(n))}${g.au ? " · " + E(g.au) : ""} · ${E(ago(x.ts))}${g.pv && x.pk ? ` · <span class="lib-pk">${E(ZG.t("код {0}", x.pk))}</span>` : ""}</small></span>
       <span class="lib-stats">${stats}</span><span class="lib-go" aria-hidden="true"></span></a>
-      <div class="lib-act">${isSample ? "" : sbSel}<a class="lib-del lib-sheet" href="${E(ZG.libLink(x, { sheet: 1 }))}">📄 ${E(ZG.t("Шпаргалка"))}</a><button type="button" class="lib-del" data-del="${E(x.id)}">${E(ZG.t("Видалити"))}</button></div></div>`;
+      <div class="lib-act">${isSample ? "" : sbSel}<a class="lib-del lib-sheet" href="${E(ZG.libLink(x, { sheet: ["teacher", "tutor"].indexOf(validRole(ZG.profile.get().role)) >= 0 ? "class" : 1 }))}">📄 ${E(ZG.t("Шпаргалка"))}</a>${g.pv && x.pk ? `<button type="button" class="lib-del" data-pvs="${E(x.id)}">↗ ${E(ZG.t("Надіслати учням"))}</button>` : ""}<button type="button" class="lib-del" data-del="${E(x.id)}">${E(ZG.t("Видалити"))}</button></div></div>`;
   }
 
   /** Розбирає вставлене посилання, «сирий» код гри або код/посилання Pro. */
@@ -507,6 +507,7 @@
       if (m.length) {
         ui.profMiss = m.map((x) => x[0]); ui.profMissL = m.map((x) => x[1]);
         renderProfile();
+        ZG.toast(ZG.t("Обери: {0}", ui.profMissL.join(", ")), true); /* рядок під полями ховається за липкою «Готово» */
         const first = ZG.$("#h-prof .pf-miss"); if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
         ZG.haptic && ZG.haptic("error");
         return;
@@ -529,14 +530,15 @@
       }
       if (kind === "age") {
         ZG.profile.set({ age: v });
-        ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { ag: v }));
+        /* вік гравців нової гри = вік з анкети лише для учня: батьки й репетитори роблять гру дітям, а не «Дорослим» (26.12) */
+        { const s = ZG.store.get("zg2:creator", {}); if (validRole(ZG.profile.get().role) === "student") s.ag = v; else if (!s.agx) delete s.ag; ZG.store.set("zg2:creator", s); }
         ZG.setTheme(myTheme());
         clearMiss("age");
       }
       if (kind === "gender") { ZG.profile.set({ gender: v === "m" || v === "f" ? v : "" }); const gn = $("#pf-gnone"); if (gn) gn.setAttribute("aria-pressed", "false"); renderLib(); }
       if (kind === "role") {
         ZG.profile.set({ role: v });
-        ZG.store.set("zg2:creator", Object.assign(ZG.store.get("zg2:creator", {}), { role: v }));
+        { const s = Object.assign(ZG.store.get("zg2:creator", {}), { role: v }), a = ZG.profile.get().age; if (v === "student") { if (a) s.ag = a; } else if (!s.agx) delete s.ag; ZG.store.set("zg2:creator", s); }
         clearMiss("role");
         renderExtra();
       }
@@ -550,7 +552,7 @@
     nm.oninput = () => ZG.store.set(NAME_KEY, nm.value.replace(/[<>]/g, "").slice(0, 30));
     const nk = $("#pf-nick");
     nk.oninput = () => ZG.profile.set({ nick: ZG.cleanNick(nk.value) });
-    nk.onchange = () => { const c = ZG.cleanNick(nk.value); if (c !== nk.value) { nk.value = c; ZG.toast(ZG.t("Нік без телефонів, посилань і @")); } ZG.profile.set({ nick: c }); };
+    nk.onchange = () => { const c = ZG.cleanNick(nk.value); if (c !== nk.value.trim()) { const none = !c && nk.value.trim(); nk.value = c; ZG.toast(none ? ZG.t("Цей нік не підходить. Обери інший: без лайки, телефонів, посилань і @") : ZG.t("Нік без телефонів, посилань і @"), !!none); } ZG.profile.set({ nick: c }); };
     $("#pf-cc").onchange = () => {
       const cc = ZG.COUNTRIES[$("#pf-cc").value] ? $("#pf-cc").value : "UA";
       ZG.profile.set({ cc });
@@ -653,7 +655,8 @@
     tuneClose = close;
     d.querySelector(".s-blvp-bg").onclick = d.querySelector("#cr-ts-x").onclick = d.querySelector("#cr-ts-ok").onclick = close;
     d.querySelectorAll("[data-tpd]").forEach((b) => (b.onclick = () => { o.set(b.dataset.tpd); d.querySelectorAll("[data-tpd]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
-    ZG.themePicker(d.querySelector("#cr-ts-th"), null, myTheme());
+    const th = d.querySelector("#cr-ts-th"); ZG.themePicker(th, null, myTheme());
+    th.addEventListener("click", () => setTimeout(() => { const p = th.querySelector(".theme-pay"); if (p && p.firstChild) p.scrollIntoView({ block: "nearest" }); }, 60)); /* стиль із Pro: пояснення з'являється внизу — показуємо його */
     d.querySelector("#cr-ts-x").focus({ preventScroll: true });
   }
   function renderMake() { const box = $("#h-make"); if (!box) return; box.outerHTML = makeHTML(); bindMake(); }
@@ -691,7 +694,7 @@
     $("#mk-link").onclick = () => nav("openlink");
   }
 
-  const FILE_ACCEPT = ".txt,.csv,.tsv,.xlsx,.docx,.odt,.doc,text/plain,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/msword";
+  const FILE_ACCEPT = ".txt,.csv,.tsv,.xlsx,.docx,.odt,text/plain,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/msword";
   /* ---------- «З файлу»: вибір файлу тепер у своєму блоці конструктора ---------- */
   async function importFile(fi, busy) {
     const f = fi.files && fi.files[0]; if (!f) return;
@@ -795,6 +798,8 @@
     const sec = $("#h-lib"); if (!sec) return;
     bindFav(sec, renderLib);
     if ($("#h-liball")) $("#h-liball").onclick = () => { ui.libAll = !ui.libAll; renderLib(); };
+    /* приватна колода: посилання й код лишаються під рукою і після закриття сторінки (26.12) */
+    ZG.$$("[data-pvs]", sec).forEach((b) => (b.onclick = () => { const x = ZG.library.list().find((y) => y.id === b.dataset.pvs); if (x) ZG.share(ZG.t("Тренування: «{0}».", x.t || "") + "\n" + ZG.t("Код для входу: {0}", x.pk), ZG.libLink(x)); }));
     ZG.$$("[data-del]", sec).forEach((b) => (b.onclick = () => {
       const id = b.dataset.del, item = b.closest(".lib-item"), act = $(".lib-act", item);
       const title = ($(".lib-main b", item) || {}).textContent || "";
@@ -1259,6 +1264,7 @@
     const agDef = roleNow === "student" ? (ZG.AGES[pr.age] ? pr.age : DEF.ag) : roleNow === "parent" ? (ZG.AGES[pr.age] && pr.age !== "a" ? pr.age : "p") : "m";
     const st = Object.assign({}, DEF, { role: roleNow, ag: agDef, cc: ZG.studyCountry() }, ZG.store.get("zg2:creator", {}));
     if (st.role === "teacher") st.role = "tutor";
+    if (roleNow !== "student" && st.ag === "a" && !st.agx) st.ag = agDef; /* «Дорослі» з анкети батьків, збережене до 26.12 */
     if (ROLE_KEYS.indexOf(st.role) < 0) st.role = "student";
     if (!ZG.COUNTRIES[st.cc]) st.cc = ZG.studyCountry();
     if (!ZG.AGES[st.ag]) st.ag = "m";
@@ -1347,7 +1353,7 @@
 
       <div class="cr-step" data-step="2" tabindex="-1" hidden><section class="panel cr-aibox">
         ${way === "file" ? `<h3>${E(ZG.t("Картки з файлу"))}</h3>
-        <p class="mute small">${E(ZG.t("Готова таблиця «питання ; відповідь» (txt, csv, xlsx) стане картками одразу. Текст або завдання (docx, doc, odt) піде в запит для AI."))}</p>
+        <p class="mute small">${E(ZG.t("Готова таблиця «питання ; відповідь» (txt, csv, xlsx) стане картками одразу. Текст або завдання (docx, odt) піде в запит для AI."))}</p>
         <label class="btn alt cr-filebtn" for="cr-file">📄 ${E(ZG.t("Вибрати файл"))}</label>
         <input type="file" id="cr-file" class="vh" accept="${FILE_ACCEPT}">
         <p class="mk-busy mute small" id="cr-filebusy" aria-live="polite"></p>` : `<h3>${E(ZG.t("Картки з фото аркуша"))}</h3>
@@ -1447,8 +1453,12 @@
       const parsed = ZG.parseMaterial(st.text);
       /* назва від AI («Назва: …») — якщо користувач не вписав свою */
       if (parsed.title && (!(st.t || "").trim() || st.tAuto)) {
-        st.t = parsed.title; st.tAuto = 1; save();
+        st.t = st.tP = parsed.title; st.tAuto = 1; save();
         const ti = $("#cr-t"); if (ti && document.activeElement !== ti) ti.value = st.t; { const h = $("#cr-th-auto"); if (h) h.textContent = ZG.t("З матеріалу: «{0}»", st.t); }
+      }
+      else if (!parsed.title && st.tAuto && st.tP && st.t === st.tP) {
+        /* назва прийшла з попереднього матеріалу, а в новому її немає — чужу не лишаємо (26.12) */
+        st.t = st.tP = ""; save(); const ti = $("#cr-t"), h = $("#cr-th-auto"); if (ti) ti.value = ""; if (h) h.textContent = ZG.t("Назву візьмемо з матеріалу — потім можна змінити.");
       }
       /* предмет: від AI або здогадка, якщо людина не обрала сама */
       if (!st.sb || st.sbAuto) {
@@ -1569,6 +1579,7 @@
     const agSync = () => ZG.$$("[data-agv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agv === st.ag)));
     agSync();
     ZG.$$("[data-agv]").forEach((b) => (b.onclick = () => { const sel = $("#cr-ag"); sel.value = b.dataset.agv; sel.dispatchEvent(new Event("change")); agSync(); }));
+    $("#cr-ag").addEventListener("change", () => { st.agx = 1; save(); }); /* вік вибрали самі — більше не підказуємо */
     bindField("#cr-ag", "ag", () => { agSync(); ZG.$$('[data-sw="pi"] button').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === piOf(st)))); refreshPrompt(); });
     bindField("#cr-cc", "cc", () => { fillEx(); fillTL(); refreshPrompt(); });
     bindField("#cr-tlang", "tl", refreshPrompt);
@@ -1608,6 +1619,11 @@
     };
     $("#cr-go").onclick = () => { tidy(); if (st.src) { delete st.src; delete st.srcName; save(); } create(st); };
 
+    /* F5 чи «Назад» із гри на кроці «Гра»: показуємо ту саму готову гру з бібліотеки (26.12) */
+    if (hs.crs === 4 && !ui.crStep && st.last) {
+      const x = ZG.library.list().find((y) => y.id === st.last), g = x && ZG.dec(x.raw);
+      if (g && Array.isArray(g.p)) { show(4); renderResult(g, ZG.libLink(x), Object.assign({}, st, { t: g.t }), { pairs: g.p, eqs: g.e || [] }, g.cs, x.pg ? x.pk : ""); return; }
+    }
     /* з якого кроку почати: куди веде флоу → де були до F5 чи «Назад» → є картки, то одразу «Матеріал» → з початку */
     const want = ui.crStep || (hs.crs === 4 ? 0 : hs.crs) || ((st.text || "").trim() ? 3 : st.src ? 2 : 1); ui.crStep = 0;
     if (hs.crs && hs.crs !== want && hs.crs !== 4) { step = hs.crs; go(want); }
@@ -1615,7 +1631,8 @@
   });
   window.addEventListener("popstate", (e) => {
     /* «Назад» при відкритому вікні «Стиль і складність» закриває лише його, крок лишається */
-    if (tuneClose) { tuneClose(); if (location.hash === "#create" && ZG.curRoute === "create") { history.go(1); return; } }
+    const ov = tuneClose || (() => { const b = ZG.$(".rv-wrap [data-act=cancel], .ph-ov .ph-x, .qr-full .btn"); return b && (() => b.click()); })(); /* також «Перевірка карток», вікно фото й QR (26.12) */
+    if (ov) { ov(); if (location.hash === "#create" && ZG.curRoute === "create") { history.go(1); return; } }
     if (ZG.curRoute === "create" && location.hash === "#create" && $("[data-route=create]") && ui.crPop) ui.crPop((e.state || {}).crs);
   });
 
@@ -1666,7 +1683,7 @@
       const btn = $("#cr-go"); if (btn) btn.disabled = true;
       saveGamePrivate(game, st.pk).then((res) => {
         if (btn) btn.disabled = false;
-        st.made = 1; ZG.store.set("zg2:creator", st);
+        st.made = 1; st.last = res.id; ZG.store.set("zg2:creator", st);
         ZG.haptic("success");
         renderResult(game, res.link, st, parsed, cs, st.pk);
       }, () => { if (btn) btn.disabled = false; ZG.toast(ZG.t("Не вдалося зашифрувати колоду. Спробуйте в Chrome або Safari."), true); });
@@ -1674,7 +1691,7 @@
     }
     const link = ZG.gameLink(game);
     const res = saveGame(game);
-    st.made = 1; ZG.store.set("zg2:creator", st);
+    st.made = 1; st.last = res.id; ZG.store.set("zg2:creator", st);
     ZG.haptic("success");
     renderResult(game, res.link || link, st, parsed, cs);
   }
@@ -1748,11 +1765,12 @@
     const long = link.length > MAXLEN;
     const sb = shareBlocks(game, link, code);
     const teacherish = role === "teacher" || role === "tutor";
-    let extra = "";
+    let extra = "", qrBox = null;
     if (teacherish) {
       const qr = link.length <= 2900 ? ZG.qr(link, 4) : "";
+      qrBox = (src) => `<button class="qr-box" id="cr-qrbtn" aria-label="${E(ZG.t("Показати QR на весь екран"))}"><img src="${src}" alt="${E(ZG.t("QR-код гри"))}"></button><p class="mute small">${E(ZG.t("QR для дошки або проєктора. Натисніть, щоб збільшити."))}</p>`;
       const ptxt = parentsMsg(game, code);
-      sb.html += `<div class="cr-qr">${qr ? `<button class="qr-box" id="cr-qrbtn" aria-label="${E(ZG.t("Показати QR на весь екран"))}"><img src="${qr}" alt="${E(ZG.t("QR-код гри"))}"></button><p class="mute small">${E(ZG.t("QR для дошки або проєктора. Натисніть, щоб збільшити."))}</p>`
+      sb.html += `<div class="cr-qr">${qr ? qrBox(qr)
         : `<p class="mute small">${E(ZG.t("Посилання задовге для QR-коду. Розбийте матеріал на менші колоди."))}</p>`}</div>`;
       extra = `<section class="panel cr-parents"><h3>${E(ZG.t("Повідомлення батькам"))}</h3><p class="mute small">${E(ZG.t("Готовий ввічливий текст для батьківського чату."))}</p>
         <pre class="cr-msg" id="cr-pmsg">${E(ptxt + "\n" + link)}</pre>${ZG.shareButtons("sh-par", ptxt, link, { main: ZG.t("Надіслати батькам") })}</section>
@@ -1760,7 +1778,7 @@
       sb.sh.push(["sh-par", ptxt]);
     }
     if (role === "parent" && !ZG.pro.isPro()) {
-      extra += `<a class="cr-pronote" href="#pro" id="cr-pronote"><b>Pro</b><span>${E(ZG.t("Симулятор контрольної з прогнозом оцінки — у Pro, 14 днів безкоштовно"))}</span></a>`;
+      extra += `<a class="cr-pronote" href="#pro" id="cr-pronote"><b>Pro</b><span>${E(ZG.pro.trialUsed() || ZG.pro.trialLeft() === 0 ? ZG.t("Симулятор контрольної з прогнозом оцінки — у Pro") : ZG.t("Симулятор контрольної з прогнозом оцінки — у Pro, 14 днів безкоштовно"))}</span></a>`;
     }
     const box = $("#cr-result"); if (!box) return;
     box.innerHTML = `<section class="panel cr-done">
@@ -1785,6 +1803,7 @@
       $("#cr-linkh").textContent = ZG.t("Коротке посилання");
       const pm = $("#cr-pmsg"); if (pm) pm.textContent = parentsMsg(game, code) + "\n" + sl;
       const qi = $("#cr-qrbtn img"), q = ZG.qr(sl, 4); if (qi && q) qi.src = q;
+      else if (q && qrBox && $(".cr-qr", box)) { $(".cr-qr", box).innerHTML = qrBox(q); bindQr(); } /* довга колода: QR з короткого посилання (26.12) */
       const warn = box.querySelector(".cr-warn > b"); if (warn) warn.parentNode.hidden = true;
     });
     if ($("#cr-cab")) $("#cr-cab").onclick = () => nav("teacher");
@@ -1811,14 +1830,18 @@
       games.forEach((g) => ZG.short(ZG.gameLink(g)));
       ZG.toast(ZG.t("Частини збережено в «Мої ігри»"));
     };
-    const qb = $("#cr-qrbtn");
-    if (qb) qb.onclick = () => {
+    function bindQr() {
+     const qb = $("#cr-qrbtn");
+     if (qb) qb.onclick = () => {
       const ov = document.createElement("div");
       ov.className = "qr-full"; ov.setAttribute("role", "dialog");
       ov.innerHTML = `<img src="${ZG.qr(shareLink, 8)}" alt="${E(ZG.t("QR-код гри"))}"><p>${E(t)}</p><button class="btn">${E(ZG.t("Закрити"))}</button>`;
-      ov.onclick = () => ov.remove();
-      document.body.appendChild(ov);
-    };
+      const esc = (e) => { if (e.key === "Escape") { e.preventDefault(); shut(); } }, shut = () => { ov.remove(); document.removeEventListener("keydown", esc, true); if (qb.isConnected) qb.focus({ preventScroll: true }); };
+      ov.onclick = shut; document.addEventListener("keydown", esc, true);
+      document.body.appendChild(ov); $(".btn", ov).focus({ preventScroll: true });
+     };
+    }
+    bindQr();
     ui.crGo(4);
   }
 })();

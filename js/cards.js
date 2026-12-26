@@ -43,7 +43,7 @@
     if (card.kind === "boss") return T("Бос переможений");
     if (card.kind === "revenge") return T("Реванш");
     if (card.total && card.master >= card.total) return T("Майстер колоди");
-    if (card.q && card.r === card.q) return T("Залізний режим без помилок");
+    if (card.q && card.r === card.q) return T("Ідеально — жодної помилки");
     if (card.weak) return T("Пробна спроба");
     if (card.kind === "sim") return T("Симулятор пройдено");
     if (card.dRating > 0) return T("Рейтинг росте");
@@ -374,6 +374,13 @@
   /** Посилання на звіт для кабінету вчителя (замість довгого коду, 06.12). */
   const reportLink = (game, prog) => ZG.report.link(ZG.report.make(game, prog));
 
+  /** Посилання-виклик: гра разом із результатом того, хто кидає виклик. */
+  function dareLinkOf(game, prog, ctx) {
+    ctx = ctx || {}; const last = (prog.sessions && prog.sessions[prog.sessions.length - 1]) || {};
+    if (game.pv) return ZG.link({ card: ZG.enc(buildCard(game, prog, ctx)) }); /* приватна колода: ділимося лише карткою, без самої гри */
+    const c = { n: prog.nick || T("Гравець"), right: num(ctx.right, last.right || 0), total: num(ctx.total, last.total || 0), ms: ctx.bestMs || last.ms || 0, rating: ZG.elo.rating(prog.theta) };
+    return game.raw ? ZG.link({ g: game.raw, c: ZG.enc(c) }) : ZG.gameLink(game, { c: ZG.enc(c) });
+  }
   function mount(el, game, prog, ctx) {
     if (!el || !game) return;
     prog = prog || ZG.progress.load(game.id);
@@ -423,17 +430,13 @@
 
     const g = $k("grade"); if (g) g.onchange = () => { showGrade = g.checked; cardMemo = null; draw(); warm(); };
 
-    const dareLink = () => {
-      if (game.pv) return parentLink(); /* приватна колода: ділимося лише карткою, без самої гри */
-      const c = { n: prog.nick || T("Гравець"), right: num(ctx.right, last.right || 0), total: num(ctx.total, last.total || 0), ms: ctx.bestMs || last.ms || 0, rating: ZG.elo.rating(prog.theta) };
-      return game.raw ? ZG.link({ g: game.raw, c: ZG.enc(c) }) : ZG.gameLink(game, { c: ZG.enc(c) });
-    };
+    const dareLink = () => (game.pv ? parentLink() : dareLinkOf(game, prog, ctx));
     const dareText = () => T("Мій результат у «{0}»: {1} з {2}. Побий мій рекорд!", game.t, num(ctx.right, last.right || 0), num(ctx.total, last.total || 0));
     /** Текст для батьків: назва гри, результат сесії і прогрес колоди — посилання йде окремим рядком. */
     const parentText = (kid) => {
       const c = cardNow(), lines = [kid ? T("Мамо, тату, подивіться, що в мене вийшло в «{0}»!", game.t) : T("Подивіться мій результат у «{0}»", game.t)];
       if (c.q) lines.push(T("Остання сесія: {0} правильних із {1}.", c.r || 0, c.q));
-      if (c.total) lines.push(c.mp != null ? T("Тему вивчено на {0}% (рівень «Майстер» — після повторень у різні дні: {1} з {2}).", c.mp, c.master || 0, c.total) : T("Вивчено до рівня «Майстер»: {0} з {1} карток.", c.master || 0, c.total));
+      if (c.total) lines.push(c.mp != null ? T("Тему вивчено на {0}% (карток на рівні «Майстер»: {1} з {2}).", c.mp, c.master || 0, c.total) : T("Вивчено до рівня «Майстер»: {0} з {1} карток.", c.master || 0, c.total));
       return lines.join("\n");
     };
     const withLink = (text, link) => text + "\n" + ZG.shortNow(link);
@@ -468,8 +471,8 @@
   /* ---------- активація коду (спільне) ---------- */
   function codeForm(onOk) {
     const id = "cf" + Math.random().toString(36).slice(2, 7);
-    const html = `<div class="zc-code" id="${id}"><label class="f" for="${id}-i">${E(T("Код активації"))}</label>
-      <div class="zc-coderow"><input id="${id}-i" placeholder="${E(T("ZG-XXXX-XXXX або 6 цифр від батьків"))}" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off">
+    const html = `<div class="zc-code" id="${id}"><label class="f" for="${id}-i">${E(T("Код Pro або 6 цифр від батьків"))}</label>
+      <div class="zc-coderow"><input id="${id}-i" placeholder="ZG-XXXX-XXXX" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off">
       <button class="btn sm" id="${id}-b">${E(T("Активувати"))}</button></div></div>`;
     const bind = () => {
       const b = document.getElementById(id + "-b"), i = document.getElementById(id + "-i"); if (!b) return;
@@ -478,7 +481,7 @@
         b.disabled = true;
         const r = await ZG.pro.activate(i.value);
         b.disabled = false;
-        if (r && r.ok) { ZG.toast(/^\s*\d{3}\s?\d{3}\s*$/.test(i.value) ? T("Pro від батьків увімкнено!") : T("Pro активовано. Дякуємо!")); ZG.haptic("success"); if (onOk) onOk(); }
+        if (r && r.ok) { ZG.toast(/^\s*\d{3}\s?\d{3}\s*$/.test(i.value) ? ZG.pro.okText(true, ZG.pro.state()).filter((x, n) => !n || !ZG.pro.isPro()).join(". ") : T("Pro активовано. Дякуємо!")); ZG.haptic("success"); if (onOk) onOk(); }
         else { ZG.toast(ZG.pro.errText(r), true); ZG.haptic("error"); }
       };
       b.onclick = go; i.onkeydown = (e) => { if (e.key === "Enter") go(); };
@@ -567,7 +570,7 @@
     const lines = [];
     if (card.q) lines.push(T("Остання сесія: {0} правильних із {1}.", card.r || 0, card.q));
     if (card.cg) lines.push(T("Виправлено карток, на яких раніше були помилки: {0}.", card.cg));
-    lines.push(card.mp != null ? T("Тему вивчено на {0}% (рівень «Майстер» — після повторень у різні дні: {1} з {2}).", card.mp, card.master || 0, card.total || 0)
+    lines.push(card.mp != null ? T("Тему вивчено на {0}% (карток на рівні «Майстер»: {1} з {2}).", card.mp, card.master || 0, card.total || 0)
       : T("Вивчено до рівня «Майстер»: {0} з {1} карток.", card.master || 0, card.total || 0));
     lines.push(T("Рейтинг знань {0} · ліга {1}", card.rating || 1000, leagueName(card.league)) + (card.dRating > 0 ? " · +" + card.dRating : ""));
     let simLine = "";
@@ -605,18 +608,18 @@
         <details class="zc-ackd"><summary class="mute small">${E(T("Гру задав репетитор? Підтвердьте йому, що бачили результат"))}</summary><button class="btn ghost wide sm" id="zc-ack">${E(T("Надіслати репетитору підтвердження"))}</button></details>
         ${card.gl ? `<a class="btn alt wide" id="zc-try" href="${E(ZG.link({ g: card.gl }))}">${E(T("Спробувати самому"))}</a>` : ""}
       </div>
-      <div class="panel zc-pro" id="zc-pro">
+      ${ZG.pro.isChild() ? "" : `<div class="panel zc-pro" id="zc-pro">
         <p class="pill">${E(T("Для батьків"))}</p>
         <h2>${E(T("Родина Pro"))}</h2>
         ${st.text ? `<p class="ok">${E(st.text)}</p>` : ""}
         <p class="zc-price"><b>${E(ZG.pro.price(reg))}</b> <span class="mute">${E(T("або {0}", reg === "UA" ? plan.yearUA : plan.yearEU))}</span></p>
-        <p class="zc-free">${E(T("14 днів безкоштовно"))}</p>
+        ${st.on || st.used ? "" : `<p class="zc-free">${E(T("14 днів безкоштовно"))}</p>`}
         <ul class="zc-perks">${perkList()}</ul>
         ${payButton(reg, T("Оформити Pro"))}
         <details class="zc-det"><summary>${E(T("Вже маю код активації"))}</summary>
           <p class="mute">${E(T("Pro працює на тому пристрої, де введено код. Введіть його на телефоні дитини в розділі «Тарифи»."))}</p>${cf.html}</details>
         <p class="mute zc-legal">${E(T("Без реклами й лутбоксів. Скасування будь-коли."))} <a href="#pro">${E(T("Усі тарифи"))}</a> · <a href="#legal">${E(T("Умови й конфіденційність"))}</a></p>
-      </div>
+      </div>`}
     </div>`;
     cf.bind(); bindPay(app);
     const img = ZG.$(".zc-prev-p img"), load = ZG.$(".zc-prev-p .zc-load");
@@ -656,11 +659,12 @@
     return ZG.lang === "uk" ? "UA" : "EU";
   }
   function proPage() {
-    const app = ZG.$("#app"), reg = guessRegion(), F = ZG.PLANS.family, st = proStatus();
+    const app = ZG.$("#app"), reg = guessRegion(), F = ZG.PLANS.family, st = proStatus(), child = ZG.pro.isChild(); /* дитині — без цін, оплати й входу (рішення власника 20.12) */
     if (!document.body.dataset.theme || !ZG.THEMES[document.body.dataset.theme]) ZG.setTheme(ZG.myTheme());
     const cf = codeForm(() => proPage());
     const yes = `<span class="zc-y" aria-label="${E(T("так"))}">✓</span>`, no = `<span class="zc-n" aria-label="${E(T("ні"))}">—</span>`;
     const rows = [
+      [T("Ігри з фото аркуша"), T("3 на тиждень"), T("30 на місяць")], [T("Пристрої в родині"), "2", "5"],
       [T("Створення ігор зі свого матеріалу"), 1, 1], [T("Тренування з поясненнями"), 1, 1], [T("Рівні майстерності"), 1, 1], [T("Виклик другу"), 1, 1],
       [T("Картки досягнень"), 1, 1], [T("Рейтинг і ліги"), 1, 1], [T("Шпаргалка на одну сторінку"), 1, 1], [T("{0} ігрових стилів", ZG.FREE_THEMES.length), 1, 1],
       [T("Симулятор контрольної + порівняння з реальною оцінкою + реванш"), 0, 1], [T("Боси теми"), 0, 1], [T("Спідран"), 0, 1],
@@ -676,13 +680,13 @@
     ];
     app.innerHTML = `<div class="zc-propage" data-route="pro"><div class="cr-top"><button class="btn ghost sm" id="pr-back">← ${E(T("Назад"))}</button></div>
       <div class="panel zc-hero">
-        <h1>${E(T("Тарифи"))}</h1>
+        <h1>${E(child ? T("Що дає Pro") : T("Тарифи"))}</h1>
         <p class="mute">${E(T("Базове навчання безкоштовне. Pro додає перевірку перед контрольною."))}</p>
-        <div class="seg" id="zc-reg" role="group" aria-label="${E(T("Регіон оплати"))}"><button data-g="UA" aria-pressed="${reg === "UA"}">${E(T("Україна, грн"))}</button><button data-g="EU" aria-pressed="${reg === "EU"}">${E(T("ЄС, €"))}</button></div>
+        ${child ? "" : `<div class="seg" id="zc-reg" role="group" aria-label="${E(T("Регіон оплати"))}"><button data-g="UA" aria-pressed="${reg === "UA"}">${E(T("Україна, грн"))}</button><button data-g="EU" aria-pressed="${reg === "EU"}">${E(T("ЄС, €"))}</button></div>`}
         <div class="zc-status">${st.text && ZG.pro.who() !== "adult" ? `<p class="${st.on ? "ok" : "mute"}">${E(st.text)}</p>` : ""}</div>
-        ${ZG.acctUI.panel("zc-acct")}
+        ${child ? "" : ZG.acctUI.panel("zc-acct")}
       </div>
-      <div class="panel zc-plan zc-plan-main">
+      ${child ? (st.on ? "" : `<div class="panel">${parentsBox()}</div>`) : `<div class="panel zc-plan zc-plan-main">
         <p class="pill">${E(T("Для батьків"))}</p>
         <h2>${E(T("Родина Pro"))}</h2>
         <p class="zc-price"><b>${E(reg === "UA" ? F.priceUA : F.priceEU)}</b></p>
@@ -691,15 +695,15 @@
         ${payButton(reg, T("Оформити Pro"))}
       </div>
       <a class="panel zc-tutor" href="#teacher" id="zc-tutor"><b>${E(T("Ви репетитор?"))}</b>
-        <span>${E(T("Кабінет репетитора безкоштовний: групи учнів, спільне ДЗ, приватні колоди під ваш підручник чи НМТ і звіт про кожного учня."))}</span></a>
+        <span>${E(T("Кабінет репетитора безкоштовний: групи учнів, спільне ДЗ, приватні колоди під ваш підручник чи НМТ і звіт про кожного учня."))}</span></a>`}
       <div class="panel">
         <h2>${E(T("Безкоштовно чи Pro"))}</h2>
         <div class="scroll"><table class="zc-table"><thead><tr><th></th><th>${E(T("Безкоштовно"))}</th><th>Pro</th></tr></thead>
-        <tbody>${rows.map(([n, a, b]) => `<tr><td>${E(n)}</td><td>${a ? yes : no}</td><td>${b ? yes : no}</td></tr>`).join("")}</tbody></table></div>
+        <tbody>${rows.map(([n, a, b]) => `<tr><td>${E(n)}</td><td>${typeof a === "string" ? E(a) : a ? yes : no}</td><td>${typeof b === "string" ? E(b) : b ? yes : no}</td></tr>`).join("")}</tbody></table></div>
       </div>
       <div class="panel"><h2>${E(T("Вже маю код"))}</h2>${cf.html}</div>
       <div class="panel zc-faq"><h2>${E(T("Питання"))}</h2>
-        ${faq.map(([q, a]) => `<details><summary>${E(q)}</summary><p>${E(a)}</p></details>`).join("")}
+        ${(child ? [faq[2], faq[4]] : faq).map(([q, a]) => `<details><summary>${E(q)}</summary><p>${E(a)}</p></details>`).join("")}
         <p class="mute zc-legal"><a href="#legal">${E(T("Умови користування й політика конфіденційності"))}</a></p>
       </div>
     </div>`;
@@ -707,7 +711,7 @@
     { const tu = ZG.$("#zc-tutor"); if (tu) tu.onclick = (e) => { e.preventDefault(); if (ZG.creator && ZG.creator.nav) ZG.creator.nav("teacher"); else ZG.go("teacher"); }; }
     cf.bind(); bindPay(app);
     ZG.$$("#zc-reg [data-g]").forEach((b) => (b.onclick = () => { ZG.store.set("zg2:region", b.dataset.g); proPage(); }));
-    ZG.acctUI.render("zc-acct", () => proPage());
+    if (!child) ZG.acctUI.render("zc-acct", () => proPage());
     if (sessionStorage.getItem("zg:acct-focus")) { sessionStorage.removeItem("zg:acct-focus"); const ac = ZG.$("#zc-acct"); if (ac) setTimeout(() => ac.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }
   }
 
@@ -762,7 +766,7 @@
   }
   ZG.parentsBox = parentsBox;
 
-  ZG.cards = { mount, buildCard, render, reportText, reportLink };
+  ZG.cards = { mount, buildCard, render, reportText, reportLink, dareLink: dareLinkOf };
   ZG.paywall = paywall;
   ZG.route("card", cardPage);
   ZG.route("pro", proPage);

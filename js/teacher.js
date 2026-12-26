@@ -11,7 +11,7 @@
   const nk = (n) => String(n || "").trim().toLowerCase();
   const uid = (x) => x.gid + "|" + nk(x.n) + "|" + x.ts;
   const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
-  const short = (v, n) => String(v == null ? "" : v).replace(/[<>]/g, "").slice(0, n);
+  const short = (v, n) => ZG.noTags(v).slice(0, n);
   const gradeVal = (v) => (typeof v === "number" && isFinite(v) ? v : v == null ? v : short(v, 8));
 
   /** Очищає один звіт учня (з тексту, з імпорту/зведення пристроїв, зі сховища). → об'єкт або null. */
@@ -25,7 +25,11 @@
       badges: Array.isArray(x.badges) ? x.badges.map((b) => short(b, 20)).slice(0, 30) : [],
     };
     if (typeof x.mp === "number" && isFinite(x.mp)) o.mp = Math.max(0, Math.min(100, x.mp));
+    if (typeof x.kn === "number" && isFinite(x.kn)) o.kn = Math.max(0, Math.round(x.kn)); /* «Знаю» — те саме число, що й у тексті звіту (26.12) */
     if (!o.ts) return null;
+    /* справжня гра таких чисел не дає: вивчено більше, ніж карток, чи рейтинг за межами шкали — посилання змінили вручну (26.12) */
+    if (o.total < 0 || o.master < 0 || o.master > o.total || o.kn > o.total || o.runaways > o.total || o.s.right > o.s.total || o.rating < 0 || o.rating > 3000) return null;
+    o.league = ZG.league(o.rating).name;
     return o;
   }
   /** Очищає підтвердження батьків. */
@@ -66,6 +70,7 @@
   /** Розбирає вставлений текст. Повертає {r:[звіти], a:[підтвердження]} (уже очищені). */
   function parse(text) {
     const r = ZG.report.parseAll(text).map(cleanR).filter(Boolean);
+    r.forEach((x) => { if (x.ts > ZG.now() + ZG.DAY) x.ts = ZG.now(); }); /* дата з майбутнього: рахуємо за днем отримання */
     const a = [];
     for (const m of String(text).matchAll(ACK_RE)) {
       const o = cleanA(ZG.dec(m[1]));
@@ -85,7 +90,7 @@
     let nr = 0, na = 0;
     got.r.forEach((x) => { if (!seenR.has(uid(x))) { seenR.add(uid(x)); cur.r.push(x); nr++; } });
     got.a.forEach((x) => { if (!seenA.has(uid(x))) { seenA.add(uid(x)); cur.a.push(x); na++; } });
-    if (nr + na) save(cur);
+    if (nr + na) { save(cur); filter = null; gfilter = ""; } /* новий звіт має бути видно одразу, а не ховатися за старим фільтром (26.12) */
     if (ZG.track && nr + na) ZG.track("teacher_import", { n: nr + na });
     return { found: got.r.length + got.a.length + oldN, nr, na, dup: got.r.length + got.a.length - nr - na + (oldN - arch), arch };
   }
@@ -117,6 +122,14 @@
     return p == null || r == null ? null : Math.abs(p - r);
   };
 
+  /** Схоже, що під одним ніком двоє учнів: нік написано по-різному або в новішому звіті з тієї ж гри зник бейдж, який уже був (бейджі не зникають). */
+  function twins(list) {
+    if (list.length < 2) return false;
+    if (new Set(list.map((x) => x.n)).size > 1) return true;
+    const by = {};
+    for (const x of list.slice().sort((a, b) => a.ts - b.ts)) { const p = by[x.gid]; if (p && p.badges.some((b) => x.badges.indexOf(b) < 0)) return true; by[x.gid] = x; }
+    return false;
+  }
   /** Рядки таблиці для вибраного фільтра. */
   function buildRows(d, gid) {
     const reps = d.r.filter((x) => !gid || x.gid === gid);
@@ -131,7 +144,7 @@
       const cc = last ? last.cc : "XX";
       const acc = last ? simAcc(last.sim, cc) : null;
       return {
-        nick: last ? last.n : pa[0].n, last, count: list.length, games: [...new Set(list.map((x) => x.t))],
+        nick: last ? last.n : pa[0].n, twin: twins(list), last, count: list.length, games: [...new Set(list.map((x) => x.t))],
         ts: last ? last.ts : 0, rating: last ? last.rating : -1, mastery: last && last.mp != null ? last.mp / 100 : last && last.total ? last.master / last.total : -1,
         runaways: last ? last.runaways : -1, sess: last && last.s.total ? last.s.right / last.s.total : -1,
         acc, badges: last ? last.badges.length : -1, acks: pa, react: pa[0] ? pa[0].react : "",
@@ -149,10 +162,10 @@
   function cell(r, k) {
     const L = r.last;
     switch (k) {
-      case "nick": return `<b>${E(r.nick)}</b>${r.games.length ? `<small class="mute">${E(r.games.slice(0, 2).join(", "))}${r.games.length > 2 ? "…" : ""}</small>` : ""}`;
+      case "nick": return `<b>${E(r.nick)}</b>${r.twin ? ` <span class="bad" title="${E(ZG.t("Під цим ніком, схоже, двоє учнів. Попросіть одного з них змінити нік."))}">⚠</span>` : ""}${r.games.length ? `<small class="mute">${E(r.games.slice(0, 2).join(", "))}${r.games.length > 2 ? "…" : ""}</small>` : ""}`;
       case "ts": return L ? `${E(fmtDate(L.ts))}<small class="mute">${E(ZG.t("звітів: {0}", r.count))}</small>` : "—";
       case "rating": return L ? `<b>${L.rating}</b><small class="lg" style="--lg:${E(ZG.league(L.rating).color)}">${E(ZG.t(L.league || ZG.league(L.rating).name))}</small>` : "—";
-      case "mastery": return L ? `${L.master}/${L.total}<span class="bar mini"><i style="width:${Math.round(r.mastery * 100)}%"></i></span>` : "—";
+      case "mastery": return L ? `${L.kn != null ? L.kn : L.master}/${L.total}<span class="bar mini"><i style="width:${Math.round(r.mastery * 100)}%"></i></span>` : "—";
       case "runaways": return L ? `<span class="${L.runaways ? "bad" : "ok"}">${L.runaways}</span>` : "—";
       case "sess": return L && L.s.total ? `${L.s.right}/${L.s.total}` : "—";
       case "acc": {
@@ -172,7 +185,7 @@
   /* 20.12.2026 (рішення власника): кабінет репетитора, а не класу. Узагальнена статистика класу й звіт
      «для батьківських зборів / школи» прибрано: ми не замінюємо школу, а допомагаємо з окремими учнями. */
 
-  const csvCell = (v) => { const s = String(v == null ? "" : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csvCell = (v) => { let s = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s) && !/^[+\-]?\d+([.,]\d+)?$/.test(s)) s = "'" + s; /* Excel не має виконувати нік як формулу */ return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   function toCSV(rows) {
     const head = [ZG.t("Нік"), ZG.t("Гра"), ZG.t("Останній звіт"), ZG.t("Звітів"), ZG.t("Рейтинг"), ZG.t("Ліга"), ZG.t("Майстер"), ZG.t("Карток"), ZG.t("Втікачі"),
       ZG.t("Сесія: правильно"), ZG.t("Сесія: всього"), ZG.t("Прогноз"), ZG.t("Оцінка"), ZG.t("Робота"), ZG.t("Бейджі"), ZG.t("Реакцій батьків"), ZG.t("Остання реакція"),
@@ -180,9 +193,9 @@
     const lines = [head.map(csvCell).join(";")];
     rows.forEach((r) => {
       const L = r.last || {};
-      lines.push([r.nick, r.games.join(", "), L.ts ? new Date(L.ts).toISOString().slice(0, 10) : "", r.count, L.rating != null ? L.rating : "", L.league || "",
+      lines.push([r.nick, r.games.join(", "), L.ts ? new Date(L.ts).toISOString().slice(0, 10) : "", r.count, L.rating != null ? L.rating : "", L.league ? ZG.t(L.league) : "",
         L.master != null ? L.master : "", L.total != null ? L.total : "", L.runaways != null ? L.runaways : "", L.s ? L.s.right : "", L.s ? L.s.total : "",
-        L.sim && L.sim.pred != null ? String(L.sim.pred).replace(".", ",") : "", L.sim && L.sim.real != null ? String(L.sim.real).replace(".", ",") : "", L.sim && L.sim.ex ? L.sim.ex : "",
+        L.sim && L.sim.pred != null ? String(L.sim.pred).replace(".", ",") : "", L.sim && L.sim.real != null ? String(L.sim.real).replace(".", ",") : "", L.sim && L.sim.ex ? ZG.t(L.sim.ex) : "",
         L.badges ? L.badges.length : "", r.acks.length, r.react ? reactLabel(r.react) : "", L.ts ? r.se : "", r.pe].map(csvCell).join(";"));
     });
     return lines.join("\r\n");
@@ -217,6 +230,7 @@
   function myGames() {
     return ZG.library.list().map((x) => { const g = ZG.dec(x.raw); return g && Array.isArray(g.p) ? { id: x.id, raw: x.raw, pg: x.pg, pk: x.pk, t: g.t || x.t || "", pv: !!g.pv } : null; }).filter(Boolean);
   }
+  const today = () => { const d = new Date(ZG.now()), p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); };
   const fmtDue = (d) => { if (!d) return ""; const [y, m, dd] = d.split("-").map(Number); return fmtDate(new Date(y, m - 1, dd).getTime()); };
   /** Хто з групи вже надіслав звіт з цієї гри (після того, як її призначили — або взагалі, якщо раніше). */
   function hwStatus(g, h, reps) {
@@ -247,12 +261,14 @@
       <h4>${E(ZG.t("Домашнє завдання"))}</h4>
       ${g.hw.length ? `<ul class="tc-hw">${g.hw.map((h) => {
         const stt = hwStatus(g, h, reps), ok = stt.filter((x) => x.ok).length, gm = games.find((x) => x.id === h.id);
-        return `<li><div class="tc-hwh"><b>${gm && gm.pv ? "🔒 " : ""}${E(h.t || (gm && gm.t) || "?")}</b>${h.due ? `<small class="mute">${E(ZG.t("до {0}", fmtDue(h.due)))}</small>` : ""}
+        const late = h.due && h.due < today();
+        return `<li><div class="tc-hwh"><b>${gm && gm.pv ? "🔒 " : ""}${E(h.t || (gm && gm.t) || "?")}</b>${h.due ? `<small class="${late ? "bad" : "mute"}">${E(ZG.t("до {0}", fmtDue(h.due)))}${late ? " · " + E(ZG.t("строк минув")) : ""}</small>` : ""}
           <button type="button" class="linkbtn" data-rmh="${E(h.id)}">${E(ZG.t("Прибрати"))}</button></div>
+          ${gm ? "" : `<p class="small bad">${E(ZG.t("Цю гру видалено з «Моїх ігор», тому посилання на неї немає. Приберіть її або призначте іншу."))}</p>`}
           ${stt.length ? `<p class="small">${E(ZG.t("Потренувалися: {0} з {1}", ok, stt.length))}</p><div class="tc-chips">${stt.map((x) => `<span class="tc-chip ${x.ok ? "ok" : "wait"}">${x.ok ? "✓ " : ""}${E(x.n)}</span>`).join("")}</div>` : ""}</li>`;
       }).join("")}</ul>` : `<p class="mute small">${E(ZG.t("Ще не призначено. Оберіть гру з «Моїх ігор»."))}</p>`}
       ${opts.length ? `<div class="tc-addrow"><select data-hwg aria-label="${E(ZG.t("Гра"))}">${opts.map((x) => `<option value="${E(x.id)}">${x.pv ? "🔒 " : ""}${E(x.t)}</option>`).join("")}</select>
-        <input type="date" data-hwd aria-label="${E(ZG.t("Строк"))}"><button type="button" class="btn ghost sm" data-addh>${E(ZG.t("Призначити"))}</button></div>`
+        <input type="date" data-hwd min="${today()}" aria-label="${E(ZG.t("Строк"))}"><button type="button" class="btn ghost sm" data-addh>${E(ZG.t("Призначити"))}</button></div>`
         : `<p class="mute small">${E(games.length ? ZG.t("Усі ваші ігри вже в цій групі.") : ZG.t("У «Моїх іграх» поки немає ігор. Створіть першу колоду."))}</p>`}
       <div class="row">${g.hw.length ? `<button type="button" class="btn sm" data-send>✉️ ${E(ZG.t("Надіслати ДЗ групі"))}</button>` : ""}
         <button type="button" class="btn ghost sm" data-ren>${E(ZG.t("Перейменувати"))}</button><button type="button" class="btn ghost sm" data-delg>${E(ZG.t("Видалити групу"))}</button></div>
@@ -270,7 +286,7 @@
     const gamesR = {};
     d.r.concat(d.a).forEach((x) => { if (!gamesR[x.gid]) gamesR[x.gid] = { t: x.t, n: 0 }; gamesR[x.gid].n++; });
     const gids = Object.keys(gamesR);
-    if (filter === null) filter = gids.length === 1 ? gids[0] : "";
+    if (filter === null) filter = "";
     if (filter && !gamesR[filter]) filter = "";
     if (gfilter && !G.list.some((g) => g.id === gfilter)) gfilter = "";
     const knownNicks = [...new Set(d.r.map((x) => x.n))].sort();
@@ -305,7 +321,7 @@
         <p class="tc-private">${E(ZG.t("Це бачите лише ви. Не публікуйте список — публічне порівняння шкодить мотивації."))}</p>
         <div class="scroll"><table class="tc-table" id="tc-table"></table></div>
         <p class="mute small">${E(ZG.t("Натисніть заголовок стовпця, щоб відсортувати. Залученість учня: свіжість, кількість звітів, майстерність, бейджі. Залученість батьків: кількість і свіжість реакцій."))}</p>
-        <p class="tc-help" id="tc-help" hidden></p>
+        <p class="tc-help" id="tc-help" hidden></p><p class="tc-help" id="tc-twin" hidden></p>
       </section>
       <section class="panel">
         <h3>${E(ZG.t("Експорт у таблицю (CSV)"))}</h3>
@@ -358,7 +374,7 @@
       const q = (s) => ZG.$(s, box);
       const addN = () => {
         const inp = q("[data-nick]"), n = ZG.cleanNick(inp.value);
-        if (!n) { inp.focus(); return; }
+        if (!n) { if (inp.value.trim()) ZG.toast(ZG.t("Цей нік не підходить: у ніку не може бути лайки, телефонів, посилань і @"), true); inp.focus(); return; }
         if (!g.nicks.some((m) => nk(m) === nk(n))) { g.nicks.push(n); saveG(G); }
         openG[g.id] = true; redraw();
       };
@@ -369,10 +385,15 @@
       const ah = q("[data-addh]");
       if (ah) ah.onclick = () => {
         const id = q("[data-hwg]").value, x = games.find((y) => y.id === id); if (!x) return;
-        g.hw.push({ id, t: short(x.t, 80), due: q("[data-hwd]").value || "", ts: ZG.now() }); saveG(G); openG[g.id] = true; ZG.haptic("success"); redraw();
+        const due = q("[data-hwd]").value || "";
+        if (due && due < today()) { ZG.toast(ZG.t("Цей строк уже минув. Оберіть сьогодні або пізніший день."), true); q("[data-hwd]").focus(); return; }
+        g.hw.push({ id, t: short(x.t, 80), due, ts: ZG.now() }); saveG(G); openG[g.id] = true; ZG.haptic("success"); redraw();
       };
       const sb = q("[data-send]");
-      if (sb) sb.onclick = async () => { sb.disabled = true; const msg = await hwMessage(g); sb.disabled = false; ZG.share(msg); };
+      if (sb) sb.onclick = async () => {
+        const gone = g.hw.find((h) => !games.some((y) => y.id === h.id)); /* гру видалили: без посилання ДЗ не надсилаємо (26.12) */
+        if (gone) { ZG.toast(ZG.t("Гру «{0}» видалено з «Моїх ігор», посилання на неї немає. Приберіть її з ДЗ.", gone.t || "?"), true); return; }
+        sb.disabled = true; const msg = await hwMessage(g); sb.disabled = false; ZG.share(msg); };
       q("[data-ren]").onclick = () => {
         q("[data-gconf]").innerHTML = `<div class="tc-addrow"><input data-newname maxlength="40" value="${E(g.name)}"><button type="button" class="btn sm" data-renok>${E(ZG.t("Зберегти"))}</button></div>`;
         const inp = q("[data-newname]"); inp.focus();
@@ -395,6 +416,8 @@
     if (grp) { const set = new Set(grp.nicks.map(nk)); rows = rows.filter((r) => set.has(nk(r.nick))); }
     const help = rows.filter((r) => r.react === "help").length;
     if (help) { const h = $("#tc-help"); h.hidden = false; h.textContent = ZG.t("Батьки просять допомоги: {0}. Варто поговорити з ними особисто.", help); }
+
+    { const tw = rows.filter((r) => r.twin).map((r) => r.nick), h = $("#tc-twin"); if (tw.length) { h.hidden = false; h.textContent = "⚠ " + ZG.t("Схоже, під одним ніком двоє учнів: {0}. Їхні звіти стоять в одному рядку — попросіть одного з них змінити нік.", tw.join(", ")); } }
 
     const drawTable = () => {
       const val = (r, k) => (k === "nick" ? nk(r.nick) : k === "react" ? r.acks.length : k === "acc" ? (r.acc == null ? 99 : r.acc) : r[k]);

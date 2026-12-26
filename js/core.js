@@ -393,12 +393,14 @@
   };
   /** Синхронно: коротке, якщо вже готове, інакше довге (для кнопок, де не можна чекати мережу). */
   ZG.shortNow = (url) => shortCache[url] || url;
-  /** Розгортає ?s=ID у звичайні параметри. Promise<boolean> — чи вдалося. */
+  /** Розгортає ?s=ID у звичайні параметри. Promise: true — вдалося, false — такого посилання немає, "net" — сервер не відповів за 8 с (26.12). */
   ZG.expandShort = () => {
     const id = ZG.params.get("s");
     if (!id) return Promise.resolve(true);
     if (!ZG.API) return Promise.resolve(false);
-    return fetch(ZG.API + "/api/s/" + encodeURIComponent(id)).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    const ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => { if (ac) ac.abort(); }, 8000);
+    return fetch(ZG.API + "/api/s/" + encodeURIComponent(id), ac ? { signal: ac.signal } : undefined).then((r) => (r.ok ? r.json() : r.status === 404 || r.status === 400 ? null : "net")).then((d) => {
+      if (d === "net") return d;
       if (!d || typeof d.q !== "string") return false;
       const extra = new URLSearchParams(location.search); extra.delete("s");
       const rest = extra.toString(), q = d.q + (rest ? "&" + rest : "");
@@ -406,7 +408,7 @@
       ZG.params = new URLSearchParams(q);
       ZG.shortMap[ZG.base + "?s=" + id] = ZG.base + "?" + d.q;
       return true;
-    }).catch(() => false);
+    }).catch(() => "net").finally(() => clearTimeout(to));
   };
 
 
@@ -457,6 +459,13 @@
       case "NL": return c(g < 5.5 ? ((g - 1) / 4.5) * 0.55 : 0.55 + ((g - 5.5) / 4.5) * 0.45);
       default: return c(g / 100);
     }
+  };
+  /** Чи може така оцінка існувати у шкалі країни: «99» за шкалою 1–12 — ні (26.12). */
+  ZG.gradeOk = (raw, cc) => {
+    const s = String(raw == null ? "" : raw).trim().replace(",", ".");
+    if (!/^\d+(\.\d+)?\s*[%+\-]?$/.test(s)) return false;
+    const v = parseFloat(s), R = { UA: [1, 12], NL: [1, 10], DE: [1, 6], PL: [1, 6], CZ: [1, 5] }[cc] || [0, 100];
+    return v >= R[0] && v <= R[1];
   };
   ZG.gradeLabel = (g, cc) => (cc === "XX" || cc === "CA" || !ZG.COUNTRIES[cc] ? g + "%" : String(g).replace(".", ","));
   /** Мінімальна оцінка «зараховано» в шкалі країни (орієнтир, не офіційна норма). */
@@ -922,14 +931,14 @@
       out.sessions = (Array.isArray(p.sessions) ? p.sessions : []).slice(-60).filter((e) => e && typeof e === "object").map((e) => ({ ts: N(e.ts, 0, 4e12, 0), mode: S(e.mode, 12), right: Math.round(N(e.right, 0, 1e5, 0)), total: Math.round(N(e.total, 0, 1e5, 0)), ms: Math.round(N(e.ms, 0, 1e9, 0)), dRating: N(e.dRating, -3000, 3000, 0) }));
       out.sims = (Array.isArray(p.sims) ? p.sims : []).slice(-20).filter((e) => e && typeof e === "object").map((e) => {
         const g = (v) => (typeof v === "number" && isFinite(v) ? v : v == null || v === "" ? v : S(v, 8));
-        return { ts: N(e.ts, 0, 4e12, 0), ex: S(e.ex, 40), pred: g(e.pred), predPct: N(e.predPct, 0, 100, 0), total: Math.round(N(e.total, 0, 1e5, 0)), right: Math.round(N(e.right, 0, 1e5, 0)), wrong: (Array.isArray(e.wrong) ? e.wrong : []).filter(K).slice(0, 500), real: g(e.real), realPct: N(e.realPct, 0, 100, 0) };
+        return Object.assign(e.skip ? { skip: 1 } : {}, { ts: N(e.ts, 0, 4e12, 0), ex: S(e.ex, 40), pred: g(e.pred), predPct: N(e.predPct, 0, 100, 0), total: Math.round(N(e.total, 0, 1e5, 0)), right: Math.round(N(e.right, 0, 1e5, 0)), wrong: (Array.isArray(e.wrong) ? e.wrong : []).filter(K).slice(0, 500), real: g(e.real), realPct: N(e.realPct, 0, 100, 0) }); /* skip — оцінку пропустили, більше не питаємо (26.12) */
       });
       out.badges = {}; if (p.badges && typeof p.badges === "object") Object.keys(p.badges).slice(0, 60).forEach((k) => { if (/^[a-z0-9_]{1,30}$/i.test(k)) out.badges[k] = N(p.badges[k], 0, 4e12, 0); });
       out.nick = ZG.cleanNick(p.nick || "");
       if (p.lvfix) out.lvfix = 1;
       if (p.toldParents != null) out.toldParents = N(p.toldParents, 0, 4e12, 0);
       if (p.conf && typeof p.conf === "object") { out.conf = {}; Object.keys(p.conf).filter(K).slice(0, 2000).forEach((k) => { if (Array.isArray(p.conf[k])) out.conf[k] = p.conf[k].slice(0, 20).map((x) => S(x, 200)); }); }
-      if (p.revenge && typeof p.revenge === "object") out.revenge = { keys: (Array.isArray(p.revenge.keys) ? p.revenge.keys : []).filter(K).slice(0, 500), from: N(p.revenge.from, 0, 4e12, 0) };
+      if (p.revenge && typeof p.revenge === "object") out.revenge = { keys: (Array.isArray(p.revenge.keys) ? p.revenge.keys : []).filter(K).slice(0, 500), from: N(p.revenge.from, 0, 4e12, 0), done: N(p.revenge.done, 0, 4e12, 0) };
       if (p.eq && typeof p.eq === "object") out.eq = { solved: (Array.isArray(p.eq.solved) ? p.eq.solved : []).filter(K).slice(0, 500) };
       return out;
     },
@@ -1069,6 +1078,8 @@
     const m10 = n % 10, m100 = n % 100;
     return n + " " + (m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many);
   };
+  /** Прибирає HTML-теги цілком («<b>вівторок</b>» → «вівторок»), а решту «<>» — по знаку. */
+  ZG.noTags = (s) => String(s == null ? "" : s).replace(/<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/gi, "").replace(/[<>]/g, "");
   ZG.cleanText = (s, max, opts) => {
     opts = opts || {};
     s = String(s == null ? "" : s).replace(/[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0\u0000-\u001F]/g, "");
@@ -1077,7 +1088,7 @@
       s = s.replace(/\+?\d(?:[\s\-().\u2010-\u2015]*\d){6,}/g, "");
       s = s.replace(/\d{5,}/g, "");
     } else s = s.replace(/\d{9,}/g, "");
-    s = s.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max || 20).trim();
+    s = ZG.noTags(s).replace(/\s+/g, " ").trim().slice(0, max || 20).trim();
     if (opts.bad !== false && ZG.isBad && ZG.isBad(s)) return "";
     return s;
   };
@@ -1161,7 +1172,8 @@
   ZG.toast = (text, bad) => {
     let el = ZG.$("#zg-toast");
     if (!el) { el = document.createElement("div"); el.id = "zg-toast"; el.setAttribute("aria-live", "polite"); document.body.appendChild(el); }
-    el.textContent = text; el.className = bad ? "bad" : ""; void el.offsetWidth; el.className = (bad ? "bad " : "") + "go";
+    el.textContent = text; el.style.animationDuration = Math.min(7, Math.max(2.2, String(text).length * 0.055)).toFixed(1) + "s"; /* довге повідомлення треба встигнути прочитати */
+    el.className = bad ? "bad" : ""; void el.offsetWidth; el.className = (bad ? "bad " : "") + "go";
   };
   ZG.copy = (text) => {
     const done = () => ZG.toast(ZG.t("Скопійовано — встав у чат"));
@@ -1340,7 +1352,7 @@
       return d;
     },
     api: proApi,
-    config: () => (ZG.pro._cfg = ZG.pro._cfg || proApi("/api/auth/config").then((j) => (j && !j.error ? j : null))),
+    config: () => (ZG.pro._cfg = ZG.pro._cfg || proApi("/api/auth/config").then((j) => { if (j && !j.error) return j; ZG.pro._cfg = null; return null; })), /* невдалу відповідь не запам'ятовуємо: наступна спроба питає сервер знову */
     /** Оновити квиток (не частіше ніж раз на 6 год або коли прострочений). Пристрій дитини — щоразу, як відкрили сайт,
         і коли повернулися на вкладку (не частіше ніж раз на хвилину): якщо батьки його від'єднали, Pro вимикається одразу, а не через 6 год (23.12). */
     async refresh(force) {
@@ -1371,6 +1383,17 @@
     /** Посилання для пристрою дитини: ?join=123456 */
     joinLink: (code) => ZG.base + "?join=" + encodeURIComponent(code),
     can: (feature) => !ZG.PRO_FEATURES.includes(feature) || ZG.pro.isPro(),
+    /** Що показати після вдалого коду: код батьків без Pro лише приєднує пристрій, тож «Pro увімкнено» не обіцяємо (26.12). → [заголовок, пояснення] */
+    okText(kid, st) {
+      if (kid && !ZG.pro.isPro()) return [ZG.t("Пристрій під'єднано до батьків"), ZG.t("Pro запрацює тут, щойно його ввімкнуть батьки.")];
+      return [kid ? ZG.t("Pro від батьків увімкнено!") : ZG.t("Pro увімкнено!"), st && st.until > ZG.now() ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(st.until).toLocaleDateString()) : ""];
+    },
+    /** Пристрій дитини: цін і оплати не показуємо. Пристрій без анкети (батьки відкрили QR) — не дитина. */
+    isChild() {
+      const w = ZG.pro.who(); if (w === "adult") return false; if (w === "kid") return true;
+      const p = ZG.profile.get(); if (ZG.isAdultRole()) return false;
+      return p.role === "student" || !!p.age;
+    },
     /** Зрозумілий текст помилки сервера Pro. */
     errText(r) {
       const e = (r && r.error) || "";
@@ -1416,10 +1439,15 @@
       if (!ZG.API) { location.replace("https://dulcet-biscochitos-5dec8d.netlify.app/" + location.search + location.hash); return; }
       ZG.$("#app").innerHTML = `<div class="panel"><p class="mute">${ZG.esc(ZG.t("Відкриваю посилання…"))}</p></div>`;
       ZG.expandShort().then((ok) => {
-        if (ok) return ZG.start();
+        if (ok === true) return ZG.start();
+        if (ok === "net") {
+          ZG.$("#app").innerHTML = `<div class="panel"><h2>${ZG.esc(ZG.t("Немає зв'язку"))}</h2><p class="mute">${ZG.esc(ZG.t("Посилання не завантажилося. Перевір інтернет і спробуй ще раз."))}</p><div class="row"><button type="button" class="btn" id="zg-retry">${ZG.esc(ZG.t("Спробувати ще раз"))}</button><a class="btn ghost" href="./">${ZG.esc(ZG.t("На головну"))}</a></div></div>`;
+          ZG.$("#zg-retry").onclick = () => ZG.start();
+          return;
+        }
         /* 20.12.2026 (рішення власника): усі короткі посилання до цієї дати перенесено в архів (links_arch_20261220),
            старий сервер Netlify більше не використовуємо — показуємо, що посилання застаріло */
-        ZG.$("#app").innerHTML = `<div class="panel"><h2>${ZG.esc(ZG.t("Посилання не відкрилося"))}</h2><p class="mute">${ZG.esc(ZG.t("Можливо, це старе посилання: їх перенесено в архів. Попроси надіслати нове посилання. Або перевір інтернет і онови сторінку."))}</p><a class="btn" href="./">${ZG.esc(ZG.t("На головну"))}</a></div>`;
+        ZG.$("#app").innerHTML = `<div class="panel"><h2>${ZG.esc(ZG.t("Посилання не відкрилося"))}</h2><p class="mute">${ZG.esc(ZG.t("Можливо, це старе посилання: їх перенесено в архів. Попроси надіслати нове посилання."))}</p><a class="btn" href="./">${ZG.esc(ZG.t("На головну"))}</a></div>`;
       });
       return;
     }
@@ -1448,7 +1476,7 @@
       try { history.replaceState(null, "", ZG.base + location.hash); } catch (e) {}
       ZG.pro.activate(code).then((r) => {
         const st = ZG.pro.state();
-        const msg = r && r.ok ? [kid ? ZG.t("Pro від батьків увімкнено!") : ZG.t("Pro увімкнено!"), st.until > ZG.now() ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(st.until).toLocaleDateString()) : ""]
+        const msg = r && r.ok ? ZG.pro.okText(kid, st)
           : [ZG.t("Код не підійшов"), ZG.pro.errText(r)];
         setTimeout(() => ZG.banner(msg[0], msg[1]), 400);
       });
