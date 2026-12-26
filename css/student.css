@@ -653,3 +653,38 @@ body.zg-kb .s-shell.more .s-scroll{-webkit-mask-image:none;mask-image:none}
 .s-gs .s-blvp-box{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .s-hubtop .s-gear{margin-left:auto}
 @media (max-height:480px){.s-gs-ok{position:static}.s-gs .s-blvp-box{scroll-padding-bottom:0}}
+
+/* ===== 26.12: широкий екран — гра посередині; ліворуч лого, «Меню», вихід; праворуч нік і налаштування.
+   Лише CSS: кнопки лишаються у своїй розмітці, тож на вузьких і вертикальних екранах усе як було. body.zg-side ставить student.js. */
+@media (min-width:1100px) and (min-height:521px){
+  body.zg-side{--sw:clamp(168px,16vw,230px);--mid:min(760px,calc(100vw - 2*var(--sw) - 80px));
+    --lx:calc(50% - var(--mid)/2 - 24px - var(--sw));--rx:calc(50% + var(--mid)/2 + 24px);--ty:calc(20px + env(safe-area-inset-top))}
+  body.zg-side .wrap{max-width:calc(var(--mid) + 32px);padding-top:20px}
+  body.zg-side .topbar,body.zg-side.zg-game .topbar{display:block;height:0;padding:0;margin:0}
+  body.zg-side .topbar .logo,body.zg-side #zg-menubtn,body.zg-side #topright,body.zg-side .s-topbar #s-exit,body.zg-side #s-lib,body.zg-side .s-topbar #s-gear,body.zg-side .s-topbar .s-blv,body.zg-side .s-headrow{position:fixed;z-index:6;width:var(--sw);margin:0}
+  body.zg-side .topbar .logo,body.zg-side #zg-menubtn,body.zg-side .s-topbar #s-exit,body.zg-side #s-lib{left:var(--lx)}
+  body.zg-side #topright,body.zg-side .s-topbar #s-gear,body.zg-side .s-topbar .s-blv,body.zg-side .s-headrow{left:var(--rx)}
+  /* ліва колонка */
+  body.zg-side .topbar .logo{top:var(--ty);height:48px;overflow:hidden;white-space:nowrap}
+  body.zg-side #zg-menubtn{top:calc(var(--ty) + 60px);height:52px;justify-content:center}
+  body.zg-side .s-topbar #s-exit,body.zg-side #s-lib{top:calc(var(--ty) + 124px);min-height:52px;height:auto;padding:8px 12px;font-size:16px;line-height:1.2;gap:6px}
+  body.zg-side .s-shell #s-exit::after,body.zg-side .s-kidplay #s-exit::after{content:attr(aria-label)}
+  body.zg-side.zg-lock #zg-menubtn{display:none}body.zg-side.zg-lock .topbar .logo{pointer-events:none}
+  body.zg-side.zg-lock .s-topbar #s-exit{top:calc(var(--ty) + 60px)}
+  /* права колонка */
+  body.zg-side #topright{top:var(--ty);height:48px;display:flex;align-items:center}
+  body.zg-side .s-nickpill{width:100%;max-width:none;padding:10px 12px;line-height:1.3;text-align:center;background:var(--panel)}
+  body.zg-side .s-topbar #s-gear,body.zg-side .s-topbar .s-blv{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;height:auto;padding:8px 12px;background:var(--panel);color:var(--ink);font:600 15px/1.2 var(--body)}
+  body.zg-side .s-topbar #s-gear{top:calc(var(--ty) + 60px)}
+  body.zg-side .s-topbar .s-blv{top:calc(var(--ty) + 124px)}body.zg-side .s-blv-ch{flex:none;width:36px;height:36px}
+  body.zg-side .s-topbar #s-gear::after,body.zg-side .s-topbar .s-blv::after{content:attr(aria-label)}
+  body.zg-side .s-headrow{top:calc(var(--ty) + 124px);flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px}
+  body.zg-side .s-headrow .s-me{display:none}
+  body.zg-side .s-headrow .s-chip{min-height:48px;padding:6px 10px;font-size:clamp(13px,1.1vw,15px)}
+  body.zg-side .s-headrow .s-lang{display:flex;margin:0}body.zg-side .s-headrow .s-lang button{flex:1;min-height:44px}
+  body.zg-side .s-head{clip-path:none} /* інакше зрізаний кут «Кібер» ховав би колонку */
+  body.zg-side .s-hubtop{margin:0}
+  /* середина */
+  body.zg-side .s-shell,body.zg-side .s-kidplay{max-width:calc(var(--mid) + 16px)}
+  body.zg-side .zm-box{right:auto;left:var(--lx);top:calc(var(--ty) + 120px);max-height:calc(100vh - 160px)}
+}
