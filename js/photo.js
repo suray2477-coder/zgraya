@@ -110,6 +110,7 @@
     const ta = ctx.ta;
     ta.value = ZG.normalizeMaterial ? ZG.normalizeMaterial(data.text) : data.text;
     ctx.fireInput();
+    if (ctx.done) ctx.done(); /* картки є — відкриваємо крок «Матеріал» */
     if (ctx.wiki) setTimeout(() => ctx.wiki(), 300); /* звірка з Вікіпедією — у фоні */
     ZG.toast(typeof data.left !== "number" ? ZG.t("Готово! Перевір картки.")
       : data.per === "month" ? ZG.t("Готово! Перевір картки. Цього місяця родині ще ігор з фото: {0}", data.left)
