@@ -76,7 +76,7 @@
     };
     let body;
     if (kid) {
-      body = `<div class="sh-kid">${G.p.map((p, i) => `<div class="sh-kc${hl.has(i) ? " hl" : ""}"><div class="kq">${fmt(p[0])}</div><div class="ka">${fmt(alts(p[1]))}</div></div>`).join("")}</div>`;
+      body = `<div class="sh-kid">${G.p.map((p, i) => `<div class="sh-kc${hl.has(i) ? " hl" : ""}"><div class="kq${/[\p{L}]{3}/u.test(String(p[0]).replace(/\{[^}]*\}/g, "")) ? " w" : ""}">${fmt(p[0])}</div><div class="ka">${fmt(alts(p[1]))}</div></div>`).join("")}</div>`;
     } else {
       const blocks = groups(G);
       body = `<div class="sh-list">${blocks.map((b) => `<section class="sh-topic">${b.t ? `<h3>${E(b.t)}</h3>` : ""}
@@ -85,7 +85,7 @@
     const conf = kid ? [] : opt.conf;
     const eqs = !kid && G.e && G.e.length ? G.e.slice(0, 6) : [];
     const sub = [
-      G.ex ? T("Тип роботи: {0}.", G.ex) : "",
+      G.ex ? T("Тип роботи: {0}.", T(G.ex)) : "",
       hasHl ? T("Жовтим — те, що варто повторити саме тобі.") : "",
       kid ? T("Подивись на картинку й скажи відповідь уголос.") : T("Закрий праву колонку й згадуй, потім перевір себе."),
     ].filter(Boolean).join(" ");

@@ -41,9 +41,25 @@
   const blank = (type) => ({ v: 1, type, name: "", emo: type === "teacher" ? "📚" : "🐺", bg: type === "teacher" ? 3 : 1, theme: "", games: [], ts: 0 });
 
   /* фільтр слів у назві (uk/en/ru, простий список коренів) */
-  const BAD = ["хуй", "хує", "хуе", "хуї", "хуя", "пизд", "пізд", "бляд", "блят", "ебат", "ебан", "ебал", "єбат", "єбан", "єбал", "ёбан", "йоба", "сука", "сучк", "сучар", "мудак", "мудил", "підар", "пидар", "пидор", "підор", "педик", "гандон", "залуп", "дроч", "шлюх", "курв", "гівн", "говн", "срак", "жоп", "дебіл", "дебил", "секс", "порн", "fuck", "fck", "shit", "bitch", "cunt", "dick", "pussy", "whore", "slut", "nigg", "fag", "asshole", "bastard", "porn", "sex", "nazi", "hitler", "гітлер", "гитлер", "нацист"];
-  const squash = (s) => String(s).toLowerCase().replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/@/g, "a").replace(/\$/g, "s").replace(/[^a-zа-яіїєґё]/g, "");
-  const isBad = (s) => { const x = squash(s); return BAD.some((w) => x.includes(w)); };
+  /* 26.12: слово шукаємо як слово, а не як шматок («Секстант», «Essex», «Сучкова» — можна), латинські й цифрові двійники літер зводимо до кирилиці.
+     HARD — корені, яких у звичайних словах немає; SOFT — лише на початку слова; WORD — лише ціле слово. */
+  const HARD = /ху[йїиеєюя](?!р)|х\*+[йїеєюя]|п[иіеї]зд|п\*+зд|бл[яьi]+[дт](?!к)|б\*+[яд]|зал[уy]п|г[іао]вн|шлюх|г[ао]ндон|й[оеё]б|дол[бп]о[йеє]б|м[уy]дак|м[уy]дил|порн[оуі]|нацист|г[іи]тлер|f[\W_]*u[\W_]*c[\W_]*k|f\*+c?k|fck|shit(?!a(?!s)|o)|nahu[iy]|naxu[iy]|bitch|whore|asshole|nigg|porn|hitler|blya[dt]|bliat|pizd|pidar|pidor|zalup|mudak|gandon/;
+  const SOFT = /^(?:п[іи]д[аоіи]р(?:$|[аиуі]$|[аоие]?[сщкч])|[єеёй]б(?!оніт|онит|ігейл)[аиіуло]|(?:за|ви|вы|на|про|по|у|в|об|до|від|от|роз|раз)[йьъ]?[єеё]б[аиіул]|сучар|сучон|сучк[аиоу]$|дроч|срак|жоп|педик(?!юр)|деб[іи]л|секс(?!т|[оа]фон)|лошар|ебат|cunt|pussy(?!cat)|slut|bastard|nazi(?![rm])|dickhead|faggot|ebat|eban(?!k)|ebla|zhop|dolbo)/;
+  const WORD = new Set("сука суки суко суку сучий курва курви курво курву лох лоха лохи лохи чмо тупий тупа тупиця тупой тупая тупица ідіот идиот кретин дебил дебіл пеніс пенис penis sex sexy sexi dick dicks cock cocks fag fags suka suki cyka huy hui xuy kys".split(" "));
+  const LAT = { a: "а", b: "в", c: "с", e: "е", h: "н", i: "і", k: "к", m: "м", o: "о", p: "р", t: "т", x: "х", y: "у", s: "с", u: "у", z: "з" };
+  /* звичайні слова, у яких корінь збігся випадково, і приставки, за якими лайку ховають («суперкурва», «megadick») */
+  const SAFE = /^(?:(?:за|під|пере|об|по|роз|на)?(?:страх|псих|мах)у(?:й|ю|є|еш|єш|ем|ємо|ют|ють|йся|юсь|юся|ється|ються)|snigger(?:s|ing|ed)?)$/;
+  const PRE = /^(?:супер|мега|ультра|гіпер|моя|мій|мой|твоя|твій|твой|super|mega|ultra|big|my)(?=.{3})/;
+  const DIG = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", "@": "a", $: "s", "!": "i" };
+  const isBad = (s) => {
+    const raw = String(s).replace(/([a-zа-яіїєґ])([A-ZА-ЯІЇЄҐ])/g, "$1 $2");
+    const forms = (t) => { t = t.toLowerCase(); const l = t.replace(/[01345@$!]/g, (c) => DIG[c]); return [t.replace(/\d+/g, " "), l].flatMap((x) => [x, x.replace(/[a-z]/g, (c) => LAT[c] || c)]); };
+    return forms(raw).concat(forms(String(s))).some((x) => {
+      const ws = x.split(/[^a-zа-яіїєґё]+/).filter(Boolean);
+      if (HARD.test(x.split(/[\s\-_.]+/).filter((w) => !SAFE.test(w)).join(""))) return true;
+      return ws.concat(ws.length > 1 && ws.every((w) => w.length === 1) ? ws.join("") : []).some((w) => [w, w.replace(PRE, "")].some((y) => WORD.has(y) || SOFT.test(y)));
+    });
+  };
   ZG.isBad = isBad;
   const cleanName = (s, max) => String(s || "").replace(/https?:\S+|www\.\S+|@\S+|\d{5,}/gi, "").replace(/[<>"]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -493,7 +509,11 @@
     stopTx();
     ZG.setTheme(myTheme());
     if (ZG.creator) ZG.creator.proChip();
-    const d = X.collect(), s = X.summary(Object.assign({}, d)), empty = !d.lib.length;
+    const d = X.collect(), empty = !d.lib.length;
+    /* готові приклади без прогресу на новому пристрої є й так — не займаємо ними QR і посилання (26.12) */
+    { const smp = (ZG.creator && ZG.creator.sampleIds && ZG.creator.sampleIds()) || [], played = (id) => { const p = d.prog[id]; return !!(p && ((p.sessions || []).length || Object.keys(p.cards || {}).length)); };
+      d.lib = d.lib.filter((x) => smp.indexOf(x.id) < 0 || played(x.id) || (d.run && d.run[x.id])); }
+    const s = X.summary(Object.assign({}, d));
     const iosHelp = isIOS ? `<p class="ap-note">📱 ${E(T("iPhone: щоб перенести ігри з Safari в додаток на цьому ж телефоні — у Safari натисни «Копіювати код», потім відкрий додаток → «Перенести» → «Отримати» → «Вставити»."))}</p>` : "";
     $("#app").innerHTML = `<div class="zg-transfer" data-route="transfer">
       <div class="cr-top"><button class="btn ghost sm" id="tx-back">← ${E(T("Назад"))}</button></div>
@@ -509,25 +529,25 @@
     const body = $("#tx-body");
     if (txTab === "send") {
       if (empty) { body.innerHTML = `<section class="panel"><p><b>${E(T("На цьому пристрої ще немає ігор."))}</b></p><p class="mute">${E(T("Створи гру або отримай ігри з іншого пристрою."))}</p></section>`; return; }
-      const frames = qrFrames(d), code = X.code(d), link = X.link(d);
+      const frames = qrFrames(d), code = X.code(d), link = X.link(d), long = link.length > 4000;
       body.innerHTML = `<section class="panel"><p class="ap-sum">${E(T("Буде передано: {0}", summaryLine(s)))}</p>${iosHelp}</section>
         <section class="panel ap-qrp"><h3>1. ${E(T("QR-код"))}</h3>
           <p class="mute small">${E(frames.length > 1 ? T("На іншому пристрої: «Зграя» → «Перенести» → «Отримати» → «Сканувати QR» і тримай камеру, поки зміняться всі коди.") : T("Наведи камеру іншого пристрою: у «Зграї» → «Перенести» → «Отримати» → «Сканувати QR», або звичайною камерою телефона."))}</p>
           <div class="ap-qr"><img id="tx-qr" alt="${E(T("QR-код перенесення"))}"></div>
           <p class="ap-qrn" id="tx-qrn"></p>
-          ${frames.length > 25 ? `<p class="mute small">${E(T("Даних багато — швидше через код або посилання."))}</p>` : ""}</section>
+          ${frames.length > 25 ? `<p class="mute small">${E(long ? T("Даних багато — швидше через код.") : T("Даних багато — швидше через код або посилання."))}</p>` : ""}</section>
         <section class="panel"><h3>2. ${E(T("Код"))}</h3><p class="mute small">${E(T("Скопіюй і встав на іншому пристрої (зручно для iPhone: з Safari в додаток)."))}</p>
           <div class="row"><button class="btn" id="tx-code">📋 ${E(T("Копіювати код"))}</button></div></section>
-        <section class="panel"><h3>3. ${E(T("Посилання"))}</h3><p class="mute small">${E(T("Надішли собі в месенджер і відкрий на новому пристрої. Не пересилай іншим — у ньому твій прогрес."))}</p>
-          <div class="row"><button class="btn ghost" id="tx-share">${E(T("Надіслати собі"))}</button><button class="btn ghost" id="tx-link">${E(T("Копіювати посилання"))}</button></div></section>`;
+        <section class="panel"><h3>3. ${E(T("Посилання"))}</h3>${long ? "" : `<p class="mute small">${E(T("Надішли собі в месенджер і відкрий на новому пристрої. Не пересилай іншим — у ньому твій прогрес."))}</p>`}
+          ${long ? `<p class="mute small">${E(T("Даних забагато для посилання: месенджери й браузери його обрізають. Скористайся QR або кодом."))}</p>` : `<div class="row"><button class="btn ghost" id="tx-share">${E(T("Надіслати собі"))}</button><button class="btn ghost" id="tx-link">${E(T("Копіювати посилання"))}</button></div>`}</section>`;
       const imgs = frames.map((f) => ZG.qr(f, 4));
       let i = 0;
       const show = () => { $("#tx-qr").src = imgs[i]; $("#tx-qrn").textContent = frames.length > 1 ? T("Код {0} з {1}", i + 1, frames.length) : ""; i = (i + 1) % frames.length; };
       show();
       if (frames.length > 1) txTimer = setInterval(() => { if (!$("#tx-qr")) return stopTx(); show(); }, 1000);
       $("#tx-code").onclick = () => ZG.copy(code);
-      $("#tx-link").onclick = () => ZG.copy(link);
-      $("#tx-share").onclick = () => ZG.share(T("Мої ігри «Зграя» — відкрий на новому пристрої"), link);
+      if ($("#tx-link")) $("#tx-link").onclick = () => ZG.copy(link);
+      if ($("#tx-share")) $("#tx-share").onclick = () => ZG.share(T("Мої ігри «Зграя» — відкрий на новому пристрої"), link);
     } else {
       body.innerHTML = `<section class="panel"><h3>📷 ${E(T("Сканувати QR"))}</h3>
           <div class="ap-cam" id="tx-cam"><button class="btn wide" id="tx-scan">${E(T("Увімкнути камеру"))}</button></div>

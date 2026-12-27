@@ -369,7 +369,7 @@ body[data-theme=kids] .s-opt.L1{font-size:22px}body[data-theme=kids] .s-opt.L2{f
 .s-sheetbtn b{display:block;font-size:18px}.s-sheetbtn small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
 .s-sheet-i{font-size:30px;flex:none}
 /* малеча 4–6: без цифр рейтингу й ліг */
-.s-hub.kid .s-rbox,.s-hub.kid .s-stats,.s-hub.kid .s-next,.s-hub.kid .s-prost{display:none}
+.s-hub.kid .s-rbox,.s-hub.kid .s-stats,.s-hub.kid .s-next,.s-hub.kid .s-prost,.s-hub.kid .s-rank.empty{display:none}
 .s-kstars{font-size:52px;letter-spacing:4px;line-height:1.2}
 .s-repwrap{margin-top:12px}.s-repbox{margin-top:8px}
 
@@ -637,6 +637,8 @@ body.zg-kb .s-shell.more .s-scroll{-webkit-mask-image:none;mask-image:none}
 /* підсумок: «Ще раунд» / «Потренувати помилки» теж завжди під рукою */
 .s-end .s-endbtns{position:sticky;bottom:0;z-index:4;margin:4px -8px 16px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 14px)}
 @media (prefers-reduced-motion:reduce){.s-shell .s-card.shake .s-scroll{animation:none}}
+
+@media (max-height:480px){.s-end .s-endbtns{position:static;margin:4px 0 16px;padding:0;background:none}}
 
 /* налаштування просто в грі: ⚙ у верхньому рядку, вікно знизу (25.12) */
 .s-gear{flex:none;min-width:44px;min-height:44px;padding:0;font-size:20px;line-height:1}

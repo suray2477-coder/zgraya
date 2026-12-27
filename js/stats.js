@@ -50,8 +50,8 @@
   setTimeout(() => { if (ZG.store.get(QKEY, []).length) flush(); }, 4000);
 
   /* ---------- допоміжне ---------- */
-  /** Ідентифікатор гри так, як його бачить гравець (URLSearchParams перетворює «+» на пробіл). */
-  ZG.statsGid = (raw) => ZG.hash(String(raw).replace(/\+/g, " "));
+  /** Ідентифікатор гри — той самий, що в ZG.loadGame і бібліотеці: пробіли з адреси повертаємо у «+» (26.12: до цього створення й відкриття гри мали різні номери). */
+  ZG.statsGid = (raw) => ZG.hash(String(raw).replace(/ /g, "+"));
   /** Лише загальні ознаки — без питань, відповідей і пояснень. */
   /* приватна колода репетитора: назву й тему на сервер не надсилаємо */
   ZG.statsMeta = (g) => (g.pv ? { pv: 1, p: (g.p || []).length, e: (g.e || []).length, r: g.r, ag: g.ag, cc: g.cc } : { t: g.t, p: (g.p || []).length, e: (g.e || []).length, r: g.r, ag: g.ag, cc: g.cc, ex: g.ex, ul: g.ul, th: g.th });

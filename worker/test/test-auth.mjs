@@ -220,6 +220,20 @@ const req2 = new Request("https://api.test/api/auth/tg/start", { method: "POST",
 const r2 = await mod.authRoute(req2, env, new URL(req2.url), json, isOwner);
 ok(r2.status === 503 && !tgCalls.slice(before).some((c) => c.method === "setWebhook"), "бот: чужий вебхук не перезаписуємо");
 
+/* --- пристрій дитини переходить до іншого дорослого лише після згоди на ньому (26.12) --- */
+{ const raw = env.DB.raw, A = raw.prepare("select id from accounts limit 1").get().id, B = "acctSecondAdult";
+  raw.prepare("insert into accounts (id, prov, sub, created) values (?, 'google', 'second', ?)").run(B, Date.now());
+  const code = (c, a) => raw.prepare("insert into join_codes (code, acct, exp) values (?, ?, ?)").run(c, a, Date.now() + 9e5);
+  const own = () => raw.prepare("select acct from devices where id = 'movKid000001'").get().acct;
+  const jn = (c, o) => call("/api/pro/redeem", Object.assign({ code: c, did: "movKid000001" }, o));
+  const m0 = env.FAMILY_MAX, f0 = env.FAMILY_FREE_MAX; env.FAMILY_MAX = env.FAMILY_FREE_MAX = "99";
+  code("810001", A); r = await jn("810001"); ok(r.status === 200 && own() === A, "вільний пристрій під'єднується без запитання");
+  code("810002", A); r = await jn("810002"); ok(r.status === 200, "той самий дорослий: без запитання");
+  code("810003", B); r = await jn("810003"); ok(r.status === 409 && r.j.error === "linked" && own() === A, "інший дорослий: без згоди пристрій лишається в попереднього");
+  r = await jn("810003", { move: "1" }); ok(r.status === 409 && own() === A, "згода — лише move: true");
+  r = await jn("810003", { move: true }); ok(r.status === 200 && own() === B, "після згоди той самий код діє, пристрій у нового дорослого");
+  env.FAMILY_MAX = m0; env.FAMILY_FREE_MAX = f0; }
+
 /* --- перебір кодів: 20 невдалих спроб з адреси за 15 хв --- */
 const red = async (code, ip, did = "bruteDevice01", e = env) => {
   const q = new Request("https://api.test/api/pro/redeem", { method: "POST", headers: { "cf-connecting-ip": ip }, body: JSON.stringify({ code, did }) });

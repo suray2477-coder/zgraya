@@ -54,7 +54,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;bord
 .scroll{overflow-x:auto}
 sub{font-size:.62em}
 #zg-toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);z-index:8700;background:var(--ink);color:var(--bg);
-  padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;max-width:90vw;text-align:center}
+  padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;width:max-content;max-width:min(92vw,560px);text-align:center;overflow-wrap:anywhere}
 #zg-toast.bad{background:var(--bad);color:#fff}
 #zg-toast.go{animation:zgt 2.2s ease}
 @keyframes zgt{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
