@@ -67,7 +67,7 @@
         const r = await ZG.pro.familyCode();
         if (!r || !r.code) { jb.innerHTML = `<p class="bad">${E(ZG.pro.errText(r))}</p>`; return; }
         const url = ZG.pro.joinLink(r.code), qr = ZG.qr ? ZG.qr(url, 4) : "";
-        jb.innerHTML = `<p>${E(T("Відскануйте камерою телефона дитини або введіть код у Зграї на її телефоні: «Pro» → «Вже маю код»."))}</p>
+        jb.innerHTML = `<p>${E(T("Відскануйте камерою телефона дитини або введіть код у Зграї на її телефоні: «Pro» → «Код від батьків»."))}</p>
           ${qr ? `<img class="zc-par-qr" src="${qr}" alt="${E(T("QR-код для пристрою дитини"))}">` : ""}
           <p class="zc-joincode"><b>${E(r.code.slice(0, 3) + " " + r.code.slice(3))}</b></p>
           <p class="mute small">${E(T("Код діє 15 хвилин і лише для одного пристрою."))}</p>
@@ -77,9 +77,9 @@
       return;
     }
 
-    /* пристрій дитини або Pro за кодом без входу */
+    /* пристрій дитини або раніше ввімкнений Pro без входу */
     const kidNote = who === "kid" ? `<p class="ok"><b>${E(ZG.pro.isPro() ? T("Pro від батьків працює на цьому пристрої") : T("Цей пристрій під'єднано до батьків"))}</b></p>`
-      : who === "dev" && st.until > now ? `<p class="ok"><b>${E(T("Pro за кодом діє до {0}", dateStr(st.until)))}</b></p>` : "";
+      : who === "dev" && st.until > now ? `<p class="ok"><b>${E(T("Pro активний до {0}", dateStr(st.until)))}</b></p>` : "";
 
     const cfg = await ZG.pro.config();
     if (!document.getElementById(id)) return;
@@ -90,7 +90,7 @@
       return;
     }
     if (!cfg.ready || (!cfg.google && !cfg.tg)) {
-      box.innerHTML = kidNote + `<p class="mute">${E(T("Вхід для дорослих скоро запрацює. Поки що Pro можна відкрити кодом."))}</p>`;
+      box.innerHTML = kidNote + `<p class="mute">${E(T("Вхід для дорослих скоро запрацює."))}</p>`;
       return;
     }
     const tgApp = inTelegram();
@@ -191,16 +191,33 @@
   /* ---------- вхід обов'язковий для дорослих (20.12.2026, рішення власника) ----------
      Батьки, репетитори й дорослі учні без входу бачать налаштування, «Як це працює» і пробні ігри; решта веде сюди. */
   function gateHTML(id) {
-    return `<section class="panel zc-gate" id="h-gate"><h2>${E(T("Увійдіть, щоб продовжити"))}</h2>
+    return `<section class="panel zc-kidgate" id="h-kid"><button type="button" class="btn wide s-big" data-kidplay="1">🎮 ${E(T("Грає дитина"))}</button>
+      <p class="mute small">${E(T("Дитині входити не треба: гра відкриється одразу."))}</p><div class="zc-kidage" hidden></div></section>
+      <section class="panel zc-gate" id="h-gate"><h2>${E(T("Увійдіть, щоб продовжити"))}</h2>
       <p class="mute">${E(T("Без входу відкриті налаштування, «Як це працює» і пробні ігри. Робити свої ігри, збирати додаток, вести учнів і відкрити Pro можна після входу через Google або Telegram."))}</p>
       ${panel(id)}</section>`;
   }
+  /* «Грає дитина» (28.12.2026): телефон у руках дитини, хоч в анкеті обрали «Батьки». Роль стає «Учень», вік 4–17 лишається; якщо віку немає або «Дорослі» — питаємо. */
+  let kidNext = null; /* куди йти після вибору: зі сторінки входу — у розділ, який відкривали */
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-kidplay],[data-kidage]"); if (!b) return;
+    const age = b.dataset.kidage || ZG.profile.get().age;
+    if (!ZG.AGES[age] || age === "a") {
+      const box = b.closest(".zc-kidgate").querySelector(".zc-kidage");
+      box.innerHTML = `<p><b>${E(T("Скільки років дитині?"))}</b></p><div class="seg" role="group" aria-label="${E(T("Скільки років дитині?"))}">${Object.keys(ZG.AGES).filter((k) => k !== "a").map((k) => `<button type="button" data-kidage="${k}">${E(ZG.AGES[k].replace(/[^0-9–]/g, ""))}</button>`).join("")}</div>`;
+      box.hidden = false; box.querySelector("button").focus(); return;
+    }
+    if (ZG.creator && ZG.creator.setWho) ZG.creator.setWho("student", age); else ZG.profile.set({ role: "student", age });
+    ZG.haptic && ZG.haptic("success");
+    if (ZG.curRoute === "signin" && kidNext) kidNext(); else ZG.go("home");
+  });
   ZG.route("signin", (o) => {
     if (ZG.myTheme) ZG.setTheme(ZG.myTheme());
     const id = "zc-gacct";
     ZG.$("#app").innerHTML = `<div class="zc-gatepage" data-route="signin">${gateHTML(id)}<p><button type="button" class="btn ghost" data-a="home">← ${E(T("На головну"))}</button></p></div>`;
     ZG.$('#app [data-a="home"]').onclick = () => { if (ZG.creator && ZG.creator.nav) ZG.creator.nav("home"); else { location.href = ZG.base; } };
     const after = () => { if (ZG.needSignIn()) return render(id, after); if (o && o.to === "reload") return location.reload(); ZG.go((o && o.to) || "home", o && o.arg); };
+    kidNext = after;
     render(id, after);
   });
 

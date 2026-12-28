@@ -145,6 +145,8 @@ label.f.cr-tl{margin-top:0;font:400 18px var(--display);color:var(--ink)}
 .cr-fmt{margin:2px 0 8px}
 .cr-aibox h3{margin-bottom:4px}
 .sw-row{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;align-items:center;margin:10px 0}
+.sw-note{grid-column:1/-1;font-size:13px;line-height:1.35}
+.cr-onebtn{margin:6px 0 0}
 .sw-l{font:600 14px var(--body);color:var(--mute);margin:0}
 .cr-sw{max-width:100%;display:flex;width:100%}
 .cr-sw button{flex:1 1 0;min-height:48px;padding:6px 6px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -411,6 +413,7 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 .cr-set-top{margin-top:10px;padding-top:6px;border-top:1px dashed var(--line)}
 .mk [hidden]{display:none!important}
 /* вхід обов'язковий для дорослих (20.12.2026) */
+.zc-kidgate{text-align:center}.zc-kidgate p{margin:8px 0 0}.zc-kidage .seg{margin-top:8px}
 .zc-gate h2{margin:0 0 .4rem}
 .zc-gatepage{max-width:560px;margin:0 auto}
 /* 26.12: на екрані лише активний блок. Головна: поки відкрите «Про себе», решти блоків не видно */

@@ -13,7 +13,7 @@
    28.11.2026: події офлайн-додатка (app_build_start/done, app_install, app_open_offline, app_transfer).
    POST /api/pics/missing {names} — назви картинок, яких немає в js/pics.js (таблиця pic_requests); GET — список для власника (Bearer STATS_KEY).
    POST /api/ai/check, GET /api/stress — Вікіпедія: перевірка карток і наголоси для озвучки (06.12.2026), див. нижче.
-   20.12.2026: /api/auth/*, /api/pro/*, /api/family*, /api/admin/codes — вхід дорослих (Google/Telegram), пробний період і коди Pro на сервері,
+   20.12.2026: /api/auth/*, /api/pro/*, /api/family* — вхід дорослих (Google/Telegram), пробний період на сервері,
         приєднання пристрою дитини; секрети AUTH_SECRET, GOOGLE_CLIENT_ID, TG_BOT_TOKEN — див. worker-auth.js.
    POST /api/ai/cards — «Фото аркуша → гра» (ТЗ tz-photo-ai.md, гілка photo, 05.12.2026): до 4 фото (base64 JPEG) + запит конструктора
         → Gemini (GEMINI_KEY, модель AI_MODEL) → текст карток у форматі «питання ; відповідь ; пояснення ; хибні». Фото ніде не зберігаються.
@@ -607,7 +607,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return empty(req, 204);
     try {
-      { const r = await authRoute(req, env, url, json, authorized); if (r) return r; }
+      { const r = await authRoute(req, env, url, json); if (r) return r; }
       if (url.pathname === "/api/e" && req.method === "POST") return await collect(req, env);
       if (url.pathname === "/api/fb" && req.method === "POST") return await feedback(req, env);
       if (url.pathname === "/api/s" && req.method === "POST") return await shorten(req, env);

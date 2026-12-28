@@ -105,29 +105,12 @@ r = await call("/api/family/remove", { id: "kidDevice0001" }, T1);
 r = await call("/api/auth/me", {}, KT);
 ok(r.status === 401, "вилучений пристрій дитини більше не оновлює квиток");
 
-/* --- коди Pro --- */
-r = await call("/api/admin/codes", { n: 2, days: 30, note: "спринт" });
-ok(r.status === 401, "коди генерує лише власник");
-const codes = await realFetchless();
-async function realFetchless() { const req = new Request("https://api.test/api/admin/codes", { method: "POST", headers: { authorization: "Bearer owner" }, body: JSON.stringify({ n: 2, days: 30 }) }); const x = await authRoute(req, env, new URL(req.url), json, isOwner); return (await x.json()).codes; }
-ok(codes.length === 2 && /^ZG-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(codes[0]), "власник отримав 2 коди");
-r = await call("/api/pro/redeem", { code: codes[0].toLowerCase(), did: "anonDevice001" });
-ok(r.status === 200 && r.j.st.k === "dev" && r.j.st.pu > Date.now() + 29 * 864e5, "код без входу вмикає Pro на пристрої");
-r = await call("/api/pro/redeem", { code: codes[0], did: "anonDevice002" });
-ok(r.status === 409 && r.j.error === "used", "код одноразовий");
-r = await call("/api/pro/redeem", { code: codes[1], did: "adultDevice01" }, T1);
-ok(r.status === 200 && r.j.st.pu > Date.now() + 29 * 864e5, "код для дорослого додається до облікового запису");
-
-/* --- старі коди ZGFRND --- */
-const h = _test.legacyHash, mk = (r4) => "ZGFRND-" + r4 + "-" + h("F" + r4).slice(0, 4).toUpperCase();
-const old = mk("AB12");
-r = await call("/api/pro/redeem", { code: old, did: "oldTester0001" });
-ok(r.status === 200 && r.j.st.pu > Date.now() + 89 * 864e5, "старий ZGFRND до дати відсічки приймається (90 днів)");
-r = await call("/api/pro/redeem", { code: old, did: "oldTester0002" });
-ok(r.status === 409, "старий код — лише один раз");
-env.LEGACY_CODES_UNTIL = "2020-01-01";
-r = await call("/api/pro/redeem", { code: mk("CD34"), did: "oldTester0003" });
-ok(r.status === 404, "після дати відсічки старі коди не приймаються");
+/* --- кодів Pro немає (27.12.2026) --- */
+for (const [n, code] of ["ZG-ABCD-EFGH", "ZGFRND-AB12-0000", "ZGPRO-AB12-0000", ""].entries()) {
+  r = await call("/api/pro/redeem", { code, did: "oldTester000" + n });
+  ok(r.status === 404 && r.j.error === "code", "код Pro більше не приймається: " + (code || "порожній"));
+}
+ok((await authRoute(new Request("https://api.test/api/admin/codes", { method: "POST", headers: { authorization: "Bearer owner" }, body: "{}" }), env, new URL("https://api.test/api/admin/codes"), json)) === null, "маршруту видачі кодів немає");
 
 /* --- Telegram --- */
 const tw = { id: 777, first_name: "Мама", auth_date: String(now) };
