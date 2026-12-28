@@ -342,7 +342,8 @@ body.zg-kb .s-prompt.emo-only{font-size:clamp(26px,8vw,40px)}
 
 /* 28.11: вердикт симулятора за віком; шлях рівнів; рядки «Рівень виріс» не виштовхують позначку */
 .s-up>span:first-child{min-width:0;overflow-wrap:anywhere}
-.s-lvlpath{margin:-4px 0 6px}
+.s-lvlpath{margin:-4px 0 8px;font-size:14px;color:var(--mute)}.s-lvlpath summary{cursor:pointer;min-height:32px;display:list-item;padding:6px 0}
+.s-first{margin:-6px 0 6px;color:var(--mute);font-size:16px}.s-fixed{margin:0 0 8px;font-weight:600}
 .s-grade.kid .s-stars{font-size:clamp(34px,11vw,52px);letter-spacing:.06em;line-height:1.1}
 .s-grade.t-zero b,.s-grade.t-fail b{color:var(--mute);text-shadow:none}
 .s-endbtns .btn{min-width:0}

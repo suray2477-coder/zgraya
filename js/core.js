@@ -595,6 +595,72 @@
       return v === w || v.replace(/[²³]$/, "") === w || (w.length > 3 && v.length > 3 && (v.startsWith(w) || w.startsWith(v) || pre(Math.max(4, Math.min(v.length, w.length) - 2), v, w))) || (UNIT_W[v] && w.startsWith(UNIT_W[v])) || (UNIT_W[w] && v.startsWith(UNIT_W[w])); };
     return numWords(input).every((w) => NUM_FILL.has(w) || aw.some((v) => same(v, w)));
   };
+  /* ---------- число словом (рішення 27.12.2026): «6» = «шість», «двадцять п'ять» = «25», «six» = «6» ----------
+     0–1000, українською, російською й англійською. Лише коли питання не про саме слово чи цифру
+     («Як пишеться 6?», «шість → six») і не про мову. Порядкові («шостий»), дроби й римські числа сюди не входять. */
+  const NW = {};
+  const nw = (l, v, words) => words.split(" ").forEach((w) => (NW[w] = NW[w] || []).push([v, l]));
+  [["uk", ["нуль", "один одна одне", "два дві двоє", "три троє", "чотири четверо", "пять пятеро", "шість шестеро", "сім семеро", "вісім восьмеро", "девять девятеро", "десять десятеро", "одинадцять", "дванадцять", "тринадцять", "чотирнадцять", "пятнадцять", "шістнадцять", "сімнадцять", "вісімнадцять", "девятнадцять"],
+      ["двадцять", "тридцять", "сорок", "пятдесят", "шістдесят", "сімдесят", "вісімдесят", "девяносто"], ["сто", "двісті", "триста", "чотириста", "пятсот", "шістсот", "сімсот", "вісімсот", "девятсот"], "тисяча"],
+    ["ru", ["ноль нуль", "один одна одно", "два две двое", "три трое", "четыре четверо", "пять пятеро", "шесть шестеро", "семь семеро", "восемь восьмеро", "девять девятеро", "десять десятеро", "одиннадцать", "двенадцать", "тринадцать", "четырнадцать", "пятнадцать", "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать"],
+      ["двадцать", "тридцать", "сорок", "пятьдесят", "шестьдесят", "семьдесят", "восемьдесят", "девяносто"], ["сто", "двести", "триста", "четыреста", "пятьсот", "шестьсот", "семьсот", "восемьсот", "девятьсот"], "тысяча"],
+    ["en", ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"],
+      ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"], [], "thousand"]]
+    .forEach(([l, a, tens, hund, th]) => { a.forEach((w, i) => nw(l, i, w)); tens.forEach((w, i) => nw(l, 20 + i * 10, w)); hund.forEach((w, i) => nw(l, 100 + i * 100, w)); nw(l, 1000, th); });
+  const NUM_PART = /^(цілих|целых|тисяч|тысяч|мільйон|миллион|мільярд|миллиард|десятк|сотн|сотен|соті|сотых|сотих|десятих|десятых|третин|трет|чверт|четверт|половин|пів$|hundred|thousand|million|billion|dozen|half|halves|third|quarter|fourth|fifth|tenth)/;
+  /** Числа словами → цифрами. → {s: рядок, w: чи замінили слово, lang: мова слова, rest: слова навколо числа, part: дріб чи «тисяч» поруч} */
+  const numToDigits = (str) => {
+    const toks = String(str == null ? "" : str).normalize("NFC").toLowerCase().replace(/ё/g, "е").replace(/[’'ʼ`]/g, "").replace(/([a-zа-яіїєґ])-(?=[a-zа-яіїєґ])/g, "$1 ").match(/\d+(?:[.,]\d+)?|\p{L}+|[^\s\p{L}\d]+/gu) || [];
+    const out = [], rest = []; let w = false, lang = "", part = false;
+    for (let i = 0; i < toks.length; i++) {
+      const c0 = NW[toks[i]];
+      if (!c0) { out.push(toks[i]); if (/\p{L}/u.test(toks[i])) { rest.push(toks[i]); if (NUM_PART.test(toks[i])) part = true; } continue; }
+      let v = 0, slot = 1e4, j = i, langs = null;
+      for (; j < toks.length; j++) {
+        if (j > i && toks[j] === "and" && v >= 100 && slot === 100 && NW[toks[j + 1]]) continue;
+        if (toks[j] === "hundred" && j > i && v > 0 && v < 10 && slot === 1) { v *= 100; slot = 100; continue; }
+        const c = NW[toks[j]]; if (!c) break;
+        const x = c[0][0], ls = c.map((y) => y[1]);
+        const size = x >= 1000 ? 1000 : x >= 100 ? 100 : x >= 20 ? 10 : 1; /* одиниці й «-надцять» — останні в числі */
+        const teen = x >= 10 && x < 20 || x === 0;
+        if (x === 1000) { if (v === 0 || v === 1) { v = 1000; slot = 0; langs = langs ? langs.filter((y) => ls.includes(y)) : ls; continue; } part = true; break; }
+        if (size >= slot || (teen && slot <= 10 && j > i)) break;
+        const both = langs ? langs.filter((y) => ls.includes(y)) : ls; if (!both.length) break;
+        langs = both; v += x; slot = x === 0 ? 0 : size;
+      }
+      out.push(String(v)); w = true; lang = langs[0]; i = j - 1;
+    }
+    return { s: out.join(" "), w, lang, rest, part };
+  };
+  const HOW_MANY = /(^|[^\p{L}])(скільки|скількома|сколько|how many|how much|кількість|количество|number of)(?![\p{L}])/iu;
+  const ABOUT_WORD = /словом|словами|прописом|прописью|цифр|пишеться|пишется|написат|переклад|перевод|перевед|англійськ|английск|in words|spell|translate|numeral|in digits|as a (?:word|number)/i;
+  const LANG_SUBJ = ["ukrainian", "english", "foreign", "dutch", "french", "german"];
+  const scriptOf = (s) => (/[а-яіїєґ]/i.test(s) ? "c" : /[a-z]/i.test(s) ? "l" : "");
+  /** «6» і «шість» — одна відповідь? q — питання картки, sb — предмет гри. */
+  ZG.LANG_SUBJ = LANG_SUBJ;
+  ZG.numWordMatch = (input, ans, q, sb) => {
+    if (LANG_SUBJ.includes(sb) || ABOUT_WORD.test(q || "")) return false;
+    const a = numToDigits(ans), x = numToDigits(input), Q = numToDigits(String(q || "").replace(/\{[^}]*\}/g, " "));
+    const many = HOW_MANY.test(q || "");
+    if (a.part || x.part) return false;
+    if (!a.w && !x.w && !many) return false;
+    /* мова слова й мова питання: «Скільки ніг?» → «six» не зараховуємо */
+    const sq = scriptOf(Q.rest.join(" ")), sc = (l) => (l === "en" ? "l" : "c");
+    if (sq && ((a.w && sc(a.lang) !== sq) || (x.w && sc(x.lang) !== sq))) return false;
+    /* число всередині назви («три мушкетери») не чіпаємо: лише сам числівник або «Скільки…» з одним словом після числа */
+    const fill = (r) => r.filter((t) => !NUM_FILL.has(t));
+    if (a.w && fill(a.rest).length > (many ? 1 : 0)) return false;
+    const v = numOf(a.s); if (v === null || numOf(x.s) !== v) return false;
+    /* питання вже містить це число: «Як буде 6 англійською?» */
+    if ((numPrep(Q.s).match(NUM_RE) || []).some((n) => Number(n.replace(",", ".")) === v)) return false;
+    /* «6 ніг» на «Скільки ніг у комахи?»: зайве слово є в питанні. Одиниці виміру так не прощаємо: «100 м» ≠ «100» на «Скільки см в 1 м?» */
+    const unit = (t) => t.length < 3 || Object.values(UNIT_W).some((u) => t.startsWith(u)) || !!UNIT_W[t] || !!LAT_UNIT[t];
+    const near3 = (t) => Q.rest.some((r) => r === t || pre(Math.max(3, Math.min(r.length, t.length) - 2), r, t));
+    const extra = many ? x.rest.filter((t) => !unit(t) && near3(t)) : [];
+    return ZG.numMatch(x.s, extra.length ? a.s + " " + extra.join(" ") : a.s);
+  };
+  /** Для варіантів вибору: чи це те саме число цифрою і словом. */
+  ZG.sameNumber = (a, b) => { const x = numToDigits(a), y = numToDigits(b); return (x.w || y.w) && !x.part && !y.part && x.rest.join(" ") === y.rest.join(" ") && numOf(x.s) !== null && numOf(x.s) === numOf(y.s); };
   /** Сусідні клавіші (ЙЦУКЕН українська/російська + QWERTY) — для поблажливої перевірки описок. */
   const KB = ["йцукенгшщзхїъ", "фівапролджєэы", "ячсмитьбю", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
   const near = (x, y) => {
@@ -708,6 +774,12 @@
     s.split("|").forEach((seg) => { const k = seg.split(TR_SEP); o.push(k[0].trim()); t.push(k.slice(1).join(" // ").trim()); });
     return [o.join(" | "), t.some(Boolean) ? t.join(" | ") : ""];
   };
+  /** Двомовний матеріал → лише переклад: «A // Б» стає «Б», рядок «Мова: …» зникає (кнопка «Лишити тільки українською», 28.12). */
+  ZG.dropOriginal = (text) => String(text || "").split(/\r?\n/).filter((l) => !/^\**(?:мова(?:\s+завдання)?|язык|language|taal|sprache|język|jazyk)\s*[:：]/i.test(l.trim())).map((l) => {
+    if (!TR_SEP.test(l)) return l;
+    const head = (l.match(/^\s*(?:##\s+|\**(?:назва|название|title|предмет|subject|завдання|задание|task)[^:：]{0,8}[:：]\s*)/i) || [""])[0];
+    return head + l.slice(head.length).split(/([;\t|])/).map((x) => { if (!TR_SEP.test(x)) return x; const t = x.split(TR_SEP).slice(1).join(" // ").trim(); return t ? " " + t + " " : x; }).join("").replace(/\s+([;|])/g, " $1").trim();
+  }).join("\n");
   const LANG_NAMES = { en: "en|англ|english|engels|englisch", uk: "uk|укр|ukrain|oekra", ru: "ru|рос|russ", pt: "pt|порт|portug", nl: "nl|нідерл|голланд|dutch|nederl", de: "de|нім|german|deutsch|duits",
     pl: "pl|поль|polish|polski|pools", cs: "cs|cz|чес|czech|čeština", fr: "fr|франц|french|français|frans", es: "es|іспан|spanish|español", it: "it|італ|italian|italiano" };
   /** «en», «English», «англійська» → код мови завдання. */
@@ -872,25 +944,26 @@
   /* ---------- майстерність і інтервальні повтори ----------
      Рівні картки: 0 Нова, 1 Вчу, 2 Майже знаю, 3 Знаю, 4 Майстер.
      Рівень росте за досягнення, без календаря (рішення власника 06.12):
-       перша правильна відповідь → «Майже знаю»; кожна наступна правильна в новому раунді поспіль → +1 («Знаю», «Майстер»);
+       правильна відповідь із першої спроби в раунді → одразу «Знаю» (рішення власника 27.12: «Закривати кожну правильну»),
+       ще одна в іншому раунді → «Майстер»;
        за один раунд — не більше одного кроку; правильна одразу після помилки в тому ж раунді рівень не піднімає;
-       помилка → на рівень нижче (не нижче «Вчу»). Вибір із варіантів (крім малечі) піднімає лише до «Майже знаю».
+       помилка → на рівень нижче (не нижче «Вчу»). Вибір із варіантів (крім малечі) піднімає лише до «Знаю».
      due (інтервали WAIT) лишився тільки для черги: які картки показати першими. */
   ZG.LEVELS = ["Нова", "Вчу", "Майже знаю", "Знаю", "Майстер"];
   const WAIT = [0, 0, ZG.DAY, 3 * ZG.DAY, 7 * ZG.DAY];
   ZG.mastery = {
     blank: () => ({ lvl: 0, due: 0, lapses: 0, seen: 0, right: 0, last: 0 }),
-    /** Оновлює стан картки. hinted=true — відповідь з підказкою/вибором (росте максимум до 2). */
+    /** Оновлює стан картки. hinted=true — відповідь з підказкою/вибором (росте максимум до 3). */
     answer(st, correct, hinted, rid) {
       const t = ZG.now();
       st.seen++; st.last = t;
       if (correct) {
         st.right++;
-        const cap = hinted ? 2 : 4;
+        const cap = hinted ? 3 : 4;
         /* одразу після помилки (той самий раунд) правильна відповідь рівень не піднімає — інакше помилкова картка обганяє ті, що вгадали з першого разу */
         const fresh = rid != null ? st.lapseR === rid : st.lapseT && t - st.lapseT < 15 * 60000;
         const stepped = rid != null && st.upR === rid;
-        if (st.lvl < cap && !fresh && !stepped) { st.lvl = st.lvl === 0 ? Math.min(2, cap) : st.lvl + 1; if (rid != null) st.upR = rid; }
+        if (st.lvl < cap && !fresh && !stepped) { st.lvl = st.lvl < 3 ? 3 : st.lvl + 1; if (rid != null) st.upR = rid; }
         st.due = t + WAIT[st.lvl];
       } else {
         st.lapses++; st.lapseT = t; if (rid != null) st.lapseR = rid;
@@ -1250,16 +1323,33 @@
   ZG.setTheme = (t) => { document.body.dataset.theme = ZG.THEMES[t] ? t : "arena"; };
   /** Обраний гравцем стиль (профіль) > стиль гри > за віком. */
   ZG.themeFor = (game) => { const mine = ZG.profile.get().theme; if (mine && ZG.THEMES[mine] && ZG.themeAllowed(mine)) return mine; return (game && game.th) || (game && game.ag === "k" ? "forest" : game && game.ag === "p" ? "kids" : "arena"); };
-  /** Готовий вибір стилю: ZG.themePicker(el, onChange, def); def — стиль, позначений, поки гравець не вибрав свій. Заблоковані Pro-стилі показують замок і викликають ZG.paywall(el,"themes"). */
-  ZG.themePicker = (el, onChange, def) => {
+  /** Pro-стиль, до якого доторкнулися: пам'ятаємо добу (вхід Google перезавантажує сторінку) і вмикаємо самі, щойно відкрито Pro (28.12). */
+  ZG.wantTheme = {
+    set(k) { ZG.store.set("zg2:want", { t: k, at: ZG.now() }); },
+    get() { const w = ZG.store.get("zg2:want", null); return w && ZG.THEMES[w.t] && Math.abs(ZG.now() - w.at) < ZG.DAY ? w.t : ""; },
+    clear() { if (ZG.store.get("zg2:want", null)) ZG.store.set("zg2:want", null); },
+  };
+  document.addEventListener("zg:pro", () => {
+    const k = ZG.wantTheme.get(); if (!k || !ZG.themeAllowed(k)) return;
+    ZG.wantTheme.clear(); ZG.profile.set({ theme: k }); ZG.setTheme(k);
+    setTimeout(() => ZG.toast(ZG.t("Стиль «{0}» увімкнено", ZG.t(ZG.THEMES[k]))), 1800);
+  });
+  /** Готовий вибір стилю: ZG.themePicker(el, onChange, def); def — стиль, позначений, поки гравець не вибрав свій. Заблоковані Pro-стилі показують замок: дотик веде туди, куди скаже onLock(k) (анкета й конструктор — на «Тарифи», 28.12), а без нього — ZG.paywall(el,"themes"). */
+  ZG.themePicker = (el, onChange, def, onLock) => {
     const cur = ZG.profile.get().theme || def || "";
     const young = /^(k|p)$/.test(ZG.profile.get().age || ""), order = young ? ZG.TOONS.concat(["kids"], ZG.TOP10, ["space"]) : ZG.TOP10.concat(["space", "kids"], ZG.TOONS);
     el.innerHTML = `<div class="theme-pick">${order.map((k) => `<button data-t="${k}" aria-pressed="${cur === k}"><span class="sw sw-${k}"></span><b>${ZG.esc(ZG.t(ZG.THEMES[k]))}</b>${ZG.themeAllowed(k) ? "" : '<span class="lock">Pro</span>'}</button>`).join("")}</div><div class="theme-pay"></div>`;
     ZG.$$("[data-t]", el).forEach((b) => (b.onclick = () => {
       const k = b.dataset.t;
-      const apply = () => { ZG.profile.set({ theme: k }); ZG.setTheme(k); if (onChange) onChange(k); };
+      const apply = () => { ZG.wantTheme.clear(); ZG.profile.set({ theme: k }); ZG.setTheme(k); if (onChange) onChange(k); };
       /* Pro-стиль: після «Спробувати 14 днів» / коду — одразу вмикаємо саме обраний стиль (баг 05.12: повертало первісний) */
-      if (!ZG.themeAllowed(k)) { const box = ZG.$(".theme-pay", el); if (ZG.paywall) ZG.paywall(box, "themes", null, () => { apply(); ZG.themePicker(el, onChange, def); }); return; }
+      if (!ZG.themeAllowed(k)) {
+        ZG.wantTheme.set(k);
+        if (onLock) { onLock(k); return; }
+        const box = ZG.$(".theme-pay", el);
+        if (ZG.paywall) { ZG.paywall(box, "themes", null, () => { apply(); ZG.themePicker(el, onChange, def); }); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); } /* пояснення під сіткою стилів було поза екраном (28.12) */
+        return;
+      }
       apply();
       ZG.$$("[data-t]", el).forEach((x) => x.setAttribute("aria-pressed", x === b));
     }));
@@ -1284,15 +1374,15 @@
      20.12.2026 (рішення власника): тарифи «Вчитель Pro», «до 4 дітей» і «щотижневий звіт» прибрано —
        ми не замінюємо школу; кабінет репетитора (групи, ДЗ, приватні колоди) безкоштовний. Pro для дитини відкривають батьки.
      ВАЖЛИВО: без сервера оплату неможливо перевірити надійно. PAY_LINKS заповнює власник
-     (Stripe Payment Link для ЄС, monobank/LiqPay для UA). Код активації тут — лише MVP-заглушка,
-     замінити серверною перевіркою перед справжнім запуском. */
+     (Stripe Payment Link для ЄС, monobank/LiqPay для UA). Кодів Pro немає (рішення власника 27.12.2026):
+     Pro відкриває дорослий після входу, а пристрій дитини під'єднують 6 цифрами або QR від батьків. */
   ZG.PLANS = {
     family: { name: "Родина Pro", priceUA: "79 грн/міс", priceEU: "€3,99/міс", yearUA: "690 грн/рік", yearEU: "€34/рік", trialDays: 14,
       perks: ["Симулятор контрольної з прогнозом оцінки", "Порівняння з реальною оцінкою і реванш", "Боси і спідран", "Персональна шпаргалка з твоїми помилками"] },
   };
   ZG.PAY_LINKS = { UA: "", EU: "" };           // ← вставити посилання на оплату
   ZG.PRO_FEATURES = ["sim", "boss", "speed", "themes", "sheetpro", "sync"];
-  /* 20.12.2026: Pro рахує сервер (worker-auth.js). Пробний період і коди — лише через сервер:
+  /* 20.12.2026: Pro рахує сервер (worker-auth.js). Пробний період — лише через сервер:
      дорослий входить (Google/Telegram), пристрій дитини приєднується до дорослого кодом/QR.
      Браузер зберігає підписаний квиток у zg2:acct {t, st:{k,r,pu,te,tu,plan,x}, at}; підробити його не можна,
      а AI-ліміти worker перевіряє саме за квитком. Старий локальний запис zg2:pro (тріал і коди до 20.12)
@@ -1332,18 +1422,6 @@
     document.addEventListener("keydown", key, true);
     setTimeout(() => bs[1].focus(), 30);
   });
-  /* Тимчасово, поки на сервері старий worker без /api/pro/redeem (відповідь 404 «not found»): старі коди ZGFRND-/ZGPRO-
-     перевіряються локально, як до 20.12. Щойно власник розгорне новий worker, ця гілка більше не викликається; прибрати разом із LEGACY_END. */
-  const legacyActivate = (code) => {
-    const m = String(code).trim().toUpperCase().match(/^(ZGPRO|ZGFRND)-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
-    if (!m) return { error: "code" };
-    const friend = m[1] === "ZGFRND", want = ZG.hash((friend ? "F" : "") + m[2]).slice(0, 4).toUpperCase();
-    if ((friend ? want : want.padEnd(4, "0")) !== m[3]) return { error: "code" };
-    const l = ZG.store.get("zg2:pro", { trialStart: 0, until: 0, plan: "" });
-    if ((l.codes || []).includes(m[0])) return { error: "used" };
-    l.until = Math.max(+l.until || 0, ZG.now()) + (friend ? 90 : 31) * ZG.DAY; l.plan = friend ? "friend" : "family"; l.codes = (l.codes || []).concat(m[0]);
-    ZG.store.set("zg2:pro", l); return { ok: true, legacy: true };
-  };
   ZG.pro = {
     /** Сумісний зі старим кодом вигляд стану: {trialStart, until, plan, codes}. */
     state() {
@@ -1391,28 +1469,25 @@
       if (ZG.pro.who() !== "adult") return { error: "login" };
       return proApi("/api/pro/trial", {}, true);
     },
-    /** Код Pro (ZG-XXXX-XXXX, до 31.12.2026 також старі ZGFRND-/ZGPRO-) або 6 цифр від батьків. → {ok, st}|{error} */
-    async activate(code) {
-      const c = String(code || "").trim();
-      if (!c) return { error: "code" };
+    /** 6 цифр від батьків: під'єднує цей пристрій до дорослого. → {ok, st}|{error} */
+    async join(code) {
+      const c = String(code || "").replace(/\s+/g, "");
+      if (!/^\d{6}$/.test(c)) return { error: "code" };
       const send = (o) => proApi("/api/pro/redeem", Object.assign({ code: c, did: ZG.pro.did() }, o), true); /* нік лишається на пристрої, як обіцяє політика (23.12) */
       const r = await send();
-      if (r && r.status === 404 && r.error === "not found") return legacyActivate(c);
       if (r && r.error === "linked") return (await askMove()) ? send({ move: true }) : { error: "kept" };
       return r;
     },
     familyCode: () => proApi("/api/family/code", {}, true),
     family: () => proApi("/api/family", undefined, true),
     familyRemove: (id) => proApi("/api/family/remove", { id }, true),
-    /** Посилання, що вмикає Pro на пристрої, де його відкрили (код одноразовий) */
-    friendLink: (code) => ZG.base + "?pro=" + encodeURIComponent(code),
     /** Посилання для пристрою дитини: ?join=123456 */
     joinLink: (code) => ZG.base + "?join=" + encodeURIComponent(code),
     can: (feature) => !ZG.PRO_FEATURES.includes(feature) || ZG.pro.isPro(),
-    /** Що показати після вдалого коду: код батьків без Pro лише приєднує пристрій, тож «Pro увімкнено» не обіцяємо (26.12). → [заголовок, пояснення] */
-    okText(kid, st) {
-      if (kid && !ZG.pro.isPro()) return [ZG.t("Пристрій під'єднано до батьків"), ZG.t("Pro запрацює тут, щойно його ввімкнуть батьки.")];
-      return [kid ? ZG.t("Pro від батьків увімкнено!") : ZG.t("Pro увімкнено!"), st && st.until > ZG.now() ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(st.until).toLocaleDateString()) : ""];
+    /** Що показати після коду від батьків: без Pro він лише приєднує пристрій, тож «Pro увімкнено» не обіцяємо (26.12). → [заголовок, пояснення] */
+    okText(st) {
+      if (!ZG.pro.isPro()) return [ZG.t("Пристрій під'єднано до батьків"), ZG.t("Pro запрацює тут, щойно його ввімкнуть батьки.")];
+      return [ZG.t("Pro від батьків увімкнено!"), st && st.until > ZG.now() ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(st.until).toLocaleDateString()) : ""];
     },
     /** Пристрій дитини: цін і оплати не показуємо. Пристрій без анкети (батьки відкрили QR) — не дитина. */
     isChild() {
@@ -1423,8 +1498,8 @@
     /** Зрозумілий текст помилки сервера Pro. */
     errText(r) {
       const e = (r && r.error) || "";
-      return ({ offline: ZG.t("Немає зв'язку з сервером. Спробуй ще раз, коли з'явиться інтернет."), used: ZG.t("Цей код уже використано."),
-        code: ZG.t("Код не підходить. Перевір літери й цифри."), family_full: ZG.t("До цього дорослого вже під'єднано максимум пристроїв."),
+      return ({ offline: ZG.t("Немає зв'язку з сервером. Спробуй ще раз, коли з'явиться інтернет."),
+        code: ZG.t("Код не підходить. Перевір 6 цифр або попроси батьків показати новий код."), family_full: ZG.t("До цього дорослого вже під'єднано максимум пристроїв."),
         adult_device: ZG.t("Цей пристрій належить дорослому. Код для дитини введіть на її телефоні."), login: ZG.t("Спершу увійдіть як дорослий."),
         kept: ZG.t("Нічого не змінилося: пристрій лишився під'єднаним до попереднього дорослого."),
         tries: ZG.t("Забагато спроб. Спробуй ще раз через {0} хв.", (r && r.wait) || 15),
@@ -1450,7 +1525,7 @@
   };
   ZG.go = (name, arg) => {
     if (ZG.routes.signin && ZG.needSignIn() && !ZG.gateOpen(name)) { arg = { to: name, arg }; name = "signin"; }
-    ZG.curRoute = name;
+    ZG.lastRoute = ZG.curRoute; ZG.curRoute = name;
     if (ZG.hush) ZG.hush(); const fn = ZG.routes[name]; if (fn) { window.scrollTo(0, 0); fn(arg); } else ZG.$("#app").innerHTML = `<div class="panel">${ZG.esc(ZG.t("Розділ «{0}» ще не готовий.", name))}</div>`; };
   /* Навігація «Назад»: внутрішній перехід за хешем позначаємо, щоб «← Назад» і кнопка «Назад» телефона
      поверталися на попередній екран Зграї, а не виходили з сайту. */
@@ -1497,13 +1572,12 @@
       else ZG.pro.signIn("google", { gc, nonce: pend.n }, pend.r || "parent").then(done);
       if (!location.hash || location.hash === "#pro") setTimeout(() => ZG.go("pro"), 0);
     }
-    if (P.get("pro") || P.get("join")) {
-      /* код Pro (?pro=) або код батьків для пристрою дитини (?join=) — перевіряє сервер, кожен код один раз */
-      const code = P.get("pro") || P.get("join"), kid = !!P.get("join");
+    if (P.get("pro") && !P.get("g")) { try { history.replaceState(null, "", ZG.base + location.hash); } catch (e) {} } /* старі посилання з кодом Pro більше не діють (27.12): просто відкриваємо Зграю */
+    if (P.get("join")) {
+      /* код батьків для пристрою дитини (?join=) — перевіряє сервер, кожен код один раз */
       try { history.replaceState(null, "", ZG.base + location.hash); } catch (e) {}
-      ZG.pro.activate(code).then((r) => {
-        const st = ZG.pro.state();
-        const msg = r && r.ok ? ZG.pro.okText(kid, st)
+      ZG.pro.join(P.get("join")).then((r) => {
+        const msg = r && r.ok ? ZG.pro.okText(ZG.pro.state())
           : [r && r.error === "kept" ? ZG.t("Усе як було") : ZG.t("Код не підійшов"), ZG.pro.errText(r)];
         setTimeout(() => ZG.banner(msg[0], msg[1]), 400);
       });

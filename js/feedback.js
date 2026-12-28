@@ -18,7 +18,7 @@
 
   /* поточна сторінка: при переході контекст гри скидається (гра заповнить його знову) */
   const go = ZG.go;
-  ZG.go = (name, arg) => { ZG.curRoute = name; ZG.fbCtx = null; return go(name, arg); };
+  ZG.go = (name, arg) => { ZG.fbCtx = null; return go(name, arg); };
 
   const ver = () => { const s = document.querySelector('script[src*="js/core.js"]'); const m = s && s.src.match(/[?&]v=(\w+)/); return m ? m[1] : ""; };
   const profile = () => { try { const p = JSON.parse(localStorage.getItem("zg2:profile") || "{}"); return { role: p.role || "", age: p.age || "", lang: p.lang || "" }; } catch (e) { return {}; } };

@@ -25,7 +25,6 @@ Repository → **Add file → Upload files** → перетягнути змін
 ## Що налаштувати власнику
 - `js/legal.js` → `OWNER` (назва/ФОП, email, країна).
 - `js/core.js` → `ZG.PAY_LINKS = { UA: "…", EU: "…" }` (посилання на оплату).
-- Коди Pro (тимчасово, без сервера): у консолі браузера `ZG.pro.makeCode()` (31 день) або `ZG.pro.friendLink(ZG.pro.makeFriendCode())` (90 днів, посилання для друзів).
 - Telegram Mini App: URL `https://zgraya.org` (не змінюється).
 
 ## Структура

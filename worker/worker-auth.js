@@ -10,8 +10,8 @@
      TG_BOT_TOKEN      — токен @zgraya_org_bot; без нього входу через Telegram немає
      TG_BOT_NAME       — ім'я бота без @ (за замовчуванням zgraya_org_bot)
      TRIAL_DAYS (14), FAMILY_MAX (5 пристроїв дітей з Pro), FAMILY_FREE_MAX (2 без Pro),
-     REDEEM_TRIES (20) — скільки невдалих кодів з однієї адреси за 15 хв,
-     LEGACY_CODES_UNTIL (2026-12-31) — до цієї дати ще приймаються старі коди ZGFRND-/ZGPRO- (кожен один раз)
+     REDEEM_TRIES (20) — скільки невдалих кодів з однієї адреси за 15 хв
+     Кодів Pro немає (рішення власника 27.12.2026): лише 6 цифр, що під'єднують пристрій дитини.
 
    Маршрути:
      GET  /api/auth/config                 → {google, tg, trialDays}
@@ -22,11 +22,10 @@
      POST /api/auth/telegram {widget|init, did, role, adult:true}
      POST /api/auth/me      (Bearer)       → свіжий квиток і стан
      POST /api/pro/trial    (Bearer, дорослий) → пробний період, один раз на обліковий запис
-     POST /api/pro/redeem   {code, did, move?} (Bearer необов'язково) → код Pro або код приєднання дитини
+     POST /api/pro/redeem   {code, did, move?} (Bearer необов'язково) → код приєднання дитини (6 цифр)
      POST /api/family/code  (Bearer, дорослий) → {code, exp}: код на 15 хв для пристрою дитини
      GET  /api/family       (Bearer, дорослий) → пристрої дітей
      POST /api/family/remove {id} (Bearer, дорослий)
-     POST /api/admin/codes  {n, days, note} (Bearer STATS_KEY) → нові одноразові коди Pro
    Квиток: base64url(JSON).base64url(HMAC-SHA256), живе 7 днів; /api/auth/me оновлює його й прострочений (до 90 днів), якщо пристрій ще є в D1. */
 
 const DAY = 86400000;
@@ -54,7 +53,6 @@ const SCHEMA = [
   "create table if not exists redeem_tries (k text primary key, n integer not null, exp integer not null)",
   "create table if not exists auth_codes (code text primary key, cred text not null, exp integer not null)",
   "create table if not exists tg_logins (token text primary key, did text not null, exp integer not null, tg text not null default '')",
-  "create table if not exists pro_codes (code text primary key, days integer not null, note text not null default '', created integer not null, used_by text not null default '', used_at integer not null default 0)",
 ];
 let schemaReady = false;
 async function ensure(env) {
@@ -321,13 +319,6 @@ async function startTrial(req, env, json) {
   return res;
 }
 
-/* Старі коди ZGFRND-/ZGPRO- (генератор був у браузері): приймаємо до LEGACY_CODES_UNTIL і кожен лише раз. */
-function legacyHash(s) { /* копія ZG.hash з js/core.js (djb2 → base36) */
-  s = String(s); let h = 5381;
-  for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
-}
-
 /* ---------- перебір кодів (23.12.2026) ----------
    6 цифр — лише мільйон варіантів, тож з однієї адреси приймаємо REDEEM_TRIES невдалих спроб за 15 хв (стільки живе код).
    Спробу рахуємо до перевірки коду, щоб паралельні запити не проскочили; успішну повертаємо. IP не зберігаємо, лише HMAC. */
@@ -357,52 +348,23 @@ async function redeemCode(req, env, json) {
   const now = Date.now();
   const tk = await readTicket(req, env);
 
-  /* 1) код приєднання дитини: 6 цифр */
-  if (/^\d{6}$/.test(code)) {
-    const j = await env.DB.prepare("select acct, exp from join_codes where code = ?").bind(code).first();
-    if (!j || j.exp < now) return json(req, { error: "code" }, 404);
-    if (tk && tk.k === "adult") return json(req, { error: "adult_device" }, 409);   // дорослий пристрій не стає дитячим
-    const fam = await env.DB.prepare("select * from accounts where id = ?").bind(j.acct).first();
-    const max = familyMax(env, fam);
-    const n = await env.DB.prepare("select count(*) as c from devices where acct = ? and kind = 'kid' and id <> ?").bind(j.acct, b.did).first();
-    if (n && n.c >= max) return json(req, { error: "family_full", max }, 409);
-    /* пристрій уже в іншого дорослого: змінюємо лише після згоди на самому пристрої (move), код лишається дійсним (26.12) */
-    const cur = await env.DB.prepare("select acct, kind from devices where id = ?").bind(b.did).first();
-    if (cur && cur.kind === "kid" && cur.acct && cur.acct !== j.acct && b.move !== true) return json(req, { error: "linked" }, 409);
-    const label = ""; /* нік дитини не приймаємо, навіть якщо його надішле стара збірка сайту (23.12) */
-    await env.DB.batch([
-      env.DB.prepare("insert into devices (id, acct, kind, label, created) values (?, ?, 'kid', ?, ?) on conflict(id) do update set acct = excluded.acct, kind = 'kid', label = excluded.label").bind(b.did, j.acct, label, now),
-      env.DB.prepare("delete from join_codes where code = ?").bind(code),
-    ]);
-    return issue(req, env, json, b.did);
-  }
-
-  /* 2) одноразовий код Pro: ZG-XXXX-XXXX (видає власник через /api/admin/codes) або старий ZGFRND-/ZGPRO- */
-  let days = 0;
-  const row = await env.DB.prepare("select days, used_by from pro_codes where code = ?").bind(code).first();
-  if (row) {
-    if (row.used_by) return json(req, { error: "used" }, 409);
-    days = row.days;
-  } else {
-    const m = code.match(/^(ZGPRO|ZGFRND)-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
-    const until = Date.parse((env.LEGACY_CODES_UNTIL || "2026-12-31") + "T23:59:59Z");
-    if (!m || !(now <= until)) return json(req, { error: "code" }, 404);
-    const friend = m[1] === "ZGFRND";
-    const want = friend ? legacyHash("F" + m[2]).slice(0, 4).toUpperCase() : legacyHash(m[2]).slice(0, 4).toUpperCase().padEnd(4, "0");
-    if (want !== m[3]) return json(req, { error: "code" }, 404);
-    days = friend ? 90 : 31;
-    await env.DB.prepare("insert into pro_codes (code, days, note, created) values (?, ?, 'legacy', ?) on conflict(code) do nothing").bind(code, days, now).run();
-  }
-  const who = tk && tk.a ? tk.a : "d:" + b.did;
-  const claim = await env.DB.prepare("update pro_codes set used_by = ?, used_at = ? where code = ? and used_by = ''").bind(who, now, code).run();
-  if (!(claim.meta && claim.meta.changes)) return json(req, { error: "used" }, 409);
-  if (tk && tk.a) {
-    await env.DB.prepare("update accounts set pro_until = max(pro_until, ?) + ? where id = ?").bind(now, days * DAY, tk.a).run();
-    return issue(req, env, json, tk.d);
-  }
-  /* без входу: Pro прив'язується до цього пристрою */
-  await env.DB.prepare("insert into devices (id, kind, pro_until, created) values (?, 'dev', ?, ?) on conflict(id) do update set pro_until = max(devices.pro_until, ?) + ?")
-    .bind(b.did, now + days * DAY, now, now, days * DAY).run();
+  /* код приєднання дитини: 6 цифр */
+  if (!/^\d{6}$/.test(code)) return json(req, { error: "code" }, 404);
+  const j = await env.DB.prepare("select acct, exp from join_codes where code = ?").bind(code).first();
+  if (!j || j.exp < now) return json(req, { error: "code" }, 404);
+  if (tk && tk.k === "adult") return json(req, { error: "adult_device" }, 409);   // дорослий пристрій не стає дитячим
+  const fam = await env.DB.prepare("select * from accounts where id = ?").bind(j.acct).first();
+  const max = familyMax(env, fam);
+  const n = await env.DB.prepare("select count(*) as c from devices where acct = ? and kind = 'kid' and id <> ?").bind(j.acct, b.did).first();
+  if (n && n.c >= max) return json(req, { error: "family_full", max }, 409);
+  /* пристрій уже в іншого дорослого: змінюємо лише після згоди на самому пристрої (move), код лишається дійсним (26.12) */
+  const cur = await env.DB.prepare("select acct, kind from devices where id = ?").bind(b.did).first();
+  if (cur && cur.kind === "kid" && cur.acct && cur.acct !== j.acct && b.move !== true) return json(req, { error: "linked" }, 409);
+  const label = ""; /* нік дитини не приймаємо, навіть якщо його надішле стара збірка сайту (23.12) */
+  await env.DB.batch([
+    env.DB.prepare("insert into devices (id, acct, kind, label, created) values (?, ?, 'kid', ?, ?) on conflict(id) do update set acct = excluded.acct, kind = 'kid', label = excluded.label").bind(b.did, j.acct, label, now),
+    env.DB.prepare("delete from join_codes where code = ?").bind(code),
+  ]);
   return issue(req, env, json, b.did);
 }
 
@@ -437,22 +399,11 @@ async function familyRemove(req, env, json) {
   return json(req, { ok: true });
 }
 
-async function adminCodes(req, env, json, isOwner) {
-  if (!(await isOwner(req, env))) return json(req, { error: "unauthorized" }, 401);
-  const b = (await body(req)) || {};
-  const n = Math.max(1, Math.min(200, Number(b.n) || 1)), days = Math.max(1, Math.min(366, Number(b.days) || 30));
-  const note = String(b.note || "").slice(0, 60), now = Date.now(), A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const pick = (k) => Array.from(crypto.getRandomValues(new Uint8Array(k)), (x) => A[x % A.length]).join("");
-  const codes = Array.from({ length: n }, () => "ZG-" + pick(4) + "-" + pick(4));
-  await env.DB.batch(codes.map((c) => env.DB.prepare("insert into pro_codes (code, days, note, created) values (?, ?, ?, ?) on conflict(code) do nothing").bind(c, days, note, now)));
-  return json(req, { codes, days, links: codes.map((c) => "https://zgraya.org/?pro=" + c) }, 200, { "cache-control": "no-store" });
-}
-
-/** Обробник усіх /api/auth/*, /api/pro/*, /api/family*, /api/admin/codes. Повертає null, якщо маршрут не наш. */
-export async function authRoute(req, env, url, json, isOwner) {
+/** Обробник усіх /api/auth/*, /api/pro/*, /api/family*. Повертає null, якщо маршрут не наш. */
+export async function authRoute(req, env, url, json) {
   const p = url.pathname, M = req.method;
   if (p === hookPath && req.method === "POST") { if (!env.AUTH_SECRET) return new Response("forbidden", { status: 403 }); await ensure(env); return tgHook(req, env); }
-  if (!(p.startsWith("/api/auth/") || p.startsWith("/api/pro/") || p === "/api/family" || p.startsWith("/api/family/") || p === "/api/admin/codes")) return null;
+  if (!(p.startsWith("/api/auth/") || p.startsWith("/api/pro/") || p === "/api/family" || p.startsWith("/api/family/"))) return null;
   if (p === "/api/auth/config" && M === "GET")
     return json(req, { google: env.GOOGLE_CLIENT_ID || null, tg: env.TG_BOT_TOKEN ? env.TG_BOT_NAME || "zgraya_org_bot" : null, trialDays: trialDays(env), ready: !!env.AUTH_SECRET }, 200, { "cache-control": "public, max-age=300" });
   if (!env.AUTH_SECRET) return json(req, { error: "auth not configured" }, 503);
@@ -473,8 +424,7 @@ export async function authRoute(req, env, url, json, isOwner) {
   if (p === "/api/family/code" && M === "POST") return familyCode(req, env, json);
   if (p === "/api/family" && M === "GET") return familyList(req, env, json);
   if (p === "/api/family/remove" && M === "POST") return familyRemove(req, env, json);
-  if (p === "/api/admin/codes" && M === "POST") return adminCodes(req, env, json, isOwner);
   return json(req, { error: "not found" }, 404);
 }
 
-export const _test = { sign, readTicket, verifyTelegram, legacyHash, checkString, ipNet, ensure };
+export const _test = { sign, readTicket, verifyTelegram, checkString, ipNet, ensure };

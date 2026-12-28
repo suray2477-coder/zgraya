@@ -59,7 +59,7 @@
     el.innerHTML = `<a class="zg-prochip ${cls}" href="#pro" id="zg-prochip">${E(txt)}</a>`;
     $("#zg-prochip").onclick = (e) => { e.preventDefault(); nav("pro"); };
   }
-  /* Pro щойно ввімкнули кодом або вимкнули (від'єднали пристрій) — оновлюємо позначку без перезавантаження */
+  /* Pro щойно ввімкнули або вимкнули (від'єднали пристрій) — оновлюємо позначку без перезавантаження */
   document.addEventListener("zg:pro", () => { if ($("#zg-prochip")) proChip(); });
   /** Перекласти підписи кнопок, які генерує ядро (ZG.shareButtons). */
   function localizeShare(id) {
@@ -188,16 +188,12 @@
       <div class="lib-act">${isSample ? "" : sbSel}<a class="lib-del lib-sheet" href="${E(ZG.libLink(x, { sheet: ["teacher", "tutor"].indexOf(validRole(ZG.profile.get().role)) >= 0 ? "class" : 1 }))}">📄 ${E(ZG.t("Шпаргалка"))}</a>${g.pv && x.pk ? `<button type="button" class="lib-del" data-pvs="${E(x.id)}">↗ ${E(ZG.t("Надіслати учням"))}</button>` : ""}<button type="button" class="lib-del" data-del="${E(x.id)}">${E(ZG.t("Видалити"))}</button></div></div>`;
   }
 
-  /** Розбирає вставлене посилання, «сирий» код гри або код/посилання Pro. */
+  /** Розбирає вставлене посилання або «сирий» код гри. */
   function parseLinkInput(s) {
     s = String(s || "").trim();
     if (!s) return null;
-    let m = s.match(/[?&]pro=([A-Za-z0-9\-%]+)/);
-    if (m) return { pro: decodeURIComponent(m[1]) };
-    m = s.match(/^(ZGPRO|ZGFRND)-[A-Z0-9]{4}-[A-Z0-9]{4}$/i);
-    if (m) return { pro: s.toUpperCase() };
     const c = (s.match(/[?&]c=([A-Za-z0-9+\-$_]+)/) || [])[1];
-    m = s.match(/[?&#]g=([A-Za-z0-9+\-$_]+)/);
+    let m = s.match(/[?&#]g=([A-Za-z0-9+\-$_]+)/);
     if (m) return { g: m[1], c };
     m = s.match(/[?&]card=([A-Za-z0-9+\-$_]+)/);
     if (m) return { card: m[1] };
@@ -441,7 +437,7 @@
     const pr = ZG.profile.get(), m = [];
     if (!(pr.cc && ZG.COUNTRIES[pr.cc])) m.push(["cc", ZG.t("Країна навчання")]);
     if (!ZG.AGES[pr.age]) m.push(["age", ZG.t("Вік")]);
-    if (ROLE_KEYS.indexOf(pr.role === "teacher" ? "tutor" : pr.role) < 0) m.push(["role", ZG.t("Я")]);
+    if (ROLE_KEYS.indexOf(pr.role === "teacher" ? "tutor" : pr.role) < 0) m.push(["role", ZG.t("хто користуватиметься телефоном")]);
     return m;
   }
 
@@ -483,7 +479,7 @@
         <select id="pf-cc">${ccSet ? "" : `<option value="" selected disabled>${E(ZG.t("— обери країну —"))}</option>`}${Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}"${k === ccCur ? " selected" : ""}>${E(ZG.t(k === "XX" ? "Інша країна" : ZG.COUNTRIES[k].name))}</option>`).join("")}</select></div>
       <label class="ck pf-ua"${!ccSet || ccCur === "UA" ? ' style="display:none"' : ""}><input type="checkbox" id="pf-ua"${pr.ua ? " checked" : ""}> <span>${E(ZG.t("Також навчаюсь в українській школі"))}</span></label>
       <div class="pf-row${M("age")}"><span class="pf-l">${E(ZG.t("Вік"))}</span>${seg("age", ages, pr.age)}</div>
-      <div class="pf-row${M("role")}"><span class="pf-l">${E(ZG.t("Я"))}</span>${seg("role", roles, role)}</div>
+      <div class="pf-blk${M("role")}"><span class="pf-l">${E(ZG.t("Хто користуватиметься телефоном?"))}</span>${seg("role", roles, role)}</div>
       <div class="pf-blk"><div class="pf-lh"><span class="pf-l">${E(ZG.t("Звертання"))}</span><button type="button" class="pf-link pf-gnone" id="pf-gnone" aria-pressed="${!g0}">${E(ZG.t("Не вказувати"))}</button></div>${seg("gender", genders, g0)}</div>
       <div class="pf-names">
         <div><label class="f" for="pf-name">${E(ZG.t("Ім'я (можна не писати)"))}</label>
@@ -500,6 +496,21 @@
       <button type="button" class="btn wide pf-done" id="pf-done">${E(ZG.t("Готово"))}</button></section>`;
   }
 
+  /** Роль і вік без анкети: кнопка «Грає дитина» на екрані входу (28.12). Вік гравців нової гри змінюється так само, як в анкеті. */
+  function setWho(role, age) {
+    const was = validRole(ZG.profile.get().role);
+    ZG.profile.set({ role, age });
+    const s = Object.assign(ZG.store.get("zg2:creator", {}), { role }); syncAg(s, role, age, was); ZG.store.set("zg2:creator", s);
+  }
+  /** Pro-стиль: на «Тарифи», а звідти кнопкою «Залишитися на безкоштовній» — назад туди ж (рішення 27.12). where: "prof" — анкета, "tune" — вікно «Стиль і складність». */
+  const toPlans = (where) => { ui.backTo = { w: where, edit: !!ui.profEdit, more: !!ui.more }; nav("pro"); };
+  /* «Назад» дає і popstate, і hashchange — головна малюється двічі поспіль, тож пам'ятаємо повернення ще пів секунди */
+  const cameBack = (where) => {
+    const b = ui.backTo; if (!b) return null;
+    if (ZG.lastRoute === "pro") b.at = b.at || Date.now();
+    if (!b.at || Date.now() - b.at > 600) { ui.backTo = null; return null; }
+    return b.w === where ? b : null;
+  };
   function bindProfile() {
     if ($("#pf-edit")) { $("#pf-edit").onclick = () => { ui.profEdit = true; renderProfile(); window.scrollTo(0, 0); const f = $("#h-prof button[aria-pressed=true]"); if (f) f.focus({ preventScroll: true }); }; return; }
     $("#pf-done").onclick = () => {
@@ -569,7 +580,7 @@
     if ($("#pf-more")) $("#pf-more").onclick = () => { ui.more = true; renderProfile(); const f = $("#pf-nick"); if (f) f.focus(); };
     $("#pf-rnd").onclick = () => { const n = ZG.randomNick(); nk.value = n; ZG.profile.set({ nick: n }); };
     $("#pf-style").onclick = () => { ui.themeOpen = !ui.themeOpen; renderProfile(); };
-    if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; renderProfile(); }, myTheme());
+    if (ui.themeOpen) ZG.themePicker($("#pf-themes"), () => { ui.themeOpen = false; renderProfile(); }, myTheme(), () => toPlans("prof"));
     if ($("#pf-sound")) { try { ZG.sound.settingsUI($("#pf-sound"), { noCustom: true }); } catch (e) { const r = $(".pf-sound"); if (r) r.remove(); } }
   }
   function renderProfile() {
@@ -589,10 +600,16 @@
   /** Налаштування «За Зграєю» (рішення власника 06.12): середня складність, стандартна кількість, картинки для малечі за змістом, звук увімкнено на максимум. */
   function applyAutoSettings() {
     const st = ZG.store.get("zg2:creator", {});
-    st.pc = "std"; st.pd = "norm"; st.pt = "short"; delete st.pi;
+    st.pc = "std"; st.pd = "norm"; st.pt = "short"; delete st.pi; st.fun = 0; /* «Стандартні» вимикають і веселу гру (28.12) */
     ZG.store.set("zg2:creator", st);
     if (ZG.sound) { try { ZG.sound.setEnabled(true); ZG.sound.setVolume(1); } catch (e) {} }
   }
+  /** «Весела гра: Ні / Так» — головна й вікно «Стиль і складність»; той самий st.fun, що й прапорець у «Розширених налаштуваннях» конструктора. */
+  const funRow = (on) => `<div class="sw-row"><span class="sw-l">😄 ${E(ZG.t("Весела гра"))}</span><div class="seg cr-sw" role="group" aria-label="${E(ZG.t("Весела гра"))}" data-fun="1"><button type="button" data-v="" aria-pressed="${!on}">${E(ZG.t("Ні"))}</button><button type="button" data-v="1" aria-pressed="${!!on}">${E(ZG.t("Так"))}</button></div>
+    <small class="mute sw-note">${E(ZG.t("У кожній картці буде один дотепний варіант відповіді."))}</small></div>`;
+  const bindFun = (root, set) => ZG.$$("[data-fun] button", root).forEach((b) => (b.onclick = () => { set(b.dataset.v ? 1 : 0); ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  /** Зміна з вікна «Стиль і складність» на головній: зі «Стандартних» переходимо на «Розширені». */
+  const tuneSave = (k, v) => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.mset !== "adv") { s0.pc = "std"; s0.pd = "norm"; s0.pt = "short"; delete s0.pi; s0.fun = 0; } s0[k] = v; s0.mset = "adv"; ZG.store.set("zg2:creator", s0); };
   function makeHTML() {
     const st = ZG.store.get("zg2:creator", {}), msb = st.msb === "own" ? "own" : "auto", mset = st.mset === "adv" ? "adv" : "auto", mt = st.mt === "own" ? "own" : "auto";
     const two = (k, cur, a, b) => `<div class="seg mk-seg" role="group" data-mk="${k}"><button type="button" data-v="${a[0]}" aria-pressed="${cur === a[0]}">${E(a[1])}</button><button type="button" data-v="${b[0]}" aria-pressed="${cur === b[0]}">${E(b[1])}</button></div>`;
@@ -613,7 +630,7 @@
         ${mset === "adv" && !ui.advOpen ? (() => {
           /* згорнуто, як «Про себе»: короткий підсумок, дотик відкриває (12.12.2026, без «Змінити» з 26.12) */
           const cur = (key, vals) => { const v = key === "pi" ? piOf(Object.assign({ ag }, st)) : st[key] || { pc: "std", pd: "norm", pt: "short" }[key]; const i = Math.max(0, vals.indexOf(v)); return L[key][i][0]; };
-          const sum = [cur("pc", PC), cur("pd", PD), cur("pt", PT), cur("pi", PI)].join(" · ");
+          const sum = [cur("pc", PC), cur("pd", PD), cur("pt", PT), cur("pi", PI)].concat(st.fun ? [ZG.t("Весела гра")] : []).join(" · ");
           return `<button type="button" class="mk-advsum" id="mk-advedit" aria-expanded="false" aria-label="${E(ZG.t("Розширені") + ": " + sum)}"><small class="mute">${E(sum)}</small><span class="pf-chev" aria-hidden="true">›</span></button>`;
         })() : ""}
         <div class="mk-more mk-adv" id="mk-adv"${mset === "adv" && ui.advOpen ? "" : " hidden"}>
@@ -621,6 +638,7 @@
           ${sw("pd", PD, ZG.t("Складність"))}
           ${sw("pt", PT, ZG.t("Скорочення тексту"))}
           ${sw("pi", PI, ZG.t("Картинки"))}
+          ${funRow(st.fun)}
           ${ZG.sound && ZG.sound.settingsUI ? `<div id="mk-voice"></div>` : ""}
           <button type="button" class="btn wide mk-advok" id="mk-advok">${E(ZG.t("Готово"))}</button>
         </div></div>
@@ -633,7 +651,8 @@
   /* ---------- стиль і складність на будь-якому етапі створення (рішення власника 26.12) ---------- */
   const tuneBtn = (id) => `<button type="button" class="btn ghost sm cr-tune" id="${id}" aria-haspopup="dialog">🎨 ${E(ZG.t("Стиль і складність"))}</button>`;
   let tuneClose = null;
-  /** o: get() — складність карток, set(v), done() — після закриття. Стиль — той самий, що в «Про себе». */
+  /** o: get()/set(v) — складність карток, fun()/setFun(v) — «Весела гра», adv() — відкрити «Розширені налаштування» (лише кроки створення),
+      done() — після закриття. Стиль — той самий, що в «Про себе». */
   function tuneSheet(o) {
     if (tuneClose) return;
     const L = swLabels().pd, cur = o.get(), prev = document.activeElement;
@@ -642,7 +661,9 @@
     d.innerHTML = `<div class="s-blvp-bg"></div><div class="s-blvp-box">
       <div class="s-gs-top"><h3 id="cr-ts-h">${E(ZG.t("Стиль і складність"))}</h3><button type="button" class="btn ghost sm" id="cr-ts-x" aria-label="${E(ZG.t("Закрити"))}">✕</button></div>
       <section><h4>${E(ZG.t("Складність"))}</h4><div class="seg s-gs-dif" role="group" aria-label="${E(ZG.t("Складність"))}">${PD.map((v, i) => `<button type="button" data-tpd="${v}" aria-pressed="${v === cur}">${E(L[i][0])}</button>`).join("")}</div>
-        <p class="mute small">${E(ZG.t("Діє на картки, які AI ще зробить. Під час гри складність теж можна змінити — кнопка ⚙️."))}</p></section>
+        <p class="mute small">${E(ZG.t("Діє на картки, які AI ще зробить. Під час гри складність теж можна змінити — кнопка ⚙️."))}</p>
+        ${o.setFun ? funRow(o.fun()) : ""}
+        ${o.adv ? `<button type="button" class="btn ghost wide sm" id="cr-ts-adv">⚙️ ${E(ZG.t("Розширені налаштування"))}</button>` : ""}</section>
       <section><h4>${E(ZG.t("Стиль"))}</h4><div id="cr-ts-th"></div></section>
       <div class="s-gs-ok"><button type="button" class="btn wide" id="cr-ts-ok">${E(ZG.t("Готово"))}</button></div></div>`;
     document.body.appendChild(d);
@@ -658,15 +679,17 @@
     tuneClose = close;
     d.querySelector(".s-blvp-bg").onclick = d.querySelector("#cr-ts-x").onclick = d.querySelector("#cr-ts-ok").onclick = close;
     d.querySelectorAll("[data-tpd]").forEach((b) => (b.onclick = () => { o.set(b.dataset.tpd); d.querySelectorAll("[data-tpd]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
-    const th = d.querySelector("#cr-ts-th"); ZG.themePicker(th, null, myTheme());
-    th.addEventListener("click", () => setTimeout(() => { const p = th.querySelector(".theme-pay"); if (p && p.firstChild) p.scrollIntoView({ block: "nearest" }); }, 60)); /* стиль із Pro: пояснення з'являється внизу — показуємо його */
+    if (o.setFun) bindFun(d, o.setFun);
+    { const a = d.querySelector("#cr-ts-adv"); if (a) a.onclick = () => { close(); o.adv(); }; }
+    const th = d.querySelector("#cr-ts-th"); ZG.themePicker(th, null, myTheme(), () => { o.done = null; close(); toPlans("tune"); });
     d.querySelector("#cr-ts-x").focus({ preventScroll: true });
   }
   function renderMake() { const box = $("#h-make"); if (!box) return; box.outerHTML = makeHTML(); bindMake(); }
   function bindMake() {
     $("#mk-tune").onclick = () => tuneSheet({
       get: () => { const s0 = ZG.store.get("zg2:creator", {}); return s0.mset === "adv" && s0.pd || "norm"; },
-      set: (v) => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.mset !== "adv") { s0.pc = "std"; s0.pt = "short"; delete s0.pi; } s0.pd = v; s0.mset = "adv"; ZG.store.set("zg2:creator", s0); },
+      set: (v) => tuneSave("pd", v),
+      fun: () => { const s0 = ZG.store.get("zg2:creator", {}); return s0.mset === "adv" && !!s0.fun; }, setFun: (v) => tuneSave("fun", v),
       done: () => { renderMake(); const b = $("#mk-tune"); if (b) b.focus({ preventScroll: true }); } });
     ZG.$$("[data-mk] button").forEach((b) => (b.onclick = () => {
       const k = b.parentNode.dataset.mk, v = b.dataset.v, st = ZG.store.get("zg2:creator", {});
@@ -689,6 +712,7 @@
       const st = ZG.store.get("zg2:creator", {}); st[b.parentNode.dataset.msw] = b.dataset.v; ZG.store.set("zg2:creator", st);
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     }));
+    bindFun($("#h-make"), (v) => { const st = ZG.store.get("zg2:creator", {}); st.fun = v; ZG.store.set("zg2:creator", st); });
     if ($("#mk-advedit")) $("#mk-advedit").onclick = () => { ui.advOpen = true; renderMake(); const a = $("#mk-adv"); if (a) { const f = a.querySelector("button"); if (f) f.focus(); } };
     if ($("#mk-advok")) $("#mk-advok").onclick = () => { ui.advOpen = false; renderMake(); ZG.haptic("success"); const m = $("#h-make"); if (m) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
     if ($("#mk-voice")) { try { ZG.sound.settingsUI($("#mk-voice"), { customOnly: true }); } catch (e) { $("#mk-voice").remove(); } }
@@ -919,7 +943,13 @@
     $("#app").innerHTML = `<div class="zg-home${profOpen() ? " pf-open" : ""}" data-route="home">${nyHTML()}${ZG.brand ? `<p class="zg-slogan">${E(ZG.brand().line)}</p>` : ""}${profileHTML()}${parentTasksHTML()}${todayHTML()}${makeHTML()}${subjHTML()}${libHTML()}${videoHTML()}${extraHTML()}</div>`;
     bindNy(); bindProfile(); bindMake(); bindVideo(); bindLib(); bindSubj(); bindExtra();
   }
-  ZG.route("home", () => { ui.linkOpen = false; ui.themeOpen = false; ui.profEdit = false; renderHome(); });
+  ZG.route("home", () => {
+    const b = cameBack("prof"), t = !b && cameBack("tune");
+    ui.linkOpen = false; ui.themeOpen = !!b; ui.profEdit = !!(b && b.edit); if (b) ui.more = b.more;
+    renderHome();
+    if (b) { const s = $("#pf-style"); if (s) { s.scrollIntoView({ block: "start" }); s.focus({ preventScroll: true }); } }
+    if (t && !tuneClose && $("#mk-tune")) $("#mk-tune").click();
+  });
 
   /* «За посиланням»: свій блок для відкриття гри за посиланням або кодом */
   ZG.route("openlink", () => {
@@ -934,14 +964,14 @@
     const open = () => {
       const r = parseLinkInput($("#h-link").value);
       if (!r) { ZG.toast(ZG.t("Не бачу посилання на гру. Скопіюй його повністю."), true); ZG.haptic("error"); return; }
-      location.href = r.pro ? ZG.base + "?pro=" + encodeURIComponent(r.pro) : ZG.link(r);
+      location.href = ZG.link(r);
     };
     $("#h-open").onclick = open;
     $("#h-link").onkeydown = (e) => { if (e.key === "Enter") open(); };
     if (ZG.touched) $("#h-link").focus();
   });
   window.addEventListener("hashchange", () => { if (location.hash === "#openlink" && (!ZG.consent || ZG.consent.ok())) ZG.go("openlink"); });
-  Object.assign(ZG.creator, { parseLinkInput, readMaterialFile, buildMaterialPrompt: (o) => buildMaterialPrompt(o) });
+  Object.assign(ZG.creator, { parseLinkInput, readMaterialFile, setWho, buildMaterialPrompt: (o) => buildMaterialPrompt(o) });
 
   /* ================= КОНСТРУКТОР ================= */
   /** Вік гравців нової гри після зміни анкети. Учень грає сам — його вік; дорослий робить гру дітям, тож «Дорослі» не підставляємо.
@@ -972,7 +1002,7 @@
     pi: [[ZG.t("Лише текст"), ""], [ZG.t("Емодзі-картинки"), ZG.t("для малечі")]],
   });
   /** Мова завдань за замовчуванням — мова школи. */
-  const defTaskLang = (cc) => ({ NL: ZG.t("нідерландська"), DE: ZG.t("німецька"), PL: ZG.t("польська"), CZ: ZG.t("чеська"), UA: ZG.t("українська") }[cc] || ZG.t("та сама, що в матеріалі"));
+  const defTaskLang = (cc) => ({ NL: ZG.t("нідерландська"), DE: ZG.t("німецька"), PL: ZG.t("польська"), CZ: ZG.t("чеська"), UA: ZG.t("українська"), CA: ZG.t("англійська або французька, як у матеріалі") }[cc] || ZG.t("та сама, що в матеріалі"));
   /* ---------- запит v3 для малечі 4–6 (ще не читає): гра читає все вголос, дитина торкається картинки ---------- */
   /* Власні картинки Зграї для запиту малечі: «Житла: {будка} {курник} …» — AI пише назву у фігурних дужках. */
   const picList = (l) => (ZG.PICS ? ZG.PICS.cats.map(([c, uk, en, ru]) => "- " + ({ uk, en, ru }[l] || uk) + ": " + ZG.PICS.names(c, "uk").map((n) => "{" + n + "}").join(" ")) : []);
@@ -1149,6 +1179,7 @@
     const diff = { easy: ZG.t("легше — прості формулювання і базові поняття"), norm: ZG.t("як у темі — ключові поняття, зв'язки і приклади, як на контрольній"), hard: ZG.t("складніше — каверзні питання, типові помилки учнів і пастки на уважність") }[o.pd];
     const trim = { full: ZG.t("без скорочень — збережи всі важливі деталі й терміни"), short: ZG.t("коротко й по суті — прибери воду, залиш головне"), min: ZG.t("мінімум тексту — дуже короткі питання й відповіді для швидкої гри") }[o.pt];
     const emo = o.pi === "emo";
+    const bil = o.bil || "lesson"; /* двомовна гра (рішення власника 28.12): "on" — так; "off" — ні; "lesson" — лише якщо матеріал виявиться уроком іноземної мови */
     return [
       ZG.t("Ти — помічник, який робить навчальні картки для гри-тренажера «Зграя»."),
       ZG.t("Перетвори матеріал нижче (фото аркуша, текст, таблицю або файл) на картки для тренування."),
@@ -1180,13 +1211,17 @@
       o.fun ? "- " + ZG.t("ВЕСЕЛА ГРА: у кожній картці щонайменше один із трьох хибних варіантів зроби дотепним — таким, щоб гравець усміхнувся. Це виняток із правила «не абсурдні»: дотепний варіант очевидно неправильний для того, хто знає тему, але стосується саме теми й питання картки, а не випадкового жарту. Без образ, грубощів, страшного й дорослих жартів. Решта хибних — правдоподібні, як зазвичай.") : "",
       o.fun ? "- " + ZG.t("Приклад дотепного варіанта: «Що буде з вороною, коли їй мине сім років? ; піде восьмий ; … ; помре | стане сорокою | піде шостий» — тут «стане сорокою» викликає посмішку і водночас перевіряє уважність.") : "",
       "",
-      ZG.t("ІНОЗЕМНА МОВА. Якщо матеріал написано іншою мовою, ніж {0} (наприклад, англійською), роби двомовну гру:", (o.explLang || "").toLowerCase()),
+      ...(bil === "on" ? [] : [ZG.t("МОВА ГРИ. Питання, відповіді, хибні варіанти й пояснення пиши мовою: {0}, навіть якщо матеріал (ноти, схема, стаття, підписи) іншою мовою. Перекладай зміст, а не роби двомовних карток.", (o.taskLang || "").toLowerCase()),
+        "- " + ZG.t("Власні назви й терміни, які в предметі вживають мовою оригіналу (наприклад, Allegro non molto), лишай як є, а що вони означають — поясни в поясненні."),
+        bil === "off" ? "- " + ZG.t("Не пиши рядка «Мова:» і не став « // » у картках.") : "- " + ZG.t("Виняток лише один: матеріал — це урок іноземної мови (слова, граматика, читання чи вправи іноземною). Тоді роби двомовну гру, як описано нижче. В усіх інших предметах не пиши рядка «Мова:» і не став « // »."), ""]),
+      ...(bil === "off" ? [] : [
+      bil === "on" ? ZG.t("ІНОЗЕМНА МОВА. Якщо матеріал написано іншою мовою, ніж {0} (наприклад, англійською), роби двомовну гру:", (o.explLang || "").toLowerCase()) : ZG.t("ДВОМОВНА ГРА (лише для уроку іноземної мови):"),
       "- " + ZG.t("Після рядка «Предмет:» додай рядок «Мова: код» — код мови матеріалу (en, de, nl, pl, fr…)."),
       "- " + ZG.t("Кожне поле картки (питання, відповідь, пояснення, кожну хибну) пиши як «оригінал // переклад»: оригінал — мовою матеріалу, переклад — {0}. Роздільник — « // » з пробілами з обох боків. У перекладі не став крапку з комою.", (o.explLang || "").toLowerCase()),
       "- " + ZG.t("Хибні варіанти: «A // переклад A | B // переклад B | C // переклад C». Заголовки тем: «## Original // Переклад»."),
       "- " + ZG.t("У двомовній грі «Мова питань і відповідей» з параметрів — це мова оригіналу."),
       "- " + ZG.t("Терміни перекладай послідовно. Якщо матеріал вже мовою {0} — нічого цього не роби, пиши як зазвичай.", (o.explLang || "").toLowerCase()),
-      "",
+      ""]),
       ZG.t("ПАРАМЕТРИ:"),
       "- " + ZG.t("Вік гравця: {0}", o.age),
       o.country ? "- " + ZG.t("Школа й програма: {0}. Добирай терміни, позначення і приклади за програмою цієї країни.", o.country) : "",
@@ -1249,9 +1284,9 @@
       ZG.t("Найдовша річка України ; Дніпро ; Тече через усю країну з півночі на південь. ; Дністер | Десна | Південний Буг"),
       ZG.t("Площа квадрата зі стороною 5 см ; 25 см² ; Формула: S = a · a. Розв'язання: 5 · 5 = 25 см². Пояснення: площа квадрата — це сторона, помножена сама на себе. ; 20 см² | 10 см² | 30 см²"),
       "",
-      ZG.t("ПРИКЛАД ДЛЯ МАТЕРІАЛУ АНГЛІЙСЬКОЮ (двомовна гра):"),
+      ...(bil === "off" ? [] : [bil === "on" ? ZG.t("ПРИКЛАД ДЛЯ МАТЕРІАЛУ АНГЛІЙСЬКОЮ (двомовна гра):") : ZG.t("ПРИКЛАД ДЛЯ УРОКУ АНГЛІЙСЬКОЇ МОВИ (двомовна гра):"),
       "Мова: en",
-      "What is the main idea of the passage? // Яка головна ідея уривка? ; Memory shapes identity // Пам'ять формує ідентичність ; The author links remembered events to a sense of self. // Автор пов'язує пережиті події з відчуттям себе. ; A new law // Новий закон | A weather report // Прогноз погоди | A travel guide // Путівник",
+      "What is the main idea of the passage? // Яка головна ідея уривка? ; Memory shapes identity // Пам'ять формує ідентичність ; The author links remembered events to a sense of self. // Автор пов'язує пережиті події з відчуттям себе. ; A new law // Новий закон | A weather report // Прогноз погоди | A travel guide // Путівник"]),
       "- " + ZG.t("Без нумерації, пояснень від себе і будь-якого іншого тексту — тільки рядок «Назва:», заголовки тем і рядки карток."),
       "",
       ZG.t("Матеріал:"),
@@ -1287,12 +1322,12 @@
     if (PD.indexOf(st.pd) < 0) st.pd = DEF.pd;
     if (PT.indexOf(st.pt) < 0) st.pt = DEF.pt;
     /* «Налаштування: За Зграєю» на головній (06.12) — стандартні значення запиту */
-    if (st.mset !== "adv") { st.pc = "std"; st.pd = "norm"; st.pt = "short"; delete st.pi; }
+    if (st.mset !== "adv") { st.pc = "std"; st.pd = "norm"; st.pt = "short"; delete st.pi; st.fun = 0; }
     /* після створення гри поле «Матеріал» і назва наступного разу порожні — не треба виділяти й стирати старе */
     /* після створення гри (і один раз після оновлення) поле «Матеріал», назва, підписи колонок і тип роботи
        знову порожні — щоб у нову гру не потрапили тексти з попередньої чи з прикладу */
     /* F5 на готовій грі: матеріал лишається, щоб гру можна було виправити (26.12) */
-    if ((st.made && !(hs.crs === 4 && !ui.crStep && st.last)) || !ZG.store.get("zg2:creator:v3", 0)) { st.text = ""; if (!st.tFresh) st.t = ""; st.q = ""; st.a = ""; st.ex = ""; delete st.made; ZG.store.set("zg2:creator:v3", 1); }
+    if ((st.made && !(hs.crs === 4 && !ui.crStep && st.last)) || !ZG.store.get("zg2:creator:v3", 0)) { st.text = ""; if (!st.tFresh) st.t = ""; st.q = ""; st.a = ""; st.ex = ""; delete st.bi; delete st.made; ZG.store.set("zg2:creator:v3", 1); }
     delete st.tFresh; /* назву щойно вписали на головній — її не стираємо (20.12) */
     if (["uk", "en"].indexOf(st.ul) < 0) st.ul = ["uk", "en"].indexOf(ZG.lang) >= 0 ? ZG.lang : "uk";
     const save = () => ZG.store.set("zg2:creator", st);
@@ -1361,6 +1396,7 @@
           ${sw("pi", PI, ZG.t("Картинки"))}
           <div class="sw-row"><label class="sw-l" for="cr-tlang">${E(ZG.t("Мова завдань"))}</label>
             <input id="cr-tlang" maxlength="30" autocomplete="off"></div>
+          <label class="cr-check"><input type="checkbox" id="cr-bi"><span><b>${E(ZG.t("Двомовна гра"))}</b><small class="mute">${E(ZG.t("Кожна картка мовою матеріалу з перекладом. Для уроку іноземної мови вмикається сама."))}</small></span></label>
           <details class="cr-ptxt"><summary>${E(ZG.t("Показати текст запиту"))}</summary>
             <textarea id="cr-prompt" readonly rows="8" aria-label="${E(ZG.t("Промпт для AI"))}"></textarea></details>
         </details>
@@ -1414,15 +1450,17 @@
       const el = $(`.cr-step[data-step="${n}"]`); if (el) el.focus({ preventScroll: true });
     };
     ui.crGo = go;
-    ui.crPop = (n) => { if (n === 4 && !$("#cr-result").innerHTML) n = 3; show(n || 1); };
+    let advFrom = 0; /* крок, з якого відкрили «Розширені налаштування»: «Готово» повертає туди (28.12) */
+    ui.crPop = (n) => { if (advFrom) { advFrom = 0; advShow(false); } if (n === 4 && !$("#cr-result").innerHTML) n = 3; show(n || 1); };
     const advShow = (open) => { $("#cr-adv").open = open; $(".cr-title").hidden = open; };
-    ui.crAdv = () => { go(1); advShow(true); };
+    ui.crAdv = () => { const from = step; go(1); advShow(true); advFrom = from > 1 ? from : 0; window.scrollTo(0, 0); { const x = $("#cr-adv summary"); if (x) x.focus({ preventScroll: true }); } };
     $("#cr-adv").addEventListener("toggle", () => { $(".cr-title").hidden = $("#cr-adv").open; });
-    $("#cr-advok").onclick = () => { advShow(false); window.scrollTo(0, 0); ZG.haptic("success"); };
+    $("#cr-advok").onclick = () => { const back = advFrom; advFrom = 0; advShow(false); window.scrollTo(0, 0); ZG.haptic("success"); if (back) go(back); };
     $("#cr-ok1").onclick = () => { $("#cr-set").open = false; ZG.haptic("success"); go(2); };
     ZG.$$(".cr-nav button").forEach((b) => (b.onclick = () => go(+b.dataset.go)));
 
     const ta = $("#cr-text");
+    let biUndo = "", tmr = 0;
     const fireInput = () => ta.dispatchEvent(new Event("input", { bubbles: true }));
     const tidy = () => { const n = ZG.normalizeMaterial(ta.value); if (n !== ta.value) { ta.value = n; fireInput(); } };
     $("#cr-clear").onclick = () => { ta.value = ""; fireInput(); ta.focus(); };
@@ -1506,6 +1544,16 @@
         : nTr && nTr < n ? ZG.t("Двомовна гра: {0} із {1} карток мають переклад.", nTr, n) : "";
       if (bilMsg) $("#cr-stats").insertAdjacentHTML("beforeend", `<span class="st warn">${E(bilMsg)}</span>`);
       else if (nTr) $("#cr-stats").insertAdjacentHTML("beforeend", `<span class="st ok">${E(ZG.t("Двомовна гра: усі картки з перекладом"))}</span>`);
+      if (nTr) {
+        $("#cr-stats").insertAdjacentHTML("beforeend", `<button type="button" class="btn ghost sm cr-onebtn" id="cr-one">${E(ZG.lang === "custom" ? ZG.t("Лишити тільки переклад") : ZG.t("Лишити тільки українською"))}</button>`);
+        $("#cr-one").onclick = () => {
+          const old = ta.value; ta.value = ZG.dropOriginal(old); biUndo = old; fireInput(); clearTimeout(tmr); save(); renderParse(); $("#cr-text").focus({ preventScroll: true });
+          ZG.toast(ZG.t("Готово: картки без оригіналу"));
+        };
+      } else if (biUndo) {
+        $("#cr-stats").insertAdjacentHTML("beforeend", `<button type="button" class="linkbtn cr-onebtn" id="cr-two">${E(ZG.t("Повернути двомовну"))}</button>`);
+        $("#cr-two").onclick = () => { ta.value = biUndo; biUndo = ""; fireInput(); clearTimeout(tmr); save(); renderParse(); };
+      }
       $("#cr-preview").innerHTML = (nDoubt ? `<p class="st warn cr-doubt">⚠ ${E(ZG.t("AI не впевнений у картках: {0}. Перевір їх перед грою.", nDoubt))}</p>` : "") +
         (n && ZG.review ? `<p><button type="button" class="btn ghost sm" id="cr-review">🔍 ${E(ZG.t("Перевірити всі картки ({0})", n))}${st.vf && st.vf === ZG.hash(st.text || "") ? " ✔" : ""}</button></p>` : "") +
         (cards ? `<p class="mute small">${E(n > 5 ? ZG.t("Перші 5 з {0}:", n) : ZG.t("Так це виглядатиме:"))}</p>${cards}` : "") +
@@ -1517,7 +1565,16 @@
       });
     };
 
-    const makePrompt = () => buildMaterialPrompt({
+    /* Двомовна гра (рішення власника 28.12): предмет — іноземна мова, ввімкнено вручну або дитина вчиться за кордоном і гра — мовою школи.
+       Інакше гра мовою з налаштувань, навіть якщо на аркуші англійські чи італійські підписи. */
+    const bilMode = () => {
+      if (st.bi) return "on";
+      const sb = st.sb && !st.sbAuto ? st.sb : "";
+      if (["english", "foreign", "dutch", "french", "german"].indexOf(sb) >= 0) return "on";
+      if (st.cc !== "UA" && !(st.tl || "").trim()) return "on";
+      return sb ? "off" : "lesson";
+    };
+    const makePrompt = () => buildMaterialPrompt({ bil: bilMode(),
       age: ZG.t(ZG.AGES[st.ag] || ZG.AGES.m), taskLang: (st.tl || "").trim() || defTaskLang(st.cc),
       explLang: ZG.lang === "custom" ? ZG.customPack().name || ZG.LANGS.uk : ZG.LANGS[ZG.lang] || ZG.LANGS.uk,
       pc: st.pc, pd: st.pd, pt: st.pt, pi: piOf(st), material: st.src || "", kid: st.ag === "k",
@@ -1571,7 +1628,6 @@
     };
     if (st.src) setTimeout(() => { srcNote(); const b = $("#cr-ai"); if (b) b.scrollIntoView({ block: "center" }); }, 120);
 
-    let tmr = 0;
     ta.oninput = () => { st.text = ta.value; clearTimeout(tmr); tmr = setTimeout(() => { save(); if (ta.isConnected) renderParse(); }, 150); };
     const bindField = (id, key, after) => { const el = $(id); el.oninput = el.onchange = () => { st[key] = el.value; save(); if (after) after(); }; };
     bindField("#cr-t", "t", () => { st.tAuto = 0; refreshPrompt(); });
@@ -1600,8 +1656,10 @@
     bindField("#cr-cc", "cc", () => { fillEx(); fillTL(); refreshPrompt(); });
     bindField("#cr-tlang", "tl", refreshPrompt);
     $("#cr-cs").onchange = () => { st.cs = $("#cr-cs").checked ? 1 : 0; save(); };
+    $("#cr-bi").checked = !!st.bi;
+    $("#cr-bi").onchange = () => { st.bi = $("#cr-bi").checked ? 1 : 0; save(); refreshPrompt(); };
     $("#cr-fun").checked = !!st.fun;
-    $("#cr-fun").onchange = () => { st.fun = $("#cr-fun").checked ? 1 : 0; save(); refreshPrompt(); };
+    $("#cr-fun").onchange = () => { st.fun = $("#cr-fun").checked ? 1 : 0; st.mset = "adv"; save(); refreshPrompt(); };
     /* приватна колода репетитора (20.12.2026) */
     if (ZG.priv && ZG.priv.supported()) {
       const pv = $("#cr-pv"), pk = $("#cr-pk"), pkrow = $("#cr-pkrow");
@@ -1624,7 +1682,8 @@
     $("#cr-tune").onclick = () => tuneSheet({ get: () => st.pd, set: (v) => {
       st.pd = v; st.mset = "adv"; save(); refreshPrompt();
       ZG.$$('[data-sw="pd"] button').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === v)));
-    } });
+    }, fun: () => !!st.fun, setFun: (v) => { st.fun = v; st.mset = "adv"; $("#cr-fun").checked = !!v; save(); refreshPrompt(); }, adv: () => ui.crAdv() });
+    if (cameBack("tune")) setTimeout(() => { const b = $("#cr-tune"); if (b) b.click(); }, 0);
     let copiedT = 0;
     $("#cr-ai").onclick = () => {
       refreshPrompt();
