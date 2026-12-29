@@ -340,8 +340,8 @@
     const x = String(expl || "").trim();
     if (!x) return "";
     const parts = ZG.explParts ? ZG.explParts(x) : null;
-    if (parts) return `<div class="s-expl s-expl-st"><b>${E(ZG.t("Чому так:"))}</b>${parts.map(([l, t]) => `<div class="s-exr${ZG.isFormulaLabel(l) ? " s-exf" : ""}">${l ? `<span class="s-exl">${E(l)}:</span> ` : ""}<span>${E(t)}</span></div>`).join("")}</div>`;
-    return `<div class="s-expl"><b>${E(ZG.t("Чому так:"))}</b> <span class="s-eh">${E(x)}</span></div>`;
+    if (parts) return `<div class="s-expl s-expl-st"><b>${E(ZG.t("Чому так:"))}</b>${parts.map(([l, t]) => `<div class="s-exr${ZG.isFormulaLabel(l) ? " s-exf" : ""}">${l ? `<span class="s-exl">${E(l)}:</span> ` : ""}<span>${ZG.chemHtml(t)}</span></div>`).join("")}</div>`;
+    return `<div class="s-expl"><b>${E(ZG.t("Чому так:"))}</b> <span class="s-eh">${ZG.chemHtml(x)}</span></div>`;
   }
   document.addEventListener("click", (e) => {
     const b = e.target && e.target.closest && e.target.closest(".s-more");
@@ -512,7 +512,7 @@
     if (lv !== "e") {
       const tv = trView(c.v), pr = card.querySelector(".s-prompt");
       if (pr && tv && tv.prompt) pr.insertAdjacentHTML("afterend", trLine(tv.prompt, "s-trq"));
-      card.querySelectorAll(".s-opt").forEach((b) => { const t = c.opts && trOf(c.opts[+b.dataset.i]); if (t) b.insertAdjacentHTML("beforeend", `<small class="s-otr">${E(t)}</small>`); });
+      card.querySelectorAll(".s-opt").forEach((b) => { const o = c.opts && c.opts[+b.dataset.i], t = o && trOf(o); if (t && ZG.norm(t) !== ZG.norm(o)) b.insertAdjacentHTML("beforeend", `<small class="s-otr">${ZG.chemHtml(t)}</small>`); });
     }
     const top = ZG.$(".s-topbar");
     if (top && !ZG.$("#s-blv")) {
@@ -688,6 +688,7 @@
       return;
     }
     G = game;
+    ZG.setChem(ZG.subjectOf(G.id, G), G.p);
     ZG.voiceAge = G.ag || ""; /* голос озвучки: малеча 4–6 — лише теплі голоси */
     gsbMemo = null;
     if (ZG.wiki && ZG.wiki.prefetchStress) setTimeout(() => ZG.wiki.prefetchStress(G), 400); /* наголоси з Вікіпедії для озвучки */
@@ -1222,6 +1223,9 @@
       } else if (ZG.norm(raw) === ZG.norm(a) || loose(raw) === loose(a) || (/[\d\/+*=×÷^()]/.test(a) && ZG.norm(raw).replace(/\s+/g, "") === ZG.norm(a).replace(/\s+/g, ""))) return "ok";
     }
     if (near) return "case";
+    /* 29.12: йон чи рівняння можна ввести як завгодно: SO₄²⁻, SO4^2-, SO4 2-, SO42- */
+    for (const a of alts) if (ZG.isIon(a) && ZG.chemKey(raw).toLowerCase() === ZG.chemKey(a).toLowerCase()) return "ok";
+    if (alts.length && alts.every(ZG.isIon)) return "no"; /* NH4- ≠ NH4+: за числом чи як описку йони не зараховуємо */
     /* 13.12: число збігається — зараховуємо («450» = «450 м», «1» = «на 1 мм рт. ст.») */
     for (const a of alts) if (!ZG.isChem(a) && ZG.numMatch && ZG.numMatch(raw, a)) return "ok";
     /* 27.12: «6» = «шість» = «шість ніг», якщо питання не про саме слово і не про мову */
@@ -1863,7 +1867,7 @@
     const wrongHtml = wrongList.length ? `<div class="panel s-review"><div class="s-kicker">${E(ZG.t("Розбір помилок"))}</div>
       ${wrongList.map((x) => {
         const p = BY[x.k];
-        return `<div class="s-rv"><div class="s-rvq">${ZG.fmt(p[0])}</div><div class="s-rva"><b>${fmtAlts(splitAlts(p[1]))}</b>${x.given ? ` <span class="mute">· ${E(ZG.t("твоя"))}: <s>${E(x.given)}</s></span>` : ""}</div>${explHtml(p[2])}</div>`;
+        return `<div class="s-rv"><div class="s-rvq">${ZG.fmt(p[0])}</div><div class="s-rva"><b>${fmtAlts(splitAlts(p[1]))}</b>${x.given ? ` <span class="mute">· ${E(ZG.t("твоя"))}: <s>${ZG.chemHtml(x.given)}</s></span>` : ""}</div>${explHtml(p[2])}</div>`;
       }).join("")}</div>` : "";
 
     renderEnd({ first: !!useFirst, fixedN, allFixed: fixedN > 0 && fixedN >= uniq(S.wrong).length, stageUp: !!S.stageUp, stage: S.stage,

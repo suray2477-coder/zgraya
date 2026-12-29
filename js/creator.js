@@ -1529,6 +1529,7 @@
         if (sb !== (st.sb || "")) { st.sb = sb; st.sbAuto = 1; save(); const se = $("#cr-sb"); if (se) se.value = sb; }
       }
       const n = parsed.pairs.length, m = parsed.eqs.length, b = parsed.bad.length;
+      ZG.setChem(st.sb, parsed.pairs);
       $("#cr-cs").checked = st.cs == null ? looksChem(parsed) : !!st.cs;
       if (!n && !m && !b) { $("#cr-stats").innerHTML = `<span class="mute small">${E(ZG.t("Встав сюди відповідь AI або свої рядки."))}</span>`; $("#cr-preview").innerHTML = ""; return; }
       const total = n + m;
@@ -1541,7 +1542,7 @@
         ${ZG.unknownPics && ZG.unknownPics(st.text).length ? `<span class="st warn">${E(ZG.t("Немає такої картинки: {0} — буде просто слово", ZG.unknownPics(st.text).slice(0, 6).map((x) => "{" + x + "}").join(" ")))}</span>` : ""}
         ${st.ag === "k" && ZG.newEmoji(st.text).length ? `<span class="st warn">${E(ZG.t("Ці емодзі можуть не показатися на старих телефонах: {0}", ZG.newEmoji(st.text).join(" ")))}</span>` : ""}
         ${n && noHint === n ? `<span class="st warn">${E(ZG.t("Додай пояснення після другої крапки з комою — це найкраще допомагає після помилки"))}</span>` : ""}`;
-      const cards = parsed.pairs.slice(0, 5).map((p) => `<div class="pv-card"><span class="pv-q">${ZG.fmt(p[0])}</span><span class="pv-a">${ZG.fmt(p[1])}</span>${p[2] ? `<span class="pv-h">${E(p[2])}</span>` : `<span class="pv-h none">${E(ZG.t("без пояснення"))}</span>`}${p[3] ? `<span class="pv-d">${E(ZG.t("Хибні варіанти: {0}", "\u0001")).replace("\u0001", ZG.fmt(p[3]))}</span>` : ""}</div>`).join("");
+      const cards = parsed.pairs.slice(0, 5).map((p) => `<div class="pv-card"><span class="pv-q">${ZG.fmt(p[0])}</span><span class="pv-a">${ZG.fmt(p[1])}</span>${p[2] ? `<span class="pv-h">${ZG.chemHtml(p[2])}</span>` : `<span class="pv-h none">${E(ZG.t("без пояснення"))}</span>`}${p[3] ? `<span class="pv-d">${E(ZG.t("Хибні варіанти: {0}", "\u0001")).replace("\u0001", ZG.fmt(p[3]))}</span>` : ""}</div>`).join("");
       const eqs = parsed.eqs.slice(0, 4).map(([Lf, R]) => {
         const c = ZG.solveEq(Lf, R) || [];
         const side = (arr, off) => arr.map((f, i) => (c[off + i] > 1 ? `<b>${c[off + i]}</b>` : "") + ZG.fmt(f)).join(" + ");

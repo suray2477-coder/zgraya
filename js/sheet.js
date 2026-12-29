@@ -62,13 +62,14 @@
   }
 
   function pageHtml(G, opt) {
+    ZG.setChem(ZG.subjectOf(G.id, G), G.p);
     const kid = G.ag === "k";
     const hl = opt.hl, hasHl = hl.size > 0;
     const hintHtml = (x) => {
       x = String(x || "").trim(); if (!x) return "";
       const parts = ZG.explParts ? ZG.explParts(x) : null;
-      if (!parts) return `<div class="h">${E(x)}</div>`;
-      return `<div class="h hst">${parts.map(([l, t]) => `<div class="${ZG.isFormulaLabel(l) ? "hf" : "hr"}">${l ? `<b>${E(l)}:</b> ` : ""}${E(t)}</div>`).join("")}</div>`;
+      if (!parts) return `<div class="h">${ZG.chemHtml(x)}</div>`;
+      return `<div class="h hst">${parts.map(([l, t]) => `<div class="${ZG.isFormulaLabel(l) ? "hf" : "hr"}">${l ? `<b>${E(l)}:</b> ` : ""}${ZG.chemHtml(t)}</div>`).join("")}</div>`;
     };
     const row = (i) => {
       const p = G.p[i], on = hl.has(i);
