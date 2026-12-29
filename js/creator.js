@@ -1303,7 +1303,9 @@
   const looksChem = (r) => {
     if (r.eqs.length) return true;
     if (!r.pairs.length) return false;
-    return r.pairs.filter((p) => ZG.isChem(p[1])).length / r.pairs.length >= 0.5;
+    const an = r.pairs.map((p) => String(p[1]).split(/\s+\/\/\s+/)[0].trim());
+    if (an.filter((x) => ZG.isIon(x)).length >= 2) return true; /* 29.12: йони й рівняння у відповідях — точно хімія */
+    return an.filter((x) => ZG.isChem(x)).length / an.length >= 0.5;
   };
   const MAXLEN = 3500;
 
