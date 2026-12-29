@@ -610,8 +610,11 @@
   const bindFun = (root, set) => ZG.$$("[data-fun] button", root).forEach((b) => (b.onclick = () => { set(b.dataset.v ? 1 : 0); ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   /** Зміна з вікна «Стиль і складність» на головній: зі «Стандартних» переходимо на «Розширені». */
   const tuneSave = (k, v) => { const s0 = ZG.store.get("zg2:creator", {}); if (s0.mset !== "adv") { s0.pc = "std"; s0.pd = "norm"; s0.pt = "short"; delete s0.pi; s0.fun = 0; } s0[k] = v; s0.mset = "adv"; ZG.store.set("zg2:creator", s0); };
+  /* предмет, обраний для попередньої гри, до нової не переходить: інакше AI пише «Мистецтво» і для хімії (29.12) */
+  const sbOld = (st) => !st.sbFresh && !!(st.made || !ZG.store.get("zg2:creator:v4", 0));
   function makeHTML() {
-    const st = ZG.store.get("zg2:creator", {}), msb = st.msb === "own" ? "own" : "auto", mset = st.mset === "adv" ? "adv" : "auto", mt = st.mt === "own" ? "own" : "auto";
+    const st = ZG.store.get("zg2:creator", {}); if (sbOld(st)) { st.sb = ""; st.msb = "auto"; }
+    const msb = st.msb === "own" ? "own" : "auto", mset = st.mset === "adv" ? "adv" : "auto", mt = st.mt === "own" ? "own" : "auto";
     const two = (k, cur, a, b) => `<div class="seg mk-seg" role="group" data-mk="${k}"><button type="button" data-v="${a[0]}" aria-pressed="${cur === a[0]}">${E(a[1])}</button><button type="button" data-v="${b[0]}" aria-pressed="${cur === b[0]}">${E(b[1])}</button></div>`;
     const L = swLabels(), ag = st.ag || (ZG.profile.get().age || "m");
     const sw = (key, vals, title) => `<div class="sw-row"><span class="sw-l">${E(title)}</span><div class="seg cr-sw" role="group" aria-label="${E(title)}" data-msw="${key}">${vals.map((v, i) =>
@@ -694,6 +697,7 @@
     ZG.$$("[data-mk] button").forEach((b) => (b.onclick = () => {
       const k = b.parentNode.dataset.mk, v = b.dataset.v, st = ZG.store.get("zg2:creator", {});
       st[k] = v;
+      if (k === "msb") st.sbFresh = 1;
       if (k === "msb" && v === "auto") { st.sb = ""; st.sbAuto = 1; }
       if (k === "msb" && v === "own" && $("#mk-sb")) { st.sb = $("#mk-sb").value; st.sbAuto = st.sb ? 0 : 1; }
       ZG.store.set("zg2:creator", st);
@@ -707,7 +711,7 @@
       if (k === "mset") { ui.advOpen = v === "adv"; renderMake(); }
     }));
     if ($("#mk-t")) $("#mk-t").oninput = () => { const s2 = ZG.store.get("zg2:creator", {}); s2.t = $("#mk-t").value.replace(/[<>]/g, "").slice(0, 60); s2.tAuto = 0; s2.mt = "own"; s2.tFresh = 1; ZG.store.set("zg2:creator", s2); };
-    if ($("#mk-sb")) $("#mk-sb").onchange = () => { const st = ZG.store.get("zg2:creator", {}); st.sb = $("#mk-sb").value; st.msb = "own"; st.sbAuto = st.sb ? 0 : 1; ZG.store.set("zg2:creator", st); };
+    if ($("#mk-sb")) $("#mk-sb").onchange = () => { const st = ZG.store.get("zg2:creator", {}); st.sb = $("#mk-sb").value; st.msb = "own"; st.sbFresh = 1; st.sbAuto = st.sb ? 0 : 1; ZG.store.set("zg2:creator", st); };
     ZG.$$("[data-msw] button").forEach((b) => (b.onclick = () => {
       const st = ZG.store.get("zg2:creator", {}); st[b.parentNode.dataset.msw] = b.dataset.v; ZG.store.set("zg2:creator", st);
       ZG.$$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -1327,6 +1331,8 @@
     /* після створення гри (і один раз після оновлення) поле «Матеріал», назва, підписи колонок і тип роботи
        знову порожні — щоб у нову гру не потрапили тексти з попередньої чи з прикладу */
     /* F5 на готовій грі: матеріал лишається, щоб гру можна було виправити (26.12) */
+    if (sbOld(st) && !(hs.crs === 4 && !ui.crStep && st.last)) { st.sb = ""; st.msb = "auto"; st.sbAuto = 1; }
+    delete st.sbFresh; ZG.store.set("zg2:creator:v4", 1);
     if ((st.made && !(hs.crs === 4 && !ui.crStep && st.last)) || !ZG.store.get("zg2:creator:v3", 0)) { st.text = ""; if (!st.tFresh) st.t = ""; st.q = ""; st.a = ""; st.ex = ""; delete st.bi; delete st.made; ZG.store.set("zg2:creator:v3", 1); }
     delete st.tFresh; /* назву щойно вписали на головній — її не стираємо (20.12) */
     if (["uk", "en"].indexOf(st.ul) < 0) st.ul = ["uk", "en"].indexOf(ZG.lang) >= 0 ? ZG.lang : "uk";
@@ -1339,6 +1345,7 @@
 
     const roleBtns = ROLE_KEYS.map((k) => `<button type="button" data-role="${k}" aria-pressed="${st.role === k}">${E(roleInfo(k).name)}</button>`).join("");
     const ageOpts = Object.keys(ZG.AGES).map((k) => `<option value="${k}">${E(ZG.t(ZG.AGES[k]))}</option>`).join("");
+    const ageSeg = `<div class="seg cr-agseg" role="group" aria-label="${E(ZG.t("Вік гравця"))}">${["k", "p", "m", "t", "a"].map((k) => `<button type="button" data-agv="${k}">${E(ZG.t(ZG.AGES[k]).replace(/ років| лет| years/, ""))}</button>`).join("")}</div>`;
     const ccOpts = Object.keys(ZG.COUNTRIES).map((k) => `<option value="${k}">${E(ZG.t(ZG.COUNTRIES[k].name))}</option>`).join("");
     const ulOpts = ["uk", "en"].map((l) => `<option value="${l}">${E(ZG.LANGS[l])}</option>`).join("");
     const L = swLabels();
@@ -1389,7 +1396,7 @@
         <select id="cr-sb" aria-label="${E(ZG.t("Предмет"))}"${sbMode === "own" ? "" : " hidden"}><option value="">${E(ZG.t("— обери предмет —"))}</option>${ZG.SUBJECTS.map((s) => `<option value="${s[0]}">${s[2]} ${E(ZG.t(s[1]))}</option>`).join("")}</select>
         <details class="cr-set cr-set-top" id="cr-set"><summary><span>⚙️ ${E(ZG.t("Налаштування карток"))}</span><small>${E(ZG.t("вік, кількість, складність, картинки"))}</small></summary>
           ${validRole(ZG.profile.get().role) !== "student" ? `<div class="cr-agrow"><span class="sw-l">${E(ZG.t("Для якого віку гра?"))}</span>
-            <div class="seg cr-agseg" role="group">${["k", "p", "m", "t", "a"].map((k) => `<button type="button" data-agv="${k}">${E(ZG.t(ZG.AGES[k]).replace(/ років| лет| years/, ""))}</button>`).join("")}</div></div>` : ""}
+            ${ageSeg}</div>` : ""}
           ${sw("pc", PC, ZG.t("Кількість питань"))}
           ${sw("pd", PD, ZG.t("Складність"))}
           ${sw("pt", PT, ZG.t("Скорочення тексту"))}
@@ -1404,6 +1411,8 @@
       </section></div>
 
       <div class="cr-step" data-step="2" tabindex="-1" hidden><section class="panel cr-aibox">
+        <div class="cr-agrow cr-ag2"><span class="sw-l">${E(ZG.t("Вік гравця"))}</span>${ageSeg}
+          <p class="mute small" id="cr-agk" hidden>${E(ZG.t("Для 4–6 років AI зробить гру з картинками, без читання."))}</p></div>
         ${way === "file" ? `<h3>${E(ZG.t("Картки з файлу"))}</h3>
         <p class="mute small">${E(ZG.t("Готова таблиця «питання ; відповідь» (txt, csv, xlsx) стане картками одразу. Текст або завдання (docx, odt) піде в запит для AI."))}</p>
         <label class="btn alt cr-filebtn" for="cr-file">📄 ${E(ZG.t("Вибрати файл"))}</label>
@@ -1526,6 +1535,7 @@
       const noHint = parsed.pairs.filter((p) => !p[2]).length;
       $("#cr-stats").innerHTML = `<span class="st ok">${E(nCards(n)).replace(/^(\d+)/, "<b>$1</b>")}</span><span class="st">${E(nEqs(m)).replace(/^(\d+)/, "<b>$1</b>")}</span>
         ${b ? `<span class="st bad">${E(ZG.t("Не розпізнано рядки: {0}", parsed.bad.slice(0, 8).join(", ") + (b > 8 ? "…" : "")))}</span>` : ""}
+        ${parsed.autoHeads.length ? `<span class="st">${E(ZG.t("Теми: {0}", parsed.autoHeads.map((x) => "«" + x + "»").join(", ")))}</span>` : ""}
         ${total > 60 ? `<span class="st warn">${E(ZG.t("Більше 60 рядків: краще розбити на дві гри"))}</span>` : total && total < 5 ? `<span class="st warn">${E(ZG.t("Мало карток: додай хоча б 8–10"))}</span>` : ""}
         ${parsed.task ? `<span class="st ok">🔊 ${E(ZG.t("Завдання: {0}", parsed.task))}</span>` : st.ag === "k" && n ? `<span class="st warn">${E(ZG.t("Для малечі додай рядок «Завдання: …» — гра прочитає його дитині на початку"))}</span>` : ""}
         ${ZG.unknownPics && ZG.unknownPics(st.text).length ? `<span class="st warn">${E(ZG.t("Немає такої картинки: {0} — буде просто слово", ZG.unknownPics(st.text).slice(0, 6).map((x) => "{" + x + "}").join(" ")))}</span>` : ""}
@@ -1648,7 +1658,7 @@
       refreshPrompt();
     }));
     { const se = $("#cr-sb"); se.onchange = () => { st.sb = se.value; st.sbAuto = se.value ? 0 : 1; st.msb = "own"; save(); refreshPrompt(); }; } bindField("#cr-au", "au"); bindField("#cr-pm", "pm"); bindField("#cr-q", "q"); bindField("#cr-a", "a"); bindField("#cr-ex", "ex", refreshPrompt); bindField("#cr-th", "th"); bindField("#cr-ul", "ul");
-    const agSync = () => ZG.$$("[data-agv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agv === st.ag)));
+    const agSync = () => { ZG.$$("[data-agv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agv === st.ag))); const nk = $("#cr-agk"); if (nk) nk.hidden = st.ag !== "k"; };
     agSync();
     ZG.$$("[data-agv]").forEach((b) => (b.onclick = () => { const sel = $("#cr-ag"); sel.value = b.dataset.agv; sel.dispatchEvent(new Event("change")); agSync(); }));
     $("#cr-ag").addEventListener("change", () => { st.agx = 1; delete st.agk; save(); }); /* вік вибрали самі — більше не підказуємо */

@@ -439,3 +439,4 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 .lib-pk{font-weight:700;color:var(--ink);white-space:nowrap}
 #tc-table td.c-nick,.lib-main b,.cr-done h2,.cr-sample{overflow-wrap:anywhere}
 @media(max-width:360px){.cr-nav button span{font-size:12px;letter-spacing:-.02em}}
+.cr-ag2{margin:0 0 14px}.cr-ag2 .sw-l{display:block;margin-bottom:6px}.cr-ag2 p{margin:6px 0 0}
