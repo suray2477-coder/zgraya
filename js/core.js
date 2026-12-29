@@ -25,7 +25,66 @@
   ZG.isChem = (s) => /^(\d*\s*)?([A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*)+$/.test(String(s).trim());
   ZG.isFormula = (s) => ZG.isChem(s) && /\d/.test(s);
   /** HTML-рядок; хімічні формули отримують нижні індекси. Безпечно (екранує). */
-  ZG.fmt = (s) => (ZG.isFormula(s) ? ZG.esc(s).replace(/(\d+)/g, (m, d, o) => (o === 0 ? m : "<sub>" + m + "</sub>")) : ZG.emoWrap(ZG.esc(s)));
+  ZG.fmt = (s) => (ZG.isFormula(s) ? ZG.esc(s).replace(/(\d+)/g, (m, d, o) => (o === 0 ? m : "<sub>" + m + "</sub>")) : ZG.chemHtml(s, (x) => ZG.emoWrap(ZG.esc(x))));
+  /* ---------- формули й заряди йонів у тексті (29.12, рішення власника) ----------
+     AI пише «SO42-», «Ca2+», «NH4+» — показуємо, як у підручнику: SO₄²⁻, Ca²⁺, NH₄⁺. Текст картки не міняємо, лише вигляд.
+     Де закінчується індекс і починається заряд: простий йон (один елемент) — цифра належить заряду (Ca2+, S2-);
+     складний — одна цифра це індекс (NH4+, NO3-), а з двох остання це заряд (SO42-, PO43-).
+     Працює в хімії або якщо в самому рядку є безсумнівна хімія, щоб «PS5», «A4», вітамін «B12» чи оцінка «B+» лишилися собою. */
+  const EL = new Set(("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu " +
+    "Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm").split(" "));
+  const KNOWN = new Set(["H2O", "CO2", "SO2", "SO3", "NO2", "H2O2", "H2SO4", "HNO3", "NH3", "CH4", "CaCO3", "NaHCO3", "C6H12O6"]);
+  const N_ = "[\\d₀-₉]*";
+  const SPECIES = new RegExp("(\\d{0,2})((?:[A-Z][a-z]?" + N_ + "|[(\\[](?:[A-Z][a-z]?" + N_ + "|\\([A-Za-z\\d₀-₉]+\\)" + N_ + ")+[)\\]]" + N_ + ")+)" +
+    "(?:(\\^| (?=\\d[+\\-−]))?(\\d?)([+\\-−])(?![\\p{L}\\p{N}+\\-−>=]))?(?![\\p{L}\\p{N}])", "gu");
+  const ARROW = /->|→|=>/;
+  let chemDeck = false;
+  const species = (coef, body, sep, dig, sign) => {
+    const syms = body.match(/[A-Z][a-z]?/g) || [];
+    if (!syms.length || !syms.every((x) => EL.has(x))) return null;
+    const mono = syms.length === 1 && !/[(\[]/.test(body);
+    let chg = "";
+    if (sign) {
+      chg = dig || "";
+      if (!chg && !sep) {
+        const m = body.match(/(\d+)$/), d = m ? m[1] : "", sq = /\]\d$/.test(body);
+        if (sq || d.length >= 2 || (d.length === 1 && (/[₀-₉]\d$/.test(body) || (mono && body !== "I3")))) { chg = d.slice(-1); body = body.slice(0, -1); }
+      }
+      chg += sign === "+" ? "+" : "−";
+    }
+    const idx = (body.match(/\d+/g) || []).map(Number);
+    /* «C14», «U235» — ізотопи, а не індекси */
+    if (mono && idx.some((n) => n > 8 || n < 2)) return null;
+    return { coef, body, chg, mono, plain: !idx.length && !chg, sure: KNOWN.has(body) };
+  };
+  const chemHits = (s) => {
+    const hits = []; let m; SPECIES.lastIndex = 0;
+    while ((m = SPECIES.exec(s))) {
+      /* без (?<!…): старі iPhone (до iOS 16.4) не знають такого виразу, і сайт не відкрився б */
+      if (m.index && /[\p{L}\p{N}]$/u.test(s.slice(0, m.index))) { SPECIES.lastIndex = m.index + 1; continue; }
+      const x = species(m[1], m[2], m[3], m[4], m[5]); if (x) hits.push(Object.assign(x, { at: m.index, end: m.index + m[0].length }));
+    }
+    return hits;
+  };
+  /** Гра з хімії — формули показуємо в кожному рядку: предмет «Хімія» або щонайменше дві картки з рівнянням чи складним йоном (предмет міг бути вказаний хибно). */
+  ZG.setChem = (sb, pairs) => {
+    chemDeck = sb === "chemistry" || (pairs || []).filter((p) => { const t = p[0] + " \n " + p[1], a = ARROW.test(t); return /[A-Z]/.test(t) && chemHits(t).some((x) => !x.mono && !x.plain && (a || x.chg)); }).length >= 2;
+  };
+  ZG.chemHtml = (s, rest) => {
+    s = String(s == null ? "" : s); rest = rest || ZG.esc;
+    if (!/[A-Z]/.test(s)) return rest(s);
+    const hits = chemHits(s), arrow = ARROW.test(s);
+    if (!hits.some((x) => !x.plain) || !(chemDeck || hits.some((x) => x.sure || (arrow && !x.mono && !x.plain)))) return rest(s);
+    const txt = (x) => rest(x.replace(/->|=>/g, "→"));
+    let out = "", p = 0;
+    hits.forEach((x) => { out += txt(s.slice(p, x.at)) + '<span class="chem">' + x.coef + ZG.esc(x.body).replace(/\d+/g, "<sub>$&</sub>") + (x.chg ? "<sup>" + x.chg + "</sup>" : "") + "</span>"; p = x.end; });
+    return out + txt(s.slice(p));
+  };
+  /** Для порівняння відповідей: «SO₄²⁻» = «SO4^2-» = «SO4 2-» = «SO42-», «→» = «->». */
+  const SUPS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  ZG.chemKey = (s) => unsub(s).replace(/[⁰¹²³⁴-⁹]/g, (c) => String(SUPS.indexOf(c))).replace(/⁺/g, "+").replace(/[⁻−–]/g, "-").replace(/→|=>/g, "->").replace(/[\s^]+/g, "");
+  /** Відповідь — йон або рівняння з формулами (для них розрізняємо знак і регістр). */
+  ZG.isIon = (s) => { const k = ZG.chemKey(s); return /[A-Z]/.test(k) && /[+\-]/.test(k) && k.replace(/->/g, "+").split("+").filter(Boolean).every((x) => /^\d*(?:[A-Z][a-z]?\d*|[()\[\]]\d*)+-?$/.test(x) && (x.match(/[A-Z][a-z]?/g) || []).every((e) => EL.has(e))); };
   /* 13.12: структуроване пояснення від AI — «Формула: … Розв'язання: … Пояснення: …», «Правило: … Приклад: …» тощо.
      Повертає [[мітка, текст], …] (мітка може бути порожньою для тексту перед першою міткою) або null, якщо міток немає (одна мітка рахується, лише якщо стоїть на початку). */
   const EXPL_L = ["Формула", "Розв'язання", "Розв’язання", "Розв'язок", "Пояснення", "Правило", "Приклад", "Факт", "Причина", "Наслідок", "Суть", "Доказ", "Перевірка",
