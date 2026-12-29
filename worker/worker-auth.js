@@ -21,7 +21,7 @@
      POST /api/auth/google/redirect        ← форма від Google (телефон), 303 на сайт з ?gc= або ?gce=1
      POST /api/auth/telegram {widget|init, did, role, adult:true}
      POST /api/auth/me      (Bearer)       → свіжий квиток і стан
-     POST /api/pro/trial    (Bearer, дорослий) → пробний період, один раз на обліковий запис
+     POST /api/pro/trial    (Bearer, дорослий) → пробний період, один раз на обліковий запис і один раз на пристрій (trial_devs)
      POST /api/pro/redeem   {code, did, move?} (Bearer необов'язково) → код приєднання дитини (6 цифр)
      POST /api/family/code  (Bearer, дорослий) → {code, exp}: код на 15 хв для пристрою дитини
      GET  /api/family       (Bearer, дорослий) → пристрої дітей
@@ -53,6 +53,11 @@ const SCHEMA = [
   "create table if not exists redeem_tries (k text primary key, n integer not null, exp integer not null)",
   "create table if not exists auth_codes (code text primary key, cred text not null, exp integer not null)",
   "create table if not exists tg_logins (token text primary key, did text not null, exp integer not null, tg text not null default '')",
+  /* 29.12.2026 (рішення власника): пробний Pro — один раз. Рядок = «на цьому пристрої пробний уже був, від цього облікового запису»
+     (acct '' — старий локальний пробний до 20.12). Рядок лишається, навіть коли пристрій від'єднали чи увійшов інший дорослий. */
+  "create table if not exists trial_devs (did text primary key, acct text not null default '', at integer not null)",
+  /* одноразово, поки таблиця порожня: пристрої, що вже під'єднані до облікових записів із пробним */
+  "insert into trial_devs (did, acct, at) select d.id, d.acct, a.trial_start from devices d join accounts a on a.id = d.acct where a.trial_start > 0 and not exists (select 1 from trial_devs)",
 ];
 let schemaReady = false;
 async function ensure(env) {
@@ -98,6 +103,10 @@ const familyPro = (env) => Number(env.FAMILY_MAX) || 5;
 const familyFree = (env) => Number(env.FAMILY_FREE_MAX) || 2;
 const familyMax = (env, a) => (a && Math.max(a.pro_until || 0, trialEnd(env, a)) > Date.now() ? familyPro(env) : familyFree(env));
 
+/* Пробний на пристрої: перший запис виграє, пізніші не змінюють його. */
+const markTrial = (env, did, acct) => env.DB.prepare("insert into trial_devs (did, acct, at) values (?, ?, ?) on conflict(did) do nothing").bind(did, acct, Date.now()).run();
+const trialOf = (env, did) => env.DB.prepare("select acct from trial_devs where did = ?").bind(did).first();
+
 async function issue(req, env, json, did) {
   /* збирає стан із D1 і видає свіжий квиток для пристрою did */
   const dev = await env.DB.prepare("select * from devices where id = ?").bind(did).first();
@@ -109,12 +118,18 @@ async function issue(req, env, json, did) {
     env.DB.prepare("update devices set seen = ? where id = ?").bind(now, did),
     ...(acct ? [env.DB.prepare("update accounts set seen = ? where id = ?").bind(now, acct.id)] : []),
   ]);
+  /* пробний діє на пристрої, лише якщо раніше тут не було пробного від іншого облікового запису; оплачений Pro (pu) це не зачіпає */
+  let te = trialEnd(env, acct), tu = acct ? !!acct.trial_start : false;
+  if (te > now) await markTrial(env, did, acct.id);
+  const had = await trialOf(env, did);
+  if (had && had.acct !== (acct ? acct.id : "")) { te = 0; tu = true; }
+  else if (had) tu = true;
   const st = {
     k: dev.kind,                               // adult | kid | dev
     r: acct ? acct.role : "",
     pu: Math.max(acct ? acct.pro_until : 0, dev.pro_until || 0),
-    te: trialEnd(env, acct),
-    tu: acct ? !!acct.trial_start : false,     // пробний уже використано
+    te,
+    tu,                                        // пробний уже використано (обліковим записом або на цьому пристрої)
     plan: acct ? acct.plan : "",
   };
   const ticket = await sign(env, Object.assign({ a: acct ? acct.id : "", d: did, x: now + TICKET_TTL }, st));
@@ -214,9 +229,10 @@ async function login(req, env, json, prov) {
   try { sub = prov === "google" ? (!env.GOOGLE_CLIENT_ID ? null : b.gc ? await takeGoogleCode(env, b.gc, b.nonce) : await verifyGoogle(env, b.cred)) : await verifyTelegram(env, b); }
   catch (e) { console.error("auth", prov, e && e.message); return json(req, { error: "unavailable" }, 503); }
   if (!sub) return json(req, { error: "denied" }, 401);
-  return finishLogin(req, env, json, prov, sub, b.did, b.role);
+  return finishLogin(req, env, json, prov, sub, b.did, b.role, b.old === true);
 }
-async function finishLogin(req, env, json, prov, sub, did, roleIn) {
+async function finishLogin(req, env, json, prov, sub, did, roleIn, old) {
+  if (old) await markTrial(env, did, "");
   const b = { did };
   const sh = hexOf(await hmac(env.AUTH_SECRET, prov + ":" + sub));
   const role = ROLES.has(roleIn) ? roleIn : "";
@@ -280,7 +296,7 @@ async function tgPoll(req, env, json) {
   if (!row || row.did !== b.did || !(row.exp > Date.now())) return json(req, { error: "expired" }, 410);
   if (!row.tg) return json(req, { pending: true }, 200, { "cache-control": "no-store" });
   await env.DB.prepare("delete from tg_logins where token = ?").bind(b.token).run();
-  return finishLogin(req, env, json, "telegram", row.tg, b.did, b.role);
+  return finishLogin(req, env, json, "telegram", row.tg, b.did, b.role, b.old === true);
 }
 async function tgHook(req, env) {
   const ok = () => new Response("ok");
@@ -312,7 +328,13 @@ async function requireAdult(req, env, json) {
 async function startTrial(req, env, json) {
   const { p, err } = await requireAdult(req, env, json);
   if (err) return err;
-  const r = await env.DB.prepare("update accounts set trial_start = ? where id = ? and trial_start = 0").bind(Date.now(), p.a).run();
+  const b = await body(req);
+  /* квиток від'єднаного або переданого пристрою пробного не відкриває */
+  const dev = await env.DB.prepare("select acct from devices where id = ?").bind(p.d || "").first();
+  if (!dev || dev.acct !== p.a) return json(req, { error: "device" }, 401);
+  if (b && b.old === true) await markTrial(env, p.d, "");
+  /* обидві умови в одному запиті, щоб паралельні натискання не дали двох пробних */
+  const r = await env.DB.prepare("update accounts set trial_start = ? where id = ? and trial_start = 0 and not exists (select 1 from trial_devs where did = ?)").bind(Date.now(), p.a, p.d).run();
   const used = !(r.meta && r.meta.changes);
   const res = await issue(req, env, json, p.d);
   if (used) { const j = await res.json(); return json(req, Object.assign(j, { already: true }), res.status, { "cache-control": "no-store" }); }
@@ -360,6 +382,7 @@ async function redeemCode(req, env, json) {
   /* пристрій уже в іншого дорослого: змінюємо лише після згоди на самому пристрої (move), код лишається дійсним (26.12) */
   const cur = await env.DB.prepare("select acct, kind from devices where id = ?").bind(b.did).first();
   if (cur && cur.kind === "kid" && cur.acct && cur.acct !== j.acct && b.move !== true) return json(req, { error: "linked" }, 409);
+  if (b.old === true) await markTrial(env, b.did, "");
   const label = ""; /* нік дитини не приймаємо, навіть якщо його надішле стара збірка сайту (23.12) */
   await env.DB.batch([
     env.DB.prepare("insert into devices (id, acct, kind, label, created) values (?, ?, 'kid', ?, ?) on conflict(id) do update set acct = excluded.acct, kind = 'kid', label = excluded.label").bind(b.did, j.acct, label, now),

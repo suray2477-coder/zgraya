@@ -684,7 +684,7 @@
         <div class="zc-status">${st.text && ZG.pro.who() !== "adult" ? `<p class="${st.on ? "ok" : "mute"}">${E(st.text)}</p>` : ""}</div>
         ${child ? "" : ZG.acctUI.panel("zc-acct")}
       </div>
-      ${child ? (st.on ? "" : `<div class="panel">${ZG.pro.who() === "kid" ? `<p class="ok"><b>${E(T("Цей пристрій під'єднано до батьків"))}</b></p><p class="mute">${E(T("Pro запрацює тут, щойно його ввімкнуть батьки."))}</p>` : parentsBox()}</div>`) : `<div class="panel zc-plan zc-plan-main">
+      ${child ? (st.on ? "" : `<div class="panel">${ZG.pro.who() === "kid" ? `<p class="ok"><b>${E(T("Цей пристрій під'єднано до батьків"))}</b></p><p class="mute">${E(ZG.pro.kidOffText())}</p>` : parentsBox()}</div>`) : `<div class="panel zc-plan zc-plan-main">
         <p class="pill">${E(T("Для батьків"))}</p>
         <h2>${E(T("Родина Pro"))}</h2>
         <p class="zc-price"><b>${E(reg === "UA" ? F.priceUA : F.priceEU)}</b></p>

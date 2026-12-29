@@ -30,7 +30,7 @@
       const tl = ZG.pro.trialLeft(), used = ZG.pro.trialUsed();
       const status = st.until > now ? T("Pro активний до {0}", dateStr(st.until)) : tl > 0 ? T("Пробний період: залишилось днів — {0}", tl) : used ? T("Пробний період уже використано") : T("Ви увійшли. Pro ще не відкрито.");
       box.innerHTML = `<p class="${ZG.pro.isPro() ? "ok" : "mute"}"><b>${E(status)}</b></p>
-        ${!used && !(st.until > now) ? `<button class="btn alt" data-a="trial">${E(T("Почати 14 днів безкоштовно"))}</button><p class="mute zc-small">${E(T("Без картки й без автоматичного списання. Один раз на обліковий запис."))}</p>` : ""}
+        ${!used && !(st.until > now) ? `<button class="btn alt" data-a="trial">${E(T("Почати 14 днів безкоштовно"))}</button><p class="mute zc-small">${E(T("Без картки й без автоматичного списання. Один раз на обліковий запис і на пристрій."))}</p>` : ""}
         <div class="zc-acct-kids">
           <p><b>${E(T("Пристрої дітей"))}</b></p>
           <p class="mute small">${E(T("Pro цього облікового запису працює й на телефонах ваших дітей чи учнів. Дитина нічого не вводить про себе: ви показуєте їй QR або 6 цифр."))}</p>

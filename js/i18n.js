@@ -425,3 +425,7 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 "Знаю: {0}/{1}":["I know: {0}/{1}","Знаю: {0}/{1}"],
 "Закріпити помилки ({0})":["Practise fixed mistakes ({0})","Закрепить ошибки ({0})"]
 };for(var k in d){if(!Z.I18N.en[k])Z.I18N.en[k]=d[k][0];if(!Z.I18N.ru[k])Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
+/* 29.12.2026: пробний Pro — один раз на обліковий запис і на пристрій */
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
+"Без картки й без автоматичного списання. Один раз на обліковий запис і на пристрій.":["No card and no automatic charge. Once per account and per device.","Без карты и без автоматического списания. Один раз на учётную запись и на устройство."]
+};for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
