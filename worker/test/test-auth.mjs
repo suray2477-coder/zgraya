@@ -217,6 +217,41 @@ ok(r2.status === 503 && !tgCalls.slice(before).some((c) => c.method === "setWebh
   r = await jn("810003", { move: true }); ok(r.status === 200 && own() === B, "після згоди той самий код діє, пристрій у нового дорослого");
   env.FAMILY_MAX = m0; env.FAMILY_FREE_MAX = f0; }
 
+/* --- пробний Pro лише один раз: обліковий запис і пристрій (29.12) --- */
+{ const m0 = env.FAMILY_MAX, f0 = env.FAMILY_FREE_MAX; env.FAMILY_MAX = env.FAMILY_FREE_MAX = "99";
+  const inG = async (sub, did, o) => call("/api/auth/google", Object.assign({ cred: await gToken({ iss: "https://accounts.google.com", aud: env.GOOGLE_CLIENT_ID, sub, exp: now + 600 }), did, adult: true }, o));
+  const start = async (t, o) => (await call("/api/pro/trial", o || {}, t)).j;
+  const join = async (t, did, o) => call("/api/pro/redeem", Object.assign({ code: (await call("/api/family/code", {}, t)).j.code, did }, o));
+  const on = (j) => j.st.te > Date.now();
+  const a = (await inG("one-A", "onceDevice01")).j; const sa = await start(a.ticket);
+  ok(on(sa) && !sa.already, "перший пробний стартує");
+  const kid = (await join(a.ticket, "onceKid00001")).j; ok(on(kid), "дитина родини має пробний");
+  const b2 = (await inG("one-B", "onceDevice01")).j;
+  ok(!on(b2) && b2.st.tu === true, "інший Google на тому ж пристрої: пробний уже використано");
+  const sb = await start(b2.ticket); ok(sb.already === true && !on(sb), "інший Google на тому ж пристрої: другий пробний не стартує");
+  ok(env.DB.raw.prepare("select count(*) n from accounts where trial_start > 0 and id = (select acct from devices where id = 'onceDevice01')").get().n === 0, "відмова не записує пробний новому обліковому запису");
+  ok((await start(a.ticket)).error === "device", "старий квиток переданого пристрою пробного не відкриває");
+  const back = (await inG("one-A", "onceDevice01")).j; ok(on(back), "перший обліковий запис повернувся: його пробний триває");
+  const c = (await inG("one-C", "onceDevice02")).j; ok(on(await start(c.ticket)), "інший дорослий на чистому пристрої бере свій пробний");
+  let k = await join(c.ticket, "onceKid00001", { move: true });
+  ok(k.status === 200 && !on(k.j) && k.j.st.tu, "дитина переходить до іншого дорослого: другого пробного немає");
+  ok(!(await ticketPro(new Request("https://x", { headers: { authorization: "Bearer " + k.j.ticket } }), env)), "і AI-ліміту Pro такий квиток не дає");
+  ok(!on((await inG("one-C", "onceDevice01")).j), "пробний, узятий в інкогніто, не переноситься на пристрій, де пробний уже був");
+  await call("/api/family/remove", { id: "onceKid00001" }, c.ticket);
+  k = await join(c.ticket, "onceKid00001"); ok(!on(k.j), "від'єднати й під'єднати знову не допомагає");
+  env.DB.raw.exec("update accounts set pro_until = " + (Date.now() + 30 * 864e5) + " where id = (select acct from devices where id = 'onceKid00001')");
+  k = await call("/api/auth/me", {}, k.j.ticket); ok(k.j.st.pu > Date.now(), "оплачений Pro на такому пристрої працює");
+  const o = (await inG("one-D", "oldTrial0001", { old: true })).j; ok(o.st.tu === true && (await start(o.ticket)).already === true, "старий локальний пробний (до 20.12) теж рахується");
+  const p = (await inG("one-E", "oldTrial0002")).j; ok((await start(p.ticket, { old: true })).already === true, "старий пробний, про який сайт сказав лише при запуску");
+  const q = (await inG("one-F", "parDevice001")).j, qs = await Promise.all([start(q.ticket), start(q.ticket), start(q.ticket)]);
+  ok(qs.filter((x) => !x.already).length === 1, "паралельні натискання: один пробний");
+  /* міграція: таблиці ще не було, пробні вже були */
+  env.DB.raw.exec("drop table trial_devs");
+  const md = await import("../worker-auth.js?m=" + Date.now()); await md._test.ensure(env);
+  const has = (d) => !!env.DB.raw.prepare("select 1 from trial_devs where did = ?").get(d);
+  ok(has("onceDevice02") && has("parDevice001") && !has("oldTrial0001"), "міграція: пристрої з пробним позначено, решту ні");
+  env.FAMILY_MAX = m0; env.FAMILY_FREE_MAX = f0; }
+
 /* --- перебір кодів: 20 невдалих спроб з адреси за 15 хв --- */
 const red = async (code, ip, did = "bruteDevice01", e = env) => {
   const q = new Request("https://api.test/api/pro/redeem", { method: "POST", headers: { "cf-connecting-ip": ip }, body: JSON.stringify({ code, did }) });

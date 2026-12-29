@@ -1454,11 +1454,17 @@
      а AI-ліміти worker перевіряє саме за квитком. Старий локальний запис zg2:pro (тріал і коди до 20.12)
      ще діє до LEGACY_END, щоб не обірвати Pro тестувальникам спринту. */
   const LEGACY_END = Date.parse("2027-03-31T23:59:59Z");
+  /* Пробний Pro — один раз (рішення власника 29.12.2026). Локальний пробний до 20.12 закінчується не пізніше 03.01.2027, скільки б
+     не переписували zg2:pro; oldTrial() повідомляє серверу, що пробний тут уже був. pnow — час, не раніший за час сервера з останнього
+     квитка (x = час видачі + 7 днів): переведений назад годинник пробного не подовжує. */
+  const OLD_TRIAL_END = Date.parse("2027-01-03T23:59:59Z");
+  const oldTrial = () => { const l = ZG.store.get("zg2:pro", null); return !!(l && l.trialStart); };
+  const pnow = () => Math.max(ZG.now(), (+srv().x || 0) - 7 * ZG.DAY);
   const srv = () => { const a = ZG.store.get("zg2:acct", null); return (a && a.st) || {}; };
   const legacy = () => {
     const l = ZG.store.get("zg2:pro", null), now = ZG.now();
     if (!l || now > LEGACY_END) return { until: 0, te: 0 };
-    return { until: Math.min(+l.until || 0, LEGACY_END), te: l.trialStart ? Math.min(+l.trialStart + 14 * ZG.DAY, LEGACY_END) : 0, plan: l.plan || "", codes: l.codes || [] };
+    return { until: Math.min(+l.until || 0, LEGACY_END), te: l.trialStart ? Math.min(+l.trialStart + 14 * ZG.DAY, OLD_TRIAL_END) : 0, plan: l.plan || "", codes: l.codes || [] };
   };
   const proApi = async (path, body, auth) => {
     if (!ZG.API || !navigator.onLine) return { error: "offline" };
@@ -1494,16 +1500,18 @@
       const s = srv(), l = legacy(), te = Math.max(s.te || 0, l.te);
       return { trialStart: te ? te - ZG.PLANS.family.trialDays * ZG.DAY : 0, until: Math.max(s.pu || 0, l.until), plan: s.plan || l.plan || "", codes: l.codes || [] };
     },
-    isPro() { const s = ZG.pro.state(), now = ZG.now(); return !!(s.until > now || (s.trialStart && now - s.trialStart < ZG.PLANS.family.trialDays * ZG.DAY)); },
+    isPro() { const s = ZG.pro.state(), now = pnow(); return !!(s.until > now || (s.trialStart && now - s.trialStart < ZG.PLANS.family.trialDays * ZG.DAY)); },
     trialLeft() {
       const s = ZG.pro.state();
-      if (!s.trialStart) return srv().tu ? 0 : null;
-      return Math.max(0, Math.ceil((s.trialStart + ZG.PLANS.family.trialDays * ZG.DAY - ZG.now()) / ZG.DAY));
+      if (!s.trialStart) return ZG.pro.trialUsed() ? 0 : null;
+      return Math.max(0, Math.ceil((s.trialStart + ZG.PLANS.family.trialDays * ZG.DAY - pnow()) / ZG.DAY));
     },
     /** Хто цей пристрій для сервера: "adult" (дорослий увійшов), "kid" (приєднано до дорослого), "dev" (код без входу) або "". */
     who: () => srv().k || "",
     role: () => srv().r || "",
-    trialUsed: () => !!srv().tu,
+    trialUsed: () => !!srv().tu || oldTrial(),
+    /** Додати до запиту позначку «тут уже був старий пробний», якщо він був. */
+    withOld: (o) => (oldTrial() ? Object.assign({ old: true }, o) : o),
     ticket: () => { const a = ZG.store.get("zg2:acct", null); return (a && a.t) || ""; },
     authHeader: () => { const t = ZG.pro.ticket(); return t ? { authorization: "Bearer " + t } : {}; },
     save(j) { ZG.store.set("zg2:acct", { t: j.ticket, st: j.st || {}, at: ZG.now() }); try { document.dispatchEvent(new CustomEvent("zg:pro")); } catch (e) {} },
@@ -1529,17 +1537,17 @@
       await proApi("/api/auth/me", {}, true);
     },
     /** Вхід дорослого: prov "google" | "telegram", data — {cred} або {widget}/{init}; role — parent | tutor | student. */
-    signIn: (prov, data, role) => proApi("/api/auth/" + prov, Object.assign({ did: ZG.pro.did(), role, adult: true }, data)),
-    /** Пробний період: лише для дорослого, який увійшов; один раз на обліковий запис. → {ok}|{error:"login"} */
+    signIn: (prov, data, role) => proApi("/api/auth/" + prov, ZG.pro.withOld(Object.assign({ did: ZG.pro.did(), role, adult: true }, data))),
+    /** Пробний період: лише для дорослого, який увійшов; один раз на обліковий запис і на пристрій. → {ok}|{error:"login"} */
     async startTrial() {
       if (ZG.pro.who() !== "adult") return { error: "login" };
-      return proApi("/api/pro/trial", {}, true);
+      return proApi("/api/pro/trial", ZG.pro.withOld({}), true);
     },
     /** 6 цифр від батьків: під'єднує цей пристрій до дорослого. → {ok, st}|{error} */
     async join(code) {
       const c = String(code || "").replace(/\s+/g, "");
       if (!/^\d{6}$/.test(c)) return { error: "code" };
-      const send = (o) => proApi("/api/pro/redeem", Object.assign({ code: c, did: ZG.pro.did() }, o), true); /* нік лишається на пристрої, як обіцяє політика (23.12) */
+      const send = (o) => proApi("/api/pro/redeem", ZG.pro.withOld(Object.assign({ code: c, did: ZG.pro.did() }, o)), true); /* нік лишається на пристрої, як обіцяє політика (23.12) */
       const r = await send();
       if (r && r.error === "linked") return (await askMove()) ? send({ move: true }) : { error: "kept" };
       return r;
@@ -1552,9 +1560,11 @@
     can: (feature) => !ZG.PRO_FEATURES.includes(feature) || ZG.pro.isPro(),
     /** Що показати після коду від батьків: без Pro він лише приєднує пристрій, тож «Pro увімкнено» не обіцяємо (26.12). → [заголовок, пояснення] */
     okText(st) {
-      if (!ZG.pro.isPro()) return [ZG.t("Пристрій під'єднано до батьків"), ZG.t("Pro запрацює тут, щойно його ввімкнуть батьки.")];
+      if (!ZG.pro.isPro()) return [ZG.t("Пристрій під'єднано до батьків"), ZG.pro.kidOffText()];
       return [ZG.t("Pro від батьків увімкнено!"), st && st.until > ZG.now() ? ZG.t("Дякуємо, що ти з нами. Доступ до {0}", new Date(st.until).toLocaleDateString()) : ""];
     },
+    /** Чому на під'єднаному пристрої дитини немає Pro: пробний тут уже був або батьки ще не ввімкнули Pro. */
+    kidOffText: () => (ZG.pro.trialUsed() ? ZG.t("Пробний період на цьому пристрої вже використано.") : ZG.t("Pro запрацює тут, щойно його ввімкнуть батьки.")),
     /** Пристрій дитини: цін і оплати не показуємо. Пристрій без анкети (батьки відкрили QR) — не дитина. */
     isChild() {
       const w = ZG.pro.who(); if (w === "adult") return false; if (w === "kid") return true;
