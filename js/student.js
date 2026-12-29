@@ -1217,14 +1217,17 @@
     if (!raw) return "empty";
     let near = false;
     for (const a of alts) {
-      if (G.cs && ZG.isChem(a)) {
+      if (ZG.isIon(a)) {
+        /* 29.12: йон чи рівняння можна ввести як завгодно (SO₄²⁻, SO4^2-, SO4 2-, SO42-), але великі й малі літери розрізняємо, як у формулах (G.cs): na+ ≠ Na+ */
+        const x = ZG.chemKey(raw), y = ZG.chemKey(a);
+        if (x === y || (!G.cs && x.toLowerCase() === y.toLowerCase())) return "ok";
+        if (x.toLowerCase() === y.toLowerCase()) near = true;
+      } else if (G.cs && ZG.isChem(a)) {
         if (ZG.tight(raw) === ZG.tight(a)) return "ok";
         if (ZG.norm(raw).replace(/\s/g, "") === ZG.norm(a).replace(/\s/g, "")) near = true;
       } else if (ZG.norm(raw) === ZG.norm(a) || loose(raw) === loose(a) || (/[\d\/+*=×÷^()]/.test(a) && ZG.norm(raw).replace(/\s+/g, "") === ZG.norm(a).replace(/\s+/g, ""))) return "ok";
     }
     if (near) return "case";
-    /* 29.12: йон чи рівняння можна ввести як завгодно: SO₄²⁻, SO4^2-, SO4 2-, SO42- */
-    for (const a of alts) if (ZG.isIon(a) && ZG.chemKey(raw).toLowerCase() === ZG.chemKey(a).toLowerCase()) return "ok";
     if (alts.length && alts.every(ZG.isIon)) return "no"; /* NH4- ≠ NH4+: за числом чи як описку йони не зараховуємо */
     /* 13.12: число збігається — зараховуємо («450» = «450 м», «1» = «на 1 мм рт. ст.») */
     for (const a of alts) if (!ZG.isChem(a) && ZG.numMatch && ZG.numMatch(raw, a)) return "ok";
