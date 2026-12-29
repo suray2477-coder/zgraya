@@ -543,7 +543,7 @@
   /** AI інколи склеює всі картки в один рядок (без Enter). Розкладаємо назад:
       «q;a;пояснення q2;a2;пояснення q3;a3;…» — межа між поясненням і наступним питанням = останнє закінчення речення. */
   ZG.explodeLine = (line) => {
-    if (/\t/.test(line) || /->|→|=>/.test(line)) return [line];
+    if (/\t/.test(line) || (/->|→|=>/.test(line) && !/;/.test(line))) return [line];
     const t = line.split(";").map((x) => x.trim());
     /* 13.12: одна зайва «;» у поясненні («Розв'язання: 8000 / 10 = 800; 12 + 800 = 812») — це одна картка, а не дві */
     if (t.length === 5 && /\|/.test(t[4]) && !/\|/.test(t[2]) && !/\|/.test(t[3])) return [[t[0], t[1], t[2] + ", " + t[3], t[4]].join(" ; ")];
@@ -838,6 +838,7 @@
   ZG.parseMaterial = (text) => {
     const pairs = [], eqs = [], bad = [], heads = [], pl = [], dl = [], doubts = {};
     let title = "", task = "", subject = "", lang = "";
+    const autoHeads = [];
     const seenQ = new Set();
     /* картинки: синоніми (en/ru, «конюшня») → українська назва з набору, щоб відповіді й хибні варіанти збігалися */
     text = String(text || "").replace(PIC, (m, n) => { const id = picOf(n); return id ? "{" + ZG.PICS.uk(id) + "}" : m; });
@@ -861,7 +862,8 @@
       if (!line || line.startsWith("#")) return;
       /* «? причина» одразу після картки — позначка сумніву від AI (для дорослого на екрані перевірки; дитині не показується, гра її не бачить) */
       if (/^[?？]\s+\S/.test(line)) { if (pairs.length && dl[pairs.length - 1] == null) { dl[pairs.length - 1] = i; doubts[pairs.length - 1] = line.replace(/^[?？]\s*/, "").slice(0, 200); } return; }
-      if (/->|→|=>/.test(line)) {
+      /* стрілка — рівняння, лише якщо це не картка: «Як дисоціює Na2S? ; Na2S -> 2Na+ + S2- ; …» — картка (29.12) */
+      if (/->|→|=>/.test(line) && !/[;\t]/.test(line)) {
         const [l, r] = line.split(/->|→|=>/);
         const side = (s) => s.split("+").map((x) => x.trim().replace(/^\d+\s*/, "")).filter(Boolean);
         const L = side(l || ""), R = side(r || "");
@@ -894,9 +896,14 @@
         const t2 = [tr[0] || "", tr[1] || "", (rest.length ? tr.slice(2, parts.length - (d ? 1 : 0)).filter(Boolean).join(" ") : ""), d ? trLast || "" : ""];
         if (t2.some(Boolean)) { while (card.length < 4) card.push(""); card.push(t2); }
         pairs.push(card); pl.push(i);
+      } else if (parts.length === 1 && line.length <= 160 && !line.includes("|") && /;/.test((src.slice(i + 1).find((x) => x.trim()) || "").trim())) {
+        /* рядок без відповіді просто перед карткою — заголовок теми: чат-AI губить «##», коли відповідь копіюють (29.12) */
+        const t = parts[0].replace(/^\*+|\*+$/g, "").trim().slice(0, 60);
+        if (heads.length && heads[heads.length - 1][0] === pairs.length) heads[heads.length - 1][1] = t; else heads.push([pairs.length, t]);
+        autoHeads.push(t);
       } else bad.push(i + 1);
     });
-    return { pairs, eqs, bad, title, task, subject, lang, heads: heads.filter((h) => h[0] < pairs.length), src, pl, dl, doubts };
+    return { pairs, eqs, bad, autoHeads, title, task, subject, lang, heads: heads.filter((h) => h[0] < pairs.length), src, pl, dl, doubts };
   };
 
   /* ---------- гра з посилання ----------

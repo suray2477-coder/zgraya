@@ -419,6 +419,9 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 "Правильно з першої спроби — картка стає «Знаю».":["Correct on the first try — the card becomes “I know it”.","Правильно с первой попытки — карточка становится «Знаю»."],
 "Ще одна правильна відповідь в іншому раунді — «Майстер». Помилка опускає на крок нижче.":["One more correct answer in another round — “Master”. A mistake moves the card one step down.","Ещё один правильный ответ в другом раунде — «Мастер». Ошибка опускает на шаг ниже."],
 "Щоб дійти до «Майстра», введи відповідь без варіантів.":["To reach “Master”, type the answer without options.","Чтобы дойти до «Мастера», введи ответ без вариантов."],
+"Вік гравця":["Player's age","Возраст игрока"],
+"Для 4–6 років AI зробить гру з картинками, без читання.":["For ages 4–6 the AI makes a picture game with no reading.","Для 4–6 лет AI сделает игру с картинками, без чтения."],
+"Теми: {0}":["Topics: {0}","Темы: {0}"],
 "Знаю: {0}/{1}":["I know: {0}/{1}","Знаю: {0}/{1}"],
 "Закріпити помилки ({0})":["Practise fixed mistakes ({0})","Закрепить ошибки ({0})"]
 };for(var k in d){if(!Z.I18N.en[k])Z.I18N.en[k]=d[k][0];if(!Z.I18N.ru[k])Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
