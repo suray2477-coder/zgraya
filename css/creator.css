@@ -440,3 +440,6 @@ a.role-btn{text-decoration:none;color:var(--ink)}
 #tc-table td.c-nick,.lib-main b,.cr-done h2,.cr-sample{overflow-wrap:anywhere}
 @media(max-width:360px){.cr-nav button span{font-size:12px;letter-spacing:-.02em}}
 .cr-ag2{margin:0 0 14px}.cr-ag2 .sw-l{display:block;margin-bottom:6px}.cr-ag2 p{margin:6px 0 0}
+/* 30.12.2026: «Предмет» не липне до підказки під назвою; «← Головна» не ламається на вузькому телефоні */
+.cr-title .cr-mode ~ .cr-tl{display:block;margin-top:12px}
+.cr-top .btn:first-child{white-space:nowrap;flex:none}

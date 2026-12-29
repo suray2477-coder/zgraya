@@ -98,7 +98,7 @@
   const ui = { adv: false, games: false };
   function loadSrc(d, done) {
     if (!d.src || d.sets()) { done(); return; }
-    const sc = document.createElement("script"); sc.src = d.src + "?v=20261229d";
+    const sc = document.createElement("script"); sc.src = d.src + "?v=20261230a";
     sc.onload = done; sc.onerror = () => ZG.toast(ZG.t("Не вдалося завантажити набори. Перевір інтернет."), true); document.head.appendChild(sc);
   }
 
@@ -187,7 +187,7 @@
       const fresh = ZG.course.once("open:" + d.id + "." + i);
       if (from != null) ZG.course.ev(how, d, from, i, fresh); else ZG.course.ev(how || "open", d, i, null, fresh);
       ZG.library.add(Object.assign({}, x.g, { id: x.id, raw: x.raw }));
-      location.href = ZG.link({ g: x.raw, ks: d.id + "." + i, go: go ? 1 : null });
+      location.href = ZG.localUrl(ZG.link({ g: x.raw, ks: d.id + "." + i, go: go ? 1 : null }));
     },
     /* ---------- гра курсу (уточнення власника 15.12.2026): курс головний — одна гра з обраних тем курсу ----------
        Теми — етапи гри (розділи «## …»). Які теми включити — прапорці в розкривному списку «Ігри курсу» (за замовчуванням усі).
@@ -222,7 +222,7 @@
       const ids = ZG.store.get(GAMES, {}) || {}; ids[d.id] = Array.from(new Set([cg.id].concat(ids[d.id] || []))).slice(0, 12); ZG.store.set(GAMES, ids);
       ZG.course.ev(how || "play", d, from != null ? from : null, cg.ki.length, ZG.course.once("play:" + d.id));
       ZG.library.add(Object.assign({}, cg.g, { id: cg.id, raw: cg.raw }));
-      location.href = ZG.link({ g: cg.raw, go: 1 });
+      location.href = ZG.localUrl(ZG.link({ g: cg.raw, go: 1 }));
     },
     /** Найкращий стан кожної картки курсу з усіх його ігор на пристрої (теми окремо + ігри курсу): прогрес не губиться, хоч де грали. */
     bestCards(d) {
@@ -263,10 +263,11 @@
     ZG.$("#app").innerHTML = `<div data-route="contests" class="ct-page">
       <div class="cr-top"><button class="btn ghost sm" id="ct-back">← ${E(ZG.t("Назад"))}</button></div>
       <section class="panel"><h2>🏆 ${E(ZG.t("Підготовка до конкурсів"))}</h2>
-        <p class="mute">${E(ZG.t("Обери напрям: покажемо готові набори карток."))}</p>
+        ${dirs.length ? "" : `<p>${E(ZG.t("Наборів для конкурсів твоєї країни ще немає. Зроби гру зі свого матеріалу — нижче є поради, як готуватися."))}</p>`}
+        <div${dirs.length ? "" : " hidden"}><p class="mute">${E(ZG.t("Обери напрям: покажемо готові набори карток."))}</p>
         <h3>${E(ZG.t("Напрям"))}</h3>
         <div class="chips" id="ct-dirs" role="group" aria-label="${E(ZG.t("Напрям"))}">${dirs.map((d) =>
-          `<button type="button" class="chip${st.d === d.id ? " on" : ""}" data-dir="${d.id}" aria-pressed="${st.d === d.id}">${d.ico} ${E(ZG.t(d.name))}</button>`).join("")}</div></section>
+          `<button type="button" class="chip${st.d === d.id ? " on" : ""}" data-dir="${d.id}" aria-pressed="${st.d === d.id}">${d.ico} ${E(ZG.t(d.name))}</button>`).join("")}</div></div></section>
       <div id="ct-res"></div>
       <details class="panel ct-more"><summary>${E(ZG.t("Як підготуватися: 7 кроків"))}</summary><ol class="ct-steps">${steps.map((s) => `<li><b>${E(ZG.t(s[0]))}.</b> ${E(ZG.t(s[1]))}</li>`).join("")}</ol>
         <div class="row"><button class="btn" id="ct-new">${E(ZG.t("Зробити свою гру"))}</button></div></details>
@@ -285,6 +286,7 @@
     const res = () => {
       const box = ZG.$("#ct-res"), d = dirs.find((x) => x.id === st.d);
       if (!box) return;
+      if (!dirs.length) { box.innerHTML = ""; return; } /* для цієї країни напрямів немає: обирати нічого (30.12) */
       if (!d) { box.innerHTML = `<section class="panel"><p class="mute">${E(ZG.t("Обери напрям, щоб побачити набори."))}</p></section>`; return; }
       const list = d.sets();
       if (list && !list.length) {
@@ -330,7 +332,7 @@
         if (isC) return ZG.course.open(d, +b.dataset.play, "open");
         const s = list[+b.dataset.play], g = gameOf(s), raw = ZG.enc(g), id = ZG.hash(raw);
         ZG.library.add(Object.assign({}, g, { id, raw }));
-        location.href = ZG.link({ g: raw });
+        location.href = ZG.localUrl(ZG.link({ g: raw }));
       });
       if (isC) {
         if (ZG.params.get("ct") === d.id && !ui.scrolled) { ui.scrolled = true; setTimeout(() => { try { ZG.$(".crs-panel").scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }

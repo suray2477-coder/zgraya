@@ -791,7 +791,7 @@
     if (!rows.length) return `<div id="h-ptask" hidden></div>`;
     const list = rows.slice(0, 3).map((r) => {
       const pm = ZG.cleanText(r.g.pm || "", 140, { phones: false, bad: false });
-      return `<a class="today-it" href="${E(ZG.libLink(r.x))}"><span class="today-t">${E(r.x.t || "")}${pm ? `<small class="mute ptask-pm">💬 ${E(pm)}</small>` : ""}</span><span class="today-n">${E(r.played ? ZG.t("Опановано: {0} з {1}", r.s.master, r.s.total) : ZG.t("Ще не грав"))}</span><b class="today-go" aria-hidden="true">▶</b></a>`;
+      return `<a class="today-it" href="${E(ZG.libLink(r.x))}"><span class="today-t">${E(r.x.t || "")}${pm ? `<small class="mute ptask-pm">💬 ${E(pm)}</small>` : ""}</span><span class="today-n">${E(r.played ? ZG.t("Опановано: {0} з {1}", r.s.master, r.s.total) : ZG.gt("Ще не грав", "Ще не грала", "Ще без гри"))}</span><b class="today-go" aria-hidden="true">▶</b></a>`;
     }).join("");
     return `<section class="panel home-today" id="h-ptask"><div class="sec-h"><h2>${E(ZG.t("Завдання від батьків"))}</h2><span class="pill">${rows.length}</span></div><div class="today-list">${list}</div></section>`;
   }
@@ -1710,7 +1710,7 @@
     /* F5 чи «Назад» із гри на кроці «Гра»: показуємо ту саму готову гру з бібліотеки (26.12) */
     if (hs.crs === 4 && !ui.crStep && st.last) {
       const x = ZG.library.list().find((y) => y.id === st.last), g = x && ZG.dec(x.raw);
-      if (g && Array.isArray(g.p)) { show(4); renderResult(g, ZG.libLink(x), Object.assign({}, st, { t: g.t }), { pairs: g.p, eqs: g.e || [] }, g.cs, x.pg ? x.pk : ""); return; }
+      if (g && Array.isArray(g.p)) { show(4); renderResult(g, ZG.libLink(x), Object.assign({}, st, { t: g.t }), { pairs: g.p, eqs: g.e || [], heads: g.h, task: g.tk, lang: g.l }, g.cs, x.pg ? x.pk : ""); return; }
     }
     /* з якого кроку почати: куди веде флоу → де були до F5 чи «Назад» → є картки, то одразу «Матеріал» → з початку */
     const want = ui.crStep || (hs.crs === 4 ? 0 : hs.crs) || ((st.text || "").trim() ? 3 : st.src ? 2 : 1); ui.crStep = 0;
@@ -1745,6 +1745,7 @@
     if (st.role === "parent") { const pm = ZG.cleanText(st.pm || "", 140, { phones: false, bad: false }); if (pm) game.pm = pm; } /* коротке повідомлення від батьків: бачить дитина */
     if (st.vf && st.vf === ZG.hash(st.text || "")) game.vf = 1; /* «Перевірено дорослим» — довіра, не доказ; скидається, якщо текст змінили */
     if (ZG.BUILD) game.zv = ZG.BUILD; /* у якій збірці зроблено: додаток старшої збірки спершу оновиться (15.12.2026) */
+    if (parsed.heads && parsed.heads.length) game.h = parsed.heads; /* теми «## …» — групи в шпаргалці */
     game.p = parsed.pairs; game.e = parsed.eqs;
     return game;
   }
@@ -1802,6 +1803,16 @@
     return { raw: res.raw, id: res.id, tok, link: ZG.link({ g: tok }) };
   }
 
+  /** Теми, що потрапили в частину карток [from, from + n): тему, розрізану навпіл, повторюємо на початку наступної частини. */
+  function partHeads(heads, from, n) {
+    const out = [];
+    (n && Array.isArray(heads) ? heads : []).forEach((h) => {
+      if (h[0] >= from + n) return;
+      const x = [Math.max(0, h[0] - from), h[1]];
+      if (out.length && out[out.length - 1][0] === x[0]) out[out.length - 1] = x; else out.push(x);
+    });
+    return out;
+  }
   /** Розбиває матеріал на частини ≤60 рядків, щоб кожне посилання було коротше за MAXLEN. */
   function splitParts(st, parsed, cs) {
     const rows = parsed.pairs.map((p) => ({ p })).concat(parsed.eqs.map((e) => ({ e })));
@@ -1811,7 +1822,7 @@
       for (let i = 0; i < rows.length; i += size) parts.push(rows.slice(i, i + size));
       const games = parts.map((chunk, i) => {
         const g = buildGame(Object.assign({}, st, { t: ((st.t || "").trim() || ZG.t("Тренування")) + " (" + (i + 1) + "/" + parts.length + ")" }),
-          { pairs: chunk.filter((r) => r.p).map((r) => r.p), eqs: chunk.filter((r) => r.e).map((r) => r.e) }, cs);
+          { pairs: chunk.filter((r) => r.p).map((r) => r.p), eqs: chunk.filter((r) => r.e).map((r) => r.e), heads: partHeads(parsed.heads, i * size, chunk.filter((r) => r.p).length), task: parsed.task, lang: parsed.lang }, cs);
         return g;
       });
       if (games.every((g) => ZG.gameLink(g).length <= MAXLEN)) return games;

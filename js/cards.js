@@ -313,8 +313,8 @@
     /* головне */
     let main;
     if (card.kind === "boss") main = ZG.gt("Переміг боса теми!", "Перемогла боса теми!", "Бос теми переможений!");
-    else if (cg > 0) main = ZG.gt("Спіймав {0} утікачів!", "Спіймала {0} утікачів!", "Спіймано {0} утікачів!", cg);
-    else if (card.r > 0) main = T("{0} правильних відповідей!", card.r);
+    else if (cg > 0) main = T("Спіймано утікачів: {0}!", cg);
+    else if (card.r > 0) main = T("Правильних відповідей: {0}!", card.r);
     else main = card.weak ? T("Ще вчимося — і вийде!") : ZG.gt("Я тренувався!", "Я тренувалася!", "Тренування виконано!");
     y = sy + SR * 0.81 + 40;
     y += text(c, main, W / 2, y, { maxW: cw - 40, max: y > 760 ? 76 : 86, min: 44, lines: 2, font: D, color: css(P.fg), align: "center" }) + 22;
