@@ -79,7 +79,7 @@
       <button type="button" class="linkbtn ph-x" id="ph-close">${E(ZG.t("Закрити"))}</button>`);
     ZG.$("#ph-chat", b).onclick = toChat;
     ZG.$("#ph-close", b).onclick = close;
-    const pro = ZG.$("#ph-pro", b); if (pro) pro.onclick = () => { close(); ZG.go("pro"); };
+    const pro = ZG.$("#ph-pro", b); if (pro) pro.onclick = () => { close(); if (ZG.creator && ZG.creator.nav) ZG.creator.nav("pro"); else { location.hash = "#pro"; ZG.go("pro"); } }; /* зі зміною адреси, інакше «Назад» лишав на сторінці тарифів (30.12) */
     const ag = ZG.$("#ph-again", b); if (ag) ag.onclick = () => { close(); const btn = ZG.$("#cr-photo"); if (btn) btn.click(); };
   };
 

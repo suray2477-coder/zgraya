@@ -71,6 +71,7 @@
     S.cfg = Object.assign({}, S.cfg); applyDiff(S.cfg); /* складність могли змінити в меню гри, поки раунд стояв на паузі */
     if (!Array.isArray(S.log)) S.log = [];
     S.log.forEach((x) => { if (x && BY[x.k]) S.lastOk[x.k] = !!x.ok; }); /* «спіймано» у «Втікачах» рахує й відповіді до паузи */
+    liveS = S; /* закрили вкладку після «Продовжити» — теж «кинули раунд» */
     renderQ(S);
   }
   /** Вихід із раунду: звичайний раунд — на паузу (продовжиш із меню), на час — завершити з підсумком. */
@@ -1212,6 +1213,15 @@
   }
   /* поблажливе порівняння: без лапок і кінцевої крапки/знаків («Земля.» = «Земля», «Хто написав Кобзар» = «Хто написав «Кобзар»») */
   const loose = (x) => ZG.norm(x).replace(/[«»"“”„'’`]/g, "").replace(/[\s.,!?;:…]+$/g, "").replace(/\s+/g, " ").trim();
+  /** Усі відповіді гри з хибними варіантами й питаннями (ті питають у зворотному напрямку). */
+  let gaFor = null, gaSet = null;
+  function gameAnswers() {
+    if (gaFor !== G) {
+      gaFor = G; gaSet = new Set();
+      G.p.forEach((p) => { splitAlts(p[1]).concat(splitAlts(p[0]), String(p[3] || "").split("|")).forEach((x) => { const n = ZG.norm(x); if (n) gaSet.add(n); }); });
+    }
+    return gaSet;
+  }
   function judge(input, alts, q) {
     const raw = String(input == null ? "" : input).trim();
     if (!raw) return "empty";
@@ -1233,6 +1243,8 @@
     for (const a of alts) if (!ZG.isChem(a) && ZG.numMatch && ZG.numMatch(raw, a)) return "ok";
     /* 27.12: «6» = «шість» = «шість ніг», якщо питання не про саме слово і не про мову */
     if (q != null) { const sb = ZG.subjectOf ? ZG.subjectOf(G.id, G) : G.sb; for (const a of alts) if (!ZG.isChem(a) && ZG.numWordMatch(raw, a, q, sb)) return "ok"; }
+    /* «нітрит» замість «нітрат» — сусідні клавіші, але це інша відповідь із цієї ж гри, а не описка */
+    if (gameAnswers().has(ZG.norm(raw))) return "no";
     for (const a of alts) if (!(G.cs && ZG.isChem(a)) && ZG.isTypo(raw, a)) return "typo";
     return "no";
   }
@@ -1796,10 +1808,10 @@
       if (caught === seen.length && seen.length && !aborted) award("runaways");
     } else if (S.mode === "challenge" && S.cfg.chal) {
       const c = S.cfg.chal, mine = S.total ? S.right / S.total : 0, theirs = c.total ? c.right / c.total : 0;
-      const win = mine > theirs || (mine === theirs && ms < c.ms);
-      title = win ? ZG.gt("Ти виграв виклик!", "Ти виграла виклик!", "Виклик виграно!") : ZG.t("Цього разу виграє {0}", c.n);
+      const win = !aborted && (mine > theirs || (mine === theirs && ms < c.ms)); /* вийшли після однієї правильної — це не перемога */
+      title = aborted ? ZG.t("Виклик перервано") : win ? ZG.gt("Ти виграв виклик!", "Ти виграла виклик!", "Виклик виграно!") : ZG.t("Цього разу виграє {0}", c.n);
       if (win) endSnd = "challenge_won";
-      sub = ZG.t("Ти: {0}/{1} за {2} · {3}: {4}/{5} за {6}", S.right, S.total, fmtMs(ms), c.n, c.right, c.total, fmtMs(c.ms));
+      sub = (aborted ? ZG.t("Щоб виграти, пройди всі картки виклику.") + " " : "") + ZG.t("Ти: {0}/{1} за {2} · {3}: {4}/{5} за {6}", S.right, S.total, fmtMs(ms), c.n, c.right, c.total, fmtMs(c.ms));
       bestMs = ms;
     } else if (S.mode === "revenge") {
       title = ZG.t("Реванш: раунд завершено");
@@ -2075,10 +2087,10 @@
       Q.solved = true;
       doneUi(ZG.t("Підглянуто — без нагороди. Розбери, чому саме так."), "");
     };
-    onSubExit = () => (Q.i ? eqEnd(Q, true) : hub()); ZG.$("#s-exit").onclick = () => onSubExit(); enterSub();
+    onSubExit = () => (Q.i || Q.solved ? eqEnd(Q, true) : hub()); ZG.$("#s-exit").onclick = () => onSubExit(); enterSub();
   }
   function eqEnd(Q, aborted) {
-    const total = aborted ? Q.i : Q.order.length;
+    const total = aborted ? Q.i + (Q.solved ? 1 : 0) : Q.order.length; /* вийшли до «Далі»: щойно зрівняне теж рахуємо, інакше «2 з 1» */
     const nb = [];
     if (total && ZG.progress.award(P, "first")) nb.push("first");
     const ms = mono() - Q.t0;
@@ -2086,7 +2098,7 @@
     if (ZG.track) ZG.track("round_end", { gid: G.id, n: total });
     save();
     renderEnd({
-      mode: "eq", kicker: ZG.t("Рівняння"), title: Q.right === total && total ? ZG.t("Усі рівняння зрівняно!") : !Q.right ? ZG.t("Рівняння ще не вийшли") : ZG.t("Рівняння пройдено"),
+      mode: "eq", kicker: ZG.t("Рівняння"), title: Q.right === total && total === Q.order.length ? ZG.t("Усі рівняння зрівняно!") : !Q.right ? ZG.t("Рівняння ще не вийшли") : ZG.t("Рівняння пройдено"),
       sub: ZG.t("Розв'язано без підказки: {0} з {1}. Усього в колекції: {2}", Q.right, total, P.eq.solved.length),
       right: Q.right, total, r0: Q.r0, r1: rating(), up: [], nb, wrongHtml: "", again: eqStart,
       snd: aborted || !total ? "" : Q.right / total >= 0.75 ? "test_complete_high" : "test_complete_retry",

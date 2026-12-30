@@ -429,3 +429,61 @@ for(var k in en){Z.I18N.en[k]=en[k];Z.I18N.ru[k]=ru[k];if(Array.isArray(window.Z
 (function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
 "Без картки й без автоматичного списання. Один раз на обліковий запис і на пристрій.":["No card and no automatic charge. Once per account and per device.","Без карты и без автоматического списания. Один раз на учётную запись и на устройство."]
 };for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
+/* 30.12.2026: виправлення після тестування */
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
+"Виклик перервано":["Challenge stopped","Вызов прерван"],
+"Щоб виграти, пройди всі картки виклику.":["Finish every card in the challenge to win.","Чтобы выиграть, пройди все карточки вызова."],
+"Спіймано утікачів: {0}!":["Runaways caught: {0}!","Поймано беглецов: {0}!"],
+"Правильних відповідей: {0}!":["Correct answers: {0}!","Правильных ответов: {0}!"],
+"Наборів для конкурсів твоєї країни ще немає. Зроби гру зі свого матеріалу — нижче є поради, як готуватися.":["There are no contest sets for your country yet. Make a game from your own material — there are tips below on how to prepare.","Наборов для конкурсов твоей страны ещё нет. Сделай игру из своего материала — ниже есть советы, как готовиться."]
+};for(var k in d){Z.I18N.en[k]=d[k][0];Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();
+/* 30.12.2026: рядки курсів (вкладка «Підготовка до конкурсів») — досі були лише українською */
+(function(){var Z=window.ZG;if(!Z||!Z.I18N)return;var d={
+"посилання на гру":["a game link","ссылка на игру"],
+"Курс «{0}» у Зграї ({1}): {2}, {3} з поясненнями. Відкрий посилання й натисни «Вчитися і грати». Без реєстрації.":["“{0}” course in Zgraya ({1}): {2}, {3} with explanations. Open the link and tap “Learn and play”. No sign-up.","Курс «{0}» в Зграе ({1}): {2}, {3} с пояснениями. Открой ссылку и нажми «Учиться и играть». Без регистрации."],
+"тема":["topic","тема"],
+"теми":["topics","темы"],
+"тем":["topics","тем"],
+"Курс «{0}»":["“{0}” course","Курс «{0}»"],
+"Пройдено етапів: {0} з {1}":["Stages completed: {0} of {1}","Пройдено этапов: {0} из {1}"],
+"розпочато: {0}":["started: {0}","начато: {0}"],
+"завжди з варіантами відповіді":["always with answer options","всегда с вариантами ответа"],
+"нові картки з варіантами, далі вводиш сам":["new cards with options, then you type the answer","новые карточки с вариантами, дальше вводишь сам"],
+"одразу вводиш відповідь сам":["you type the answer from the start","сразу вводишь ответ сам"],
+"Вчитися і грати":["Learn and play","Учиться и играть"],
+"Тем у грі: {0} з {1} · {2}":["Topics in the game: {0} of {1} · {2}","Тем в игре: {0} из {1} · {2}"],
+"{0} карток за раунд":["{0} cards per round","{0} карточек за раунд"],
+"Діють для гри курсу і для кожної гри курсу окремо.":["They apply to the course game and to each course game separately.","Действуют для игры курса и для каждой игры курса отдельно."],
+"Поки нічого не змінено: діє середній рівень.":["Nothing changed yet: medium level is on.","Пока ничего не изменено: действует средний уровень."],
+"Карток за раунд":["Cards per round","Карточек за раунд"],
+"Ігри курсу ({0})":["Course games ({0})","Игры курса ({0})"],
+"Познач, які теми включити в гру курсу. Кожну гру можна відкрити й окремо.":["Tick the topics to include in the course game. You can also open each game on its own.","Отметь, какие темы включить в игру курса. Каждую игру можно открыть и отдельно."],
+"пройдено":["completed","пройдено"],
+"вивчено {0}%":["{0}% learned","выучено {0}%"],
+"Грати окремо":["Play on its own","Играть отдельно"],
+"У конструкторі":["In the builder","В конструкторе"],
+"Поділитися курсом":["Share the course","Поделиться курсом"],
+"У грі курсу має бути хоча б одна тема.":["The course game needs at least one topic.","В игре курса должна быть хотя бы одна тема."],
+"Тебе запросили на курс «{0}»: {1}.":["You've been invited to the “{0}” course: {1}.","Тебя пригласили на курс «{0}»: {1}."],
+"Погодься з умовами нижче — і курс відкриється.":["Accept the terms below and the course will open.","Согласись с условиями ниже — и курс откроется."],
+"До курсу":["To the course","К курсу"],
+"Усі ігри курсу":["All course games","Все игры курса"],
+"Усі етапи курсу пройдено!":["All course stages completed!","Все этапы курса пройдены!"],
+"Етап пройдено! Далі — етап {0}.":["Stage completed! Next is stage {0}.","Этап пройден! Дальше — этап {0}."],
+"Етап {0} з {1}":["Stage {0} of {1}","Этап {0} из {1}"],
+"вивчено {0}%, треба {1}%":["{0}% learned, {1}% needed","выучено {0}%, нужно {1}%"],
+"Усі етапи пройдено. Повторюй, щоб не забулося.":["All stages completed. Keep reviewing so you don't forget.","Все этапы пройдены. Повторяй, чтобы не забылось."],
+"Ця гра — тема {0} курсу. Увесь курс — одна гра з етапами.":["This game is topic {0} of the course. The whole course is one game with stages.","Эта игра — тема {0} курса. Весь курс — одна игра с этапами."],
+"Грати весь курс":["Play the whole course","Играть весь курс"],
+"Тема була цікава?":["Was the topic interesting?","Тема была интересной?"],
+"Так, цікава":["Yes, it was","Да, интересная"],
+"Ні, не дуже":["Not really","Нет, не очень"],
+"Дякуємо! Це допоможе зробити курс кращим.":["Thank you! This helps make the course better.","Спасибо! Это поможет сделать курс лучше."],
+"Далі — етап {0}: «{1}».":["Next is stage {0}: “{1}”.","Дальше — этап {0}: «{1}»."],
+"Ще трохи на етапі {0} — і відкриється етап {1}: «{2}».":["A little more on stage {0} and stage {1} opens: “{2}”.","Ещё немного на этапе {0} — и откроется этап {1}: «{2}»."],
+"Ще трохи — і останній етап «{0}» пройдено.":["A little more and the last stage, “{0}”, is done.","Ещё немного — и последний этап «{0}» пройден."],
+"Далі може бути цікаво":["What's next could be fun","Дальше может быть интересно"],
+"Хочеш продовжити?":["Want to continue?","Хочешь продолжить?"],
+"Не зараз":["Not now","Не сейчас"],
+"Так, продовжити":["Yes, continue","Да, продолжить"]
+};for(var k in d){if(!Z.I18N.en[k])Z.I18N.en[k]=d[k][0];if(!Z.I18N.ru[k])Z.I18N.ru[k]=d[k][1];if(Array.isArray(window.ZG_STRINGS)&&window.ZG_STRINGS.indexOf(k)<0)window.ZG_STRINGS.push(k);}})();

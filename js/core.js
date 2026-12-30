@@ -25,7 +25,7 @@
   ZG.isChem = (s) => /^(\d*\s*)?([A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*)+$/.test(String(s).trim());
   ZG.isFormula = (s) => ZG.isChem(s) && /\d/.test(s);
   /** HTML-рядок; хімічні формули отримують нижні індекси. Безпечно (екранує). */
-  ZG.fmt = (s) => (ZG.isFormula(s) ? ZG.esc(s).replace(/(\d+)/g, (m, d, o) => (o === 0 ? m : "<sub>" + m + "</sub>")) : ZG.chemHtml(s, (x) => ZG.emoWrap(ZG.esc(x))));
+  ZG.fmt = (s) => (ZG.isFormula(s) && realFormula(s) ? ZG.esc(s).replace(/(\d+)/g, (m, d, o) => (o === 0 ? m : "<sub>" + m + "</sub>")) : ZG.chemHtml(s, (x) => ZG.emoWrap(ZG.esc(x))));
   /* ---------- формули й заряди йонів у тексті (29.12, рішення власника) ----------
      AI пише «SO42-», «Ca2+», «NH4+» — показуємо, як у підручнику: SO₄²⁻, Ca²⁺, NH₄⁺. Текст картки не міняємо, лише вигляд.
      Де закінчується індекс і починається заряд: простий йон (один елемент) — цифра належить заряду (Ca2+, S2-);
@@ -39,6 +39,13 @@
     "(?:(\\^| (?=\\d[+\\-−]))?(\\d?)([+\\-−])(?![\\p{L}\\p{N}+\\-−>=]))?(?![\\p{L}\\p{N}])", "gu");
   const ARROW = /->|→|=>/;
   let chemDeck = false;
+  /** Увесь рядок — справді формула, а не схожа назва: «H1N1», «BBC1», «B2», «PS5» поза хімією лишаємо без індексів. */
+  const SIMPLE = new Set(["H2", "O2", "O3", "N2", "F2", "Cl2", "Br2", "I2", "S8", "P4"]);
+  const realFormula = (s) => {
+    const b = String(s).trim().replace(/^\d+\s*/, ""), syms = b.match(/[A-Z][a-z]?/g) || [];
+    if (!/\d/.test(b) || !syms.every((x) => EL.has(x)) || (b.match(/\d+/g) || []).some((n) => +n < 2)) return false;
+    return chemDeck || (syms.length > 1 ? !/^PS\d$/.test(b) : SIMPLE.has(b));
+  };
   const species = (coef, body, sep, dig, sign) => {
     const syms = body.match(/[A-Z][a-z]?/g) || [];
     if (!syms.length || !syms.every((x) => EL.has(x))) return null;
@@ -364,6 +371,32 @@
   /* ---------- кодування в посилання ---------- */
   ZG.enc = (obj) => LZString.compressToEncodedURIComponent(JSON.stringify(obj));
   ZG.dec = (s) => { try { return s ? JSON.parse(LZString.decompressFromEncodedURIComponent(s)) : null; } catch (e) { return null; } };
+  /* 30.12.2026: сервер сайту не приймає адресу, довшу за ~8 000 символів (помилка 414), тож велика гра (курс, 60+ карток) не відкривалась там,
+     де немає service worker: перший візит, браузер усередині Telegram чи Instagram, приватне вікно. Перехід робимо за ?lg=<id гри з «Моїх ігор»>,
+     а повну адресу повертаємо вже на сторінці. */
+  const LONG_URL = 7000;
+  (() => {
+    const q = new URLSearchParams(location.search), id = q.get("lg"); if (!id) return;
+    let x = null; try { x = JSON.parse(localStorage.getItem("zg2:lib") || "[]").find((y) => y && y.id === id); } catch (e) {}
+    if (!x) return;
+    q.delete("lg"); const rest = q.toString();
+    try { history.replaceState(history.state, "", location.pathname + "?g=" + (x.pg || x.raw) + (rest ? "&" + rest : "") + location.hash); } catch (e) {}
+  })();
+  /** Адреса для переходу на цьому ж пристрої: довгу замінює короткою, якщо гра є в «Моїх іграх». Ділитися нею не можна — лише ZG.link / ZG.short. */
+  ZG.localUrl = (url) => {
+    if (String(url).length <= LONG_URL) return url;
+    try {
+      const u = new URL(url, location.href), g = String(u.searchParams.get("g") || "").replace(/ /g, "+");
+      const x = g && u.origin === location.origin && ZG.library.list().find((y) => y.raw === g || y.pg === g);
+      if (!x) return url;
+      u.searchParams.delete("g"); u.searchParams.set("lg", x.id); return u.href;
+    } catch (e) { return url; }
+  };
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = e.target && e.target.closest && e.target.closest("a[href]"); if (!a || a.target || a.href.length <= LONG_URL) return;
+    const to = ZG.localUrl(a.href); if (to !== a.href) { e.preventDefault(); location.href = to; }
+  });
   ZG.params = new URLSearchParams(location.search);
   ZG.base = location.origin + location.pathname;
   ZG.link = (params) => ZG.base + "?" + Object.entries(params).filter(([, v]) => v != null && v !== "").map(([k, v]) => k + "=" + String(v).replace(/[^\w+\-$%.~!*(),:;\/@=]/g, encodeURIComponent)).join("&");
@@ -1077,7 +1110,7 @@
       if (p.lvfix) out.lvfix = 1;
       if (p.t0) out.t0 = N(p.t0, 0, 4e12, 0);
       if (p.toldParents != null) out.toldParents = N(p.toldParents, 0, 4e12, 0);
-      if (p.conf && typeof p.conf === "object") { out.conf = {}; Object.keys(p.conf).filter(K).slice(0, 2000).forEach((k) => { if (Array.isArray(p.conf[k])) out.conf[k] = p.conf[k].slice(0, 20).map((x) => S(x, 200)); }); }
+      if (p.conf && typeof p.conf === "object") { out.conf = {}; Object.keys(p.conf).filter(K).slice(0, 2000).forEach((k) => { if (Array.isArray(p.conf[k])) out.conf[k] = p.conf[k].slice(0, 20).map((x) => String(x == null ? "" : x).replace(/[<>]/g, "").slice(0, 200)) /* апостроф лишаємо: «м'яч» має збігтися з карткою */; }); }
       if (p.revenge && typeof p.revenge === "object") out.revenge = { keys: (Array.isArray(p.revenge.keys) ? p.revenge.keys : []).filter(K).slice(0, 500), from: N(p.revenge.from, 0, 4e12, 0), done: N(p.revenge.done, 0, 4e12, 0) };
       if (p.eq && typeof p.eq === "object") out.eq = { solved: (Array.isArray(p.eq.solved) ? p.eq.solved : []).filter(K).slice(0, 500) };
       return out;
